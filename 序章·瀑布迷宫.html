@@ -233,7 +233,7 @@ function shellControls({narrow,short,shell,refreshX,navY}) {
     const w=loose?Math.min(aw,275):aw;
     box(-w/2,-ah/2,w,ah,ah/2,'#edf2fa');
     googleG(-w/2+18,0,short?13:16);
-    label('搜索 Google 或输入网址',-w/2+36,.5,narrow?12:14,MUTED,'left',400,sans,w-67);
+    label('chrome://newtab',-w/2+36,.5,narrow?12:14,MUTED,'left',400,sans,w-67);
   });
   add(27,'收藏',ax+aw-19,mid,24,24,()=>icon('star',0,0,short?15:18,INK,1.65));
   if(!narrow)add(28,'扩展程序',W-103,mid,28,24,()=>icon('puzzle',0,0,19,INK,1.75));
@@ -1004,6 +1004,49 @@ const pests=(()=>{
 </script>
 <script>
 'use strict';
+// Shared by the physical browser, the desert and the article's safe floor.
+function makeStick(axis,jump,dive){
+  let id=null,x=0,y=0,pushed=false;
+  const geo=()=>({x:54,y:H-56,r:H<430?32:38});
+  function start(e){
+    if(!navigator.maxTouchPoints&&W>650)return false;
+    const g=geo();
+    if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>g.r+15||id!==null)return false;
+    id=e.pointerId;move(e);return true;
+  }
+  function move(e){
+    if(e.pointerId!==id)return false;
+    const g=geo(),dx=e.clientX-g.x,dy=e.clientY-g.y,mag=Math.max(g.r,Math.hypot(dx,dy));
+    x=dx/mag;y=dy/mag;
+    axis(Math.abs(x)<.18?0:Math.sign(x)*Math.min(1,(Math.abs(x)-.18)/.59));
+    if(!pushed&&Math.abs(y)>.68){pushed=true;if(y<0)jump();else dive();}
+    if(Math.abs(y)<.33)pushed=false;
+    return true;
+  }
+  function clear(){if(id!==null)axis(0);id=null;x=y=0;pushed=false;}
+  function end(e){if(e.pointerId!==id)return false;clear();return true;}
+  function draw(ctx,night=false){
+    if(!navigator.maxTouchPoints&&W>650)return;
+    const g=geo();
+    ctx.save();ctx.translate(g.x,g.y);
+    const circle=(cx,cy,r,color,edge)=>{
+      ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+      ctx.fillStyle=color;ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle=edge;ctx.stroke();
+    };
+    circle(0,0,g.r,night?'#344554ac':'#e7eff9b8',night?'#afc9da':'#9cafc5');
+    ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle=night?'#c0d9f0':'#476480';
+    for(const [dx,dy,ch] of [[1,0,'>'],[-1,0,'<'],[0,-1,'^'],[0,1,'v']])
+      ctx.fillText(ch,dx*g.r*.79,dy*g.r*.79);
+    circle(x*g.r*.54,y*g.r*.54,g.r*.44,id===null?'#fbfdff':'#2177dc',id===null?'#829ab1':'#164f8f');
+    ctx.restore();
+  }
+  return {start,move,end,clear,draw};
+}
+
+</script>
+<script>
+'use strict';
 const dt=1/60, TAU=Math.PI*2, charging=null, boss=null;
 const actorScale=()=>layout.scale;
 const bladePose=()=>({face:player.face});
@@ -1153,6 +1196,9 @@ function damage(from){
  if(p.inv||level.finished)return;
  p.hp=Math.max(level.feed?0:1,p.hp-1);p.inv=75;
  p.push=Math.sign(p.x-from||-1)*2.4*layout.scale;
+ if(!level.feed&&p.hp===1&&!level.protection){
+  level.protection=true;hint('无痕保护已开启，保留最后一格血。',100);dispatch('protection');
+ }
  level.healthGlow=17;tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
  if(p.hp===0){level.finished=true;level.feed.lost=true}
 }
@@ -1312,10 +1358,7 @@ function tick(){
  if(L.intro<1)L.intro=held('left')||held('right')||player.jumpBuffer||player.swing?1:sat(clock/58);
  tickFx();
  if(L.stage==='reflow'){
-   if(L.age===48){
-     startFeed();
-     
-   }
+   if(L.age>=48)startFeed();
  }
  else if(L.stage==='airdrop')airdrop();
  else if(!L.finished)tickPlayer();
@@ -1407,19 +1450,19 @@ function instruction(){
   msg=t?'[连续攻击] 左右迎击，或跳过虫群下劈':'[J / 左键] 一刀扫多只，或越过虫群下劈'
  }
  if(!msg)switch(L.stage){
-  case 'approach':msg=t?'[←  →] 走到搜索栏下方':'[A / D] 走到搜索栏下方';break;
+  case 'approach':msg=t?'[摇杆] 走到搜索栏下方':'[A / D] 走到搜索栏下方';break;
   case 'combat':msg=L.bug.hp&&!L.adPogo&&L.misses===0?
    (t?'[点按攻击] 挥动光标刃，打掉三节甲壳':'[J / 鼠标左键] 挥动光标刃攻击'):
    L.assist?'[连跳两次] 借临时提示框登上搜索栏':
-   t?'[跳起后点下劈] 踩中广告的青色顶沿':'[空中 S + 攻击] 下劈弹跳（Pogo） · 踩中青色顶沿';break;
+   t?'[上推跳跃，再下推] 踩中广告的青色顶沿':'[空中 S + 攻击] 下劈弹跳（Pogo） · 踩中青色顶沿';break;
   case 'lock':msg=player.on==='search'?(t?'[攻击] 斩断输入框的红色数据链':'[J / 鼠标左键] 斩断输入框的红色数据链'):'[跳跃] 返回搜索栏';break;
   case 'typing':msg='正在恢复输入…';break;
   case 'links':msg=player.on==='link1'?(t?'[双击蓝色链接] 点击链接跳转':'[按 E / F 或双击确认] 点击链接跳转'):
-   player.on==='search'?(t?'[↓] 落到第一条蓝色链接':'[S / ↓] 落到第一条蓝色链接'):player.on==='link2'||player.on==='link3'?'[跳跃] 向上回到蓝色链接':'[跳跃] 跳上联想列表';break;
+   player.on==='search'?(t?'[下推摇杆] 落到蓝色链接':'[S / ↓] 落到第一条蓝色链接'):player.on==='link2'||player.on==='link3'?'[跳跃] 向上回到蓝色链接':'[跳跃] 跳上联想列表';break;
   case 'feed':msg=L.feed.remain?'[攻击] 清除信息流里的杂点虫 · 还剩 '+L.feed.remain+' 只':'[跳跃] 登上置顶卡片，修复信息流';break
  }
- const y=layout.touch?layout.floor+15:layout.floor+(H-layout.floor)*.5;
- keyboardNote(msg,W/2,y,W-26,player.on==='link1'?skyBlue:'#566b84');
+ const y=layout.floor+(H-layout.floor)*.5;
+ keyboardNote(msg,layout.touch?W/2+50:W/2,y,W-(layout.touch?118:26),player.on==='link1'?skyBlue:'#566b84');
 }
 function drawChain(x,y,s){
  at(x,y,s,()=>{
@@ -1521,8 +1564,16 @@ function drawBrowser(){
  const L=level,m=geometry();
  const progress=L.stage==='reflow'?sat(L.age/48):0;
  const move=easeOut(progress);
- c.save();c.globalAlpha=1-progress;
- c.translate(0,move*H*.5);search();c.restore();
+ // The omnibox takes over before the first news card is painted.
+ const collapse=easeOut(L.age/10);
+ if(L.stage!=='reflow')search();
+ else if(collapse<1){
+  const bar=toolbar(),cy=layout.searchTop+layout.searchHeight/2;
+  c.save();c.globalAlpha=1-collapse;
+  c.translate(lerp(W/2,bar.x+bar.aw*.32,collapse),lerp(cy,bar.dy,collapse));
+  c.scale(1-.68*collapse,1-.45*collapse);c.translate(-W/2,-cy);
+  search();c.restore();
+ }
  for(const t of tiles){
   if(!(t.id<12||t.id===15||t.id===16||t.id>=31&&t.id<33))continue;
   const shortcut=t.id<6;
@@ -1545,8 +1596,8 @@ function drawBrowser(){
   drawElement(t);c.restore()
  }
  if(L.stage==='links')drawPanel();
- if(L.stage==='reflow'){
-  c.save();c.globalAlpha=1-progress;c.translate(0,H*move);drawPanel();c.restore()
+ if(L.stage==='reflow'&&L.age<8){
+  c.save();c.globalAlpha=1-L.age/8;c.translate(0,-L.age*5);drawPanel();c.restore()
  }
  if(L.stage==='approach'){
   const r=challengeButton();
@@ -1587,6 +1638,19 @@ function drawBrowser(){
 function drawActor(){
  const p=player,L=level,s=layout.scale;
  c.save();
+ if(L.stage==='airdrop'){
+  const t=sat(L.age/31),head=p.y-26*s;
+  for(let i=0;i<16;i++){
+   const u=Math.max(0,t-i/65);
+   const y=lerp(layout.shell+6,layout.floor,u*u)-26*s;
+   c.globalAlpha=(1-i/16)*.85;
+   label('>+:/.'[i%5],p.x+Math.sin(i*5)*7*s,y,14*s,i%2?'#dc202f':'#2681ea','center',800,mono);
+  }
+  c.globalAlpha=1-smooth((t-.65)/.28);
+  arrow(p.x,head,27*s,2.75);
+  if(t<.65){c.restore();return}
+  c.globalAlpha=smooth((t-.65)/.28);
+ }
  if(p.on){c.fillStyle='#23365629';c.beginPath();c.ellipse(p.x,p.y,20*s,2.7*s,0,0,TAU);c.fill()}
  if(p.inv&&clock%6<3)c.globalAlpha=.55;
  tabCursor.render(c,s);
@@ -1760,7 +1824,9 @@ function newspaper(card,t){
  const sz=clamp(h*.19,11,17);
  const thumb=last?0:Math.min(w*.32,h*1.12);
  const textW=w-thumb-26;
- c.save();c.translate(0,(1-t)*(H*.6+card.index*28));
+ c.save();
+ const shift=(1-t)*(card.index%2?-1:1);
+ c.translate(shift*(w*.74+60),(1-t)*24);
  shade(7,3,()=>box(x,y,w,h,7,last?'#e7313d':WHITE),'#4f1a281f');
  box(x,y,w,3,1,last?'#8e1627':'#ed4853');
  const lines=title.length*sz>textW&&!last?[title.slice(0,Math.ceil(title.length/2)),title.slice(Math.ceil(title.length/2))]:[title];
@@ -1770,7 +1836,7 @@ function newspaper(card,t){
  c.restore()
 }
 function drawFeed(){
- const L=level,f=L.feed,t=f?1:smooth((L.age/48-.2)/.8),s=layout.scale;
+ const L=level,f=L.feed,t=f?1:smooth((L.age-10)/38),s=layout.scale;
  const head=feedHead();
  c.save();c.globalAlpha=t;
  box(0,layout.shell,W,H-layout.shell,0,'#f5f5f5');
@@ -1796,9 +1862,7 @@ function drawFeed(){
  }
  if(f){
   for(let i=0;i<5;i++)box(W-(layout.narrow?87:145)+i*(layout.narrow?15:26),y-4,layout.narrow?12:22,8,2,i<player.hp?colorRed:'#efdfdf');
-  if(L.stage==='airdrop')for(let j=0;j<13;j++){
-   c.globalAlpha=(1-j/13)*.74;label('+:;/@'[j%5],player.x+Math.sin(j*15)*6,player.y-j*11,12,'#eb3949','center',800,mono)
-  }
+
  }
  c.restore()
 }
@@ -1807,17 +1871,37 @@ function endCard(){
  box(0,layout.shell,W,H-layout.shell,0,'#1a15214d');
  box(x,y-52,w,126,13,WHITE);
  label(level.feed.lost?'缓存耗尽':'信息流已修复',W/2,y-12,22,dark,'center',700);
- label('点击重新挑战  /  点击新标签页重玩序章',W/2,y+33,13,colorRed,'center',550,sans,w-30)
+ label(level.feed.lost||true?'点击重新挑战  /  点击新标签页重玩序章':'点击阅读报道  /  点击新标签页重玩序章',W/2,y+33,13,colorRed,'center',550,sans,w-30)
 }
 
 </script>
 <script>
 'use strict';
+const embedded=typeof lessonHost!=='undefined';
+function listen(target,event,fn){
+ target.addEventListener(event,e=>{
+   if(embedded&&!lessonHost.active)return;
+   if(embedded&&/^(key|pointer|dblclick|lostpointer)/.test(event))e.stopImmediatePropagation();
+   fn(e);
+ },true);
+}
+function openReport(){
+ if(embedded)lessonHost.finish();
+ else if(true)startFeed(true);
+ else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
+}
+function retryOrRead(){
+ if(level.feed.lost)startFeed(true);else openReport();
+}
+function replay(){
+ if(level.feed){openReport();return;}
+ if(level.stage!=='reflow')startFeed(true);
+}
 const buttons=new Set(),touches=new Map();
 let lastTap=-100,wasOnLink=false,queued=false;
 const held=key=>buttons.has(key)||[...touches.values()].includes(key);
 function clearInput(){
- buttons.clear();touches.clear();queued=false;lastTap=-100;wasOnLink=false;
+ buttons.clear();touches.clear();thumb.clear();queued=false;lastTap=-100;wasOnLink=false;
  if(player)player.jumpBuffer=0;
 }
 function soundOn(){
@@ -1836,7 +1920,7 @@ function confirmLink(skip=false){
 function action(key){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
- if(L.finished){startFeed(true);return}
+ if(L.finished){retryOrRead();return}
  if(key==='confirm'){confirmLink();return}
  if(key==='down'&&p.on&&p.on!=='floor'){
   if(L.stage==='links'||L.feed||p.on==='assist')drop();
@@ -1854,54 +1938,44 @@ function action(key){
 }
 const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'down',
  ArrowDown:'down',Space:'jump',KeyJ:'hit',KeyE:'confirm',KeyF:'confirm'};
-window.addEventListener('keydown',e=>{
+listen(window,'keydown',e=>{
  const key=bindings[e.code];
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  e.preventDefault();if(e.repeat)return;
  soundOn();buttons.add(key);action(key)
 });
-window.addEventListener('keyup',e=>buttons.delete(bindings[e.code]));
+listen(window,'keyup',e=>buttons.delete(bindings[e.code]));
 function navAction(x,y){
  if(y>=layout.shell)return false;
  const {tx,tw,step,h,dy,x:address,aw}=toolbar();
  if(y<h){
   if(x>=tx&&x<tx+tw&&level.feed)reset();
-  else if(x>=tx+tw&&x<tx+tw*2&&unlocked)startFeed(true);
+  else if(x>=tx+tw&&x<tx+tw*2&&unlocked)replay();
  }else if(Math.abs(y-dy)<19){
   const i=Math.round((x-layout.refreshX)/step)+2;
   if(i===2){if(level.feed)startFeed(true);else reset()}
   else if(i===0&&level.feed)reset();
-  else if(unlocked&&(i===1||x>=address&&x<address+aw))startFeed(true);
+  else if(unlocked&&(i===1||x>=address&&x<address+aw))replay();
  }
  return true
 }
-function controls(){
- const names=['left','right','down','jump','hit','pogo'];
- const w=Math.min(65,(W-16)/6),h=Math.max(24,H-layout.floor-34);
- return names.map((k,i)=>({k,x:W/2+(i-3)*w+2,y:H-h-2,w:w-4,h,label:['←','→','↓','跳','攻击','下劈'][i]}))
-}
-function drawTouch(){
- for(const b of controls()){
-  const active=held(b.k);
-  box(b.x,b.y,b.w,b.h,8,active?'#d4e9ff':'#edf2f8','#dae2ec');
-  label(b.label,b.x+b.w/2,b.y+b.h/2,14,INK,'center',650)
- }
-}
+const thumb=makeStick(v=>{
+ if(Math.abs(v)<.15)touches.delete('axis');else touches.set('axis',v<0?'left':'right');
+},()=>action('jump'),()=>action(player.on?'down':'pogo'));
+function drawTouch(){thumb.draw(c)}
 function overLink(x,y){
  const m=geometry();
  return level.stage==='links'&&Math.abs(x-W/2)<layout.width/2&&y>=m.base&&y<=m.base+m.rowH
 }
-canvas.addEventListener('pointerdown',e=>{
+listen(canvas,'pointerdown',e=>{
  if(e.button!==0)return;
  e.preventDefault();soundOn();
  const x=e.offsetX,y=e.offsetY;
  if(navAction(x,y))return;
  if(level.stage==='approach'&&inRect(x,y,challengeButton())){swarmStart();return}
- if(level.finished){startFeed(true);return}
- if(layout.touch){
-  const b=controls().find(b=>inRect(x,y,b));
-  if(b){canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,b.k);action(b.k);return}
- }
+ if(level.finished){retryOrRead();return}
+ if(layout.touch&&thumb.start(e)){canvas.setPointerCapture(e.pointerId);return}
+ if(layout.touch&&y>layout.floor){action('jump');return}
  if(overLink(x,y)){
   if(player.on!=='link1'){hint('先站到蓝色链接上，再双击确认。',80);return}
   if(clock-lastTap<=24&&wasOnLink)confirmLink();
@@ -1913,9 +1987,10 @@ canvas.addEventListener('pointerdown',e=>{
  if(Math.abs(player.x-x)>6)player.face=x>=player.x?1:-1;
  action('hit')
 });
-canvas.addEventListener('dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
-for(const name of ['pointercancel','pointerup','lostpointercapture'])canvas.addEventListener(name,e=>touches.delete(e.pointerId));
-canvas.addEventListener('pointermove',e=>{
+listen(canvas,'dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
+for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>thumb.end(e));
+listen(canvas,'pointermove',e=>{
+ if(thumb.move(e))return;
  canvas.style.cursor=(level.stage==='approach'&&inRect(e.offsetX,e.offsetY,challengeButton()))||e.offsetY<layout.shell||overLink(e.offsetX,e.offsetY)||level.finished?'pointer':'default'
 });
 let last=0,carry=0,manual=false;
@@ -1937,21 +2012,24 @@ function loop(now){
  if(!manual&&!document.hidden)simulate(last?clamp(now-last,0,96):0);
  last=now;requestAnimationFrame(loop)
 }
-window.advanceTime=ms=>{manual=true;simulate(Math.max(0,ms))};
-window.resumeGameClock=()=>{manual=false;last=0};
+if(!embedded)window.advanceTime=ms=>{manual=true;simulate(Math.max(0,ms))};
+if(!embedded)window.resumeGameClock=()=>{manual=false;last=0};
 function blurGame(){clearInput();last=carry=0}
-window.addEventListener('blur',blurGame);
-document.addEventListener('visibilitychange',blurGame);
-window.addEventListener('resize',()=>{resizeGame();draw()});
-window.render_game_to_text=()=>JSON.stringify({
+listen(window,'blur',blurGame);
+listen(document,'visibilitychange',blurGame);
+listen(window,'resize',()=>{resizeGame();draw()});
+const describe=()=>JSON.stringify({
  stage:level.stage,pack:level.pack,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
  player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,assist:level.assist,
  protection:player.hp===1&&!level.feed,pogo:level.adPogo,unlocked,freeze:level.stop,
  surfaces:surfaces(),trigger:geometry().trigger,jump:geometry().jump,feed:level.feed,finished:level.finished
 },(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);
-resizeGame();
-if(location.hash==='#swarm')swarmStart();
-draw();requestAnimationFrame(loop);
+if(!embedded){
+ window.render_game_to_text=describe;
+ resizeGame();
+ if(location.hash==='#swarm')swarmStart();
+ draw();requestAnimationFrame(loop);
+}
 
 </script>
 </body></html>

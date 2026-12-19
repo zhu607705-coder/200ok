@@ -42,7 +42,7 @@ async function check(browser, file, width, height) {
         () => document.querySelector('.site-page:not([hidden]) video')?.readyState >= 2,
       );
   }
-  await p.goto(url(file));
+  await p.goto(url(file)+'#boss');
   await step(0);
   const point = await p.evaluate(() => [sleepingX(), arenaGround(sleepingX()).y - 37 * arenaScale()]);
   await p.mouse.click(...point);

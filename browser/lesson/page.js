@@ -81,19 +81,19 @@ function instruction(){
   msg=t?'[连续攻击] 左右迎击，或跳过虫群下劈':'[J / 左键] 一刀扫多只，或越过虫群下劈'
  }
  if(!msg)switch(L.stage){
-  case 'approach':msg=t?'[←  →] 走到搜索栏下方':'[A / D] 走到搜索栏下方';break;
+  case 'approach':msg=t?'[摇杆] 走到搜索栏下方':'[A / D] 走到搜索栏下方';break;
   case 'combat':msg=L.bug.hp&&!L.adPogo&&L.misses===0?
    (t?'[点按攻击] 挥动光标刃，打掉三节甲壳':'[J / 鼠标左键] 挥动光标刃攻击'):
    L.assist?'[连跳两次] 借临时提示框登上搜索栏':
-   t?'[跳起后点下劈] 踩中广告的青色顶沿':'[空中 S + 攻击] 下劈弹跳（Pogo） · 踩中青色顶沿';break;
+   t?'[上推跳跃，再下推] 踩中广告的青色顶沿':'[空中 S + 攻击] 下劈弹跳（Pogo） · 踩中青色顶沿';break;
   case 'lock':msg=player.on==='search'?(t?'[攻击] 斩断输入框的红色数据链':'[J / 鼠标左键] 斩断输入框的红色数据链'):'[跳跃] 返回搜索栏';break;
   case 'typing':msg='正在恢复输入…';break;
   case 'links':msg=player.on==='link1'?(t?'[双击蓝色链接] 点击链接跳转':'[按 E / F 或双击确认] 点击链接跳转'):
-   player.on==='search'?(t?'[↓] 落到第一条蓝色链接':'[S / ↓] 落到第一条蓝色链接'):player.on==='link2'||player.on==='link3'?'[跳跃] 向上回到蓝色链接':'[跳跃] 跳上联想列表';break;
+   player.on==='search'?(t?'[下推摇杆] 落到蓝色链接':'[S / ↓] 落到第一条蓝色链接'):player.on==='link2'||player.on==='link3'?'[跳跃] 向上回到蓝色链接':'[跳跃] 跳上联想列表';break;
   case 'feed':msg=L.feed.remain?'[攻击] 清除信息流里的杂点虫 · 还剩 '+L.feed.remain+' 只':'[跳跃] 登上置顶卡片，修复信息流';break
  }
- const y=layout.touch?layout.floor+15:layout.floor+(H-layout.floor)*.5;
- keyboardNote(msg,W/2,y,W-26,player.on==='link1'?skyBlue:'#566b84');
+ const y=layout.floor+(H-layout.floor)*.5;
+ keyboardNote(msg,layout.touch?W/2+50:W/2,y,W-(layout.touch?118:26),player.on==='link1'?skyBlue:'#566b84');
 }
 function drawChain(x,y,s){
  at(x,y,s,()=>{
@@ -195,8 +195,16 @@ function drawBrowser(){
  const L=level,m=geometry();
  const progress=L.stage==='reflow'?sat(L.age/48):0;
  const move=easeOut(progress);
- c.save();c.globalAlpha=1-progress;
- c.translate(0,move*H*.5);search();c.restore();
+ // The omnibox takes over before the first news card is painted.
+ const collapse=easeOut(L.age/10);
+ if(L.stage!=='reflow')search();
+ else if(collapse<1){
+  const bar=toolbar(),cy=layout.searchTop+layout.searchHeight/2;
+  c.save();c.globalAlpha=1-collapse;
+  c.translate(lerp(W/2,bar.x+bar.aw*.32,collapse),lerp(cy,bar.dy,collapse));
+  c.scale(1-.68*collapse,1-.45*collapse);c.translate(-W/2,-cy);
+  search();c.restore();
+ }
  for(const t of tiles){
   if(!(t.id<12||t.id===15||t.id===16||t.id>=31&&t.id<33))continue;
   const shortcut=t.id<6;
@@ -219,8 +227,8 @@ function drawBrowser(){
   drawElement(t);c.restore()
  }
  if(L.stage==='links')drawPanel();
- if(L.stage==='reflow'){
-  c.save();c.globalAlpha=1-progress;c.translate(0,H*move);drawPanel();c.restore()
+ if(L.stage==='reflow'&&L.age<8){
+  c.save();c.globalAlpha=1-L.age/8;c.translate(0,-L.age*5);drawPanel();c.restore()
  }
  if(L.stage==='approach'){
   const r=challengeButton();
@@ -261,6 +269,19 @@ function drawBrowser(){
 function drawActor(){
  const p=player,L=level,s=layout.scale;
  c.save();
+ if(L.stage==='airdrop'){
+  const t=sat(L.age/31),head=p.y-26*s;
+  for(let i=0;i<16;i++){
+   const u=Math.max(0,t-i/65);
+   const y=lerp(layout.shell+6,layout.floor,u*u)-26*s;
+   c.globalAlpha=(1-i/16)*.85;
+   label('>+:/.'[i%5],p.x+Math.sin(i*5)*7*s,y,14*s,i%2?'#dc202f':'#2681ea','center',800,mono);
+  }
+  c.globalAlpha=1-smooth((t-.65)/.28);
+  arrow(p.x,head,27*s,2.75);
+  if(t<.65){c.restore();return}
+  c.globalAlpha=smooth((t-.65)/.28);
+ }
  if(p.on){c.fillStyle='#23365629';c.beginPath();c.ellipse(p.x,p.y,20*s,2.7*s,0,0,TAU);c.fill()}
  if(p.inv&&clock%6<3)c.globalAlpha=.55;
  tabCursor.render(c,s);

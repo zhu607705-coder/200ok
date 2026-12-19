@@ -34,30 +34,10 @@ const networkControls=(()=>{
     if(!active())return;
     pressed.delete(actions[e.code]);
   }
-  const inlet=()=>({x:W-(layout.narrow?32:46)*3-21,y:(layout.short?28:layout.narrow?36:41)/2});
-  function isInlet(x,y){
-    const pt=inlet();
-    return Math.abs(pt.x-x)<17&&Math.abs(pt.y-y)<16;
-  }
-  function inletIcon(){
-    const {x,y}=inlet();
-    at(x,y,.84,()=>{
-      for(let i=0;i<3;i++){
-        c.beginPath();c.arc(0,6,5+i*4,-2.36,-.78);
-        c.strokeStyle='#455268';c.lineWidth=1.9;c.stroke();
-      }
-      dot(0,6,1.6,'#455268');
-      line(-9,-10,8,8,'#c92f38',2.5);
-    });
-  }
   function press(e){
     if(siteUI.active)return;
     const x=e.offsetX,y=e.offsetY;
-    if(!valley.active){
-      if(!isInlet(x,y))return;
-      e.stopImmediatePropagation();e.preventDefault();enableAudio();
-      enter();return;
-    }
+    if(!valley.active)return;
     e.stopImmediatePropagation();e.preventDefault();enableAudio();
     if(y<layout.shell){
       const nav=navAt(x,y);
@@ -100,10 +80,7 @@ const networkControls=(()=>{
   }
   function move(e){
     if(siteUI.active)return;
-    if(!valley.active){
-      canvas.title=isInlet(e.offsetX,e.offsetY)?'进入断网诊断':'';
-      return;
-    }
+    if(!valley.active)return;
     e.stopImmediatePropagation();
     const f=pointers.get(e.pointerId);
     if(stick.move(e))return;
@@ -134,5 +111,5 @@ const networkControls=(()=>{
   canvas.addEventListener('pointermove',move,true);
   for(const e of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(e,release,true);
   window.addEventListener('hashchange',route);
-  return {active,enter,route,inletIcon,charge,stick};
+  return {active,enter,route,charge,stick};
 })();

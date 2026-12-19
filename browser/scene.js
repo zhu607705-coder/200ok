@@ -84,7 +84,7 @@ function shellControls({narrow,short,shell,refreshX,navY}) {
     const w=loose?Math.min(aw,275):aw;
     box(-w/2,-ah/2,w,ah,ah/2,'#edf2fa');
     googleG(-w/2+18,0,short?13:16);
-    label('搜索 Google 或输入网址',-w/2+36,.5,narrow?12:14,MUTED,'left',400,sans,w-67);
+    label('chrome://newtab',-w/2+36,.5,narrow?12:14,MUTED,'left',400,sans,w-67);
   });
   add(27,'收藏',ax+aw-19,mid,24,24,()=>icon('star',0,0,short?15:18,INK,1.65));
   if(!narrow)add(28,'扩展程序',W-103,mid,28,24,()=>icon('puzzle',0,0,19,INK,1.75));
@@ -253,7 +253,6 @@ function draw() {
     }
     drawElement(tile);
   }
-  networkControls.inletIcon();
   drawBossWorld();
   drawBossHUD();
   for(const bit of sparks){

@@ -30,25 +30,32 @@ async function scenario(browser,width,height,story) {
       await page.mouse.move(...ends[0]);await page.mouse.down();
       await page.mouse.move(...ends[1],{steps:19});await page.mouse.up();
     }
-    await wait(120);
+    await wait(410);
   };
   await page.goto(base+'#search');
   await page.evaluate(()=>{
     window.completions=0;
     document.querySelector('canvas').addEventListener('level-complete',()=>window.completions++);
   });
-  await shot('search');await click('.story-search-link');await wait(550);
-  await shot('home');await click('.repeat-banner button');await wait(260);await shot('feed');
+  await shot('search');await click('.story-search-link');
+  await page.waitForFunction(()=>JSON.parse(render_game_to_text()).stage==='feed');
+  assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).feed.remain),3);
+  await page.mouse.click(width/2,height<500?45:width<540?56:65);
+  await wait(550);
+  await shot('home');await click('.repeat-banner button');
+  const moving=await state();
+  assert(moving.actor.projectile&&!moving.homeClosed);
+  await shot('wave');await page.locator('.repeat-banner').waitFor({state:'detached'});await shot('feed');
   await click('[data-report="'+(1-story)+'"]');await wait(410);
   await click('.story-top button');assert.equal(await page.locator('.repeat-banner').count(),0);
   await click('[data-report="'+story+'"]');await wait(430);await shot('plug');
-  await click('.article-plug button');await wait(240);
+  await click('.article-plug button');await page.locator('.story-reader:not(.plugged)').waitFor();
   await page.locator('.story-clue').scrollIntoViewIfNeeded();
   await select('h1');assert.equal(await page.locator('.story-toolbar').count(),0);
   await select('.story-clue',true);
   const excerpt=(await state()).selection;
   assert.equal(excerpt,await page.locator('.story-clue').innerText());
-  await shot('range');await click('[data-ask]');await wait(380);
+  await shot('range');await click('[data-ask]');await page.waitForFunction(()=>JSON.parse(render_game_to_text()).news.screen==='takeover');await wait(240);
   await page.keyboard.press('Escape');await wait(100);
   assert.equal((await state()).screen,'article');
   assert.equal(await page.evaluate(()=>getSelection().toString().trim()),excerpt);
@@ -56,6 +63,7 @@ async function scenario(browser,width,height,story) {
   await select('.story-line');
   const raw=(await state()).selection,headline=await page.locator('.story-reader h1').innerText();
   await click('[data-ask]');
+  await page.waitForFunction(()=>JSON.parse(render_game_to_text()).news.screen==='takeover');
   const actor=(await state()).actor;
   await page.mouse.click(width-16,20); // same pointer that would otherwise exit
   await page.keyboard.down('d');await wait(280);await page.keyboard.up('d');

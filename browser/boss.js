@@ -27,8 +27,8 @@ const edge=()=>Math.max(45*arenaScale(),W*.035);
 const inBattle=()=>Boolean(boss&&!fightOver());
 const sleepingX=()=>W-(layout.short||layout.narrow?64:178)-44*arenaScale();
 function dinoHit(x,y,extra=0){
-  if(boss&&fightOver())return false;
-  const s=arenaScale(),cx=boss?boss.x:sleepingX(),feet=boss?boss.y:arenaGround(cx).y;
+  if(!boss||fightOver())return false;
+  const s=arenaScale(),cx=boss.x,feet=boss.y;
   return Math.abs(x-cx)<=41*s+extra&&y>=feet-87*s-extra&&y<=feet+extra;
 }
 // The dinosaur joins the current tab. No replacement level, player teleport,
@@ -328,11 +328,7 @@ function drawRail(r,floor,s){
 }
 function drawBossWorld(){
   const s=arenaScale(),floor=roadY();
-  if(!boss){
-    const x=sleepingX(),y=arenaGround(x).y;
-    dinoSprite(x,y,s,-1,'idle',gameTime);
-    return;
-  }
+  if(!boss)return;
   const b=boss;
   c.save();
   if(b.phase==='dashTell'){

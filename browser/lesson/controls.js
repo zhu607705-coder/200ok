@@ -1,9 +1,29 @@
 'use strict';
+const embedded=typeof lessonHost!=='undefined';
+function listen(target,event,fn){
+ target.addEventListener(event,e=>{
+   if(embedded&&!lessonHost.active)return;
+   if(embedded&&/^(key|pointer|dblclick|lostpointer)/.test(event))e.stopImmediatePropagation();
+   fn(e);
+ },true);
+}
+function openReport(){
+ if(embedded)lessonHost.finish();
+ else if(location.hash==='#practice')startFeed(true);
+ else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
+}
+function retryOrRead(){
+ if(level.feed.lost)startFeed(true);else openReport();
+}
+function replay(){
+ if(level.feed){openReport();return;}
+ if(level.stage!=='reflow')startFeed(true);
+}
 const buttons=new Set(),touches=new Map();
 let lastTap=-100,wasOnLink=false,queued=false;
 const held=key=>buttons.has(key)||[...touches.values()].includes(key);
 function clearInput(){
- buttons.clear();touches.clear();queued=false;lastTap=-100;wasOnLink=false;
+ buttons.clear();touches.clear();thumb.clear();queued=false;lastTap=-100;wasOnLink=false;
  if(player)player.jumpBuffer=0;
 }
 function soundOn(){
@@ -22,7 +42,7 @@ function confirmLink(skip=false){
 function action(key){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
- if(L.finished){startFeed(true);return}
+ if(L.finished){retryOrRead();return}
  if(key==='confirm'){confirmLink();return}
  if(key==='down'&&p.on&&p.on!=='floor'){
   if(L.stage==='links'||L.feed||p.on==='assist')drop();
@@ -40,54 +60,44 @@ function action(key){
 }
 const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'down',
  ArrowDown:'down',Space:'jump',KeyJ:'hit',KeyE:'confirm',KeyF:'confirm'};
-window.addEventListener('keydown',e=>{
+listen(window,'keydown',e=>{
  const key=bindings[e.code];
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  e.preventDefault();if(e.repeat)return;
  soundOn();buttons.add(key);action(key)
 });
-window.addEventListener('keyup',e=>buttons.delete(bindings[e.code]));
+listen(window,'keyup',e=>buttons.delete(bindings[e.code]));
 function navAction(x,y){
  if(y>=layout.shell)return false;
  const {tx,tw,step,h,dy,x:address,aw}=toolbar();
  if(y<h){
   if(x>=tx&&x<tx+tw&&level.feed)reset();
-  else if(x>=tx+tw&&x<tx+tw*2&&unlocked)startFeed(true);
+  else if(x>=tx+tw&&x<tx+tw*2&&unlocked)replay();
  }else if(Math.abs(y-dy)<19){
   const i=Math.round((x-layout.refreshX)/step)+2;
   if(i===2){if(level.feed)startFeed(true);else reset()}
   else if(i===0&&level.feed)reset();
-  else if(unlocked&&(i===1||x>=address&&x<address+aw))startFeed(true);
+  else if(unlocked&&(i===1||x>=address&&x<address+aw))replay();
  }
  return true
 }
-function controls(){
- const names=['left','right','down','jump','hit','pogo'];
- const w=Math.min(65,(W-16)/6),h=Math.max(24,H-layout.floor-34);
- return names.map((k,i)=>({k,x:W/2+(i-3)*w+2,y:H-h-2,w:w-4,h,label:['←','→','↓','跳','攻击','下劈'][i]}))
-}
-function drawTouch(){
- for(const b of controls()){
-  const active=held(b.k);
-  box(b.x,b.y,b.w,b.h,8,active?'#d4e9ff':'#edf2f8','#dae2ec');
-  label(b.label,b.x+b.w/2,b.y+b.h/2,14,INK,'center',650)
- }
-}
+const thumb=makeStick(v=>{
+ if(Math.abs(v)<.15)touches.delete('axis');else touches.set('axis',v<0?'left':'right');
+},()=>action('jump'),()=>action(player.on?'down':'pogo'));
+function drawTouch(){thumb.draw(c)}
 function overLink(x,y){
  const m=geometry();
  return level.stage==='links'&&Math.abs(x-W/2)<layout.width/2&&y>=m.base&&y<=m.base+m.rowH
 }
-canvas.addEventListener('pointerdown',e=>{
+listen(canvas,'pointerdown',e=>{
  if(e.button!==0)return;
  e.preventDefault();soundOn();
  const x=e.offsetX,y=e.offsetY;
  if(navAction(x,y))return;
  if(level.stage==='approach'&&inRect(x,y,challengeButton())){swarmStart();return}
- if(level.finished){startFeed(true);return}
- if(layout.touch){
-  const b=controls().find(b=>inRect(x,y,b));
-  if(b){canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,b.k);action(b.k);return}
- }
+ if(level.finished){retryOrRead();return}
+ if(layout.touch&&thumb.start(e)){canvas.setPointerCapture(e.pointerId);return}
+ if(layout.touch&&y>layout.floor){action('jump');return}
  if(overLink(x,y)){
   if(player.on!=='link1'){hint('先站到蓝色链接上，再双击确认。',80);return}
   if(clock-lastTap<=24&&wasOnLink)confirmLink();
@@ -99,9 +109,10 @@ canvas.addEventListener('pointerdown',e=>{
  if(Math.abs(player.x-x)>6)player.face=x>=player.x?1:-1;
  action('hit')
 });
-canvas.addEventListener('dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
-for(const name of ['pointercancel','pointerup','lostpointercapture'])canvas.addEventListener(name,e=>touches.delete(e.pointerId));
-canvas.addEventListener('pointermove',e=>{
+listen(canvas,'dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
+for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>thumb.end(e));
+listen(canvas,'pointermove',e=>{
+ if(thumb.move(e))return;
  canvas.style.cursor=(level.stage==='approach'&&inRect(e.offsetX,e.offsetY,challengeButton()))||e.offsetY<layout.shell||overLink(e.offsetX,e.offsetY)||level.finished?'pointer':'default'
 });
 let last=0,carry=0,manual=false;
@@ -123,18 +134,21 @@ function loop(now){
  if(!manual&&!document.hidden)simulate(last?clamp(now-last,0,96):0);
  last=now;requestAnimationFrame(loop)
 }
-window.advanceTime=ms=>{manual=true;simulate(Math.max(0,ms))};
-window.resumeGameClock=()=>{manual=false;last=0};
+if(!embedded)window.advanceTime=ms=>{manual=true;simulate(Math.max(0,ms))};
+if(!embedded)window.resumeGameClock=()=>{manual=false;last=0};
 function blurGame(){clearInput();last=carry=0}
-window.addEventListener('blur',blurGame);
-document.addEventListener('visibilitychange',blurGame);
-window.addEventListener('resize',()=>{resizeGame();draw()});
-window.render_game_to_text=()=>JSON.stringify({
+listen(window,'blur',blurGame);
+listen(document,'visibilitychange',blurGame);
+listen(window,'resize',()=>{resizeGame();draw()});
+const describe=()=>JSON.stringify({
  stage:level.stage,pack:level.pack,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
  player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,assist:level.assist,
  protection:player.hp===1&&!level.feed,pogo:level.adPogo,unlocked,freeze:level.stop,
  surfaces:surfaces(),trigger:geometry().trigger,jump:geometry().jump,feed:level.feed,finished:level.finished
 },(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);
-resizeGame();
-if(location.hash==='#swarm')swarmStart();
-draw();requestAnimationFrame(loop);
+if(!embedded){
+ window.render_game_to_text=describe;
+ resizeGame();
+ if(location.hash==='#swarm')swarmStart();
+ draw();requestAnimationFrame(loop);
+}

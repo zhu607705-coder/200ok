@@ -148,6 +148,9 @@ function damage(from){
  if(p.inv||level.finished)return;
  p.hp=Math.max(level.feed?0:1,p.hp-1);p.inv=75;
  p.push=Math.sign(p.x-from||-1)*2.4*layout.scale;
+ if(!level.feed&&p.hp===1&&!level.protection){
+  level.protection=true;hint('无痕保护已开启，保留最后一格血。',100);dispatch('protection');
+ }
  level.healthGlow=17;tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
  if(p.hp===0){level.finished=true;level.feed.lost=true}
 }
@@ -307,10 +310,7 @@ function tick(){
  if(L.intro<1)L.intro=held('left')||held('right')||player.jumpBuffer||player.swing?1:sat(clock/58);
  tickFx();
  if(L.stage==='reflow'){
-   if(L.age===48){
-     if(location.hash==='#practice')startFeed();
-     else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
-   }
+   if(L.age>=48)startFeed();
  }
  else if(L.stage==='airdrop')airdrop();
  else if(!L.finished)tickPlayer();

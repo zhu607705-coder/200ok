@@ -230,9 +230,7 @@ function releaseCharge(strong){
   if(charging===null)return;
   if(strong)bladeFx.chargePeak();
   const target=aimPoint();
-  const aimedAtDino=dinoHit(target.x,target.y);
   charging=null;
-  if(aimedAtDino&&!boss)startBoss();
   if(inBattle()){
     bossAction(strong,target);
   }else if(canCast()){
@@ -364,7 +362,7 @@ function tick(){
     tabCursor.step();
     return;
   }
-  if(entered&&!boss&&gameTime-entryTime>.7){entered=false;newsLevel.enter();return;}
+  if(entered&&!boss){entered=false;newsLevel.followLink();return;}
   const before=surfaces(), oldY=player.y;
   updateWaves();
   for(const t of tiles)if(t.phase==='returning')flyHome(t);

@@ -32,7 +32,7 @@ async function test(browser, width, height) {
   assert(state.effects.full && state.effects.particles>0);
   await save('charged');
   await page.mouse.up();
-  await step(8);
+  await step(2);
   assert.equal(state.effects.flying,1);
   assert.equal(state.waves[0].power,1);
   await save('crest');
@@ -57,9 +57,13 @@ async function test(browser, width, height) {
   }
   const oldTile=at(id);
   const oldFoot=state.player.x;
-  // Click the visible sprite, with no developer scene-switch or teleport.
+  // The old spawn position must be inert in the prologue.
   const pt=await page.evaluate(()=>[sleepingX(),arenaGround(sleepingX()).y-37*arenaScale()]);
   await page.mouse.click(...pt);
+  await step(1);
+  assert.equal(state.boss,null);
+  // Exercise the separate encounter with the already modified terrain.
+  await page.evaluate(()=>startBoss());
   await step(1);
   assert.equal(state.boss.maxHp,48);
   assert.equal(state.boss.hp,48);
@@ -68,6 +72,7 @@ async function test(browser, width, height) {
   assert.equal(at(id).phase,'landed');
   await step(18);
   await save('fight');
+  await page.mouse.click(...pt,{button:'right'});
   let blocked=false,stood=false,barrier=false;
   for(let i=0;i<200;i++){
     await step(4);

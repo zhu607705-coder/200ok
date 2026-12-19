@@ -8,7 +8,7 @@ const newsLevel=(()=>{
   }catch{}
   function save(){try{sessionStorage.setItem(sessionKey,JSON.stringify(data));}catch{}}
   let article=null,screen='',page,toolbar,selected,delay,reminder,transfer=null,askOpen=false;
-  let bubble=null,selectionJob=0,assistant=null,waiting=false,heroStart=false;
+  let bubble=null,selectionJob=0,assistant=null,waiting=false;
   let touchSelect=null,returnScroll=0,transition=0;
   const $=s=>page?.querySelector(s);
   const emit=(name,detail)=>canvas.dispatchEvent(new CustomEvent(name,{detail}));
@@ -45,14 +45,69 @@ const newsLevel=(()=>{
       reminder=setTimeout(()=>{if(target.isConnected)target.classList.add('story-nudge');},2100);
     },wait);
   }
+  // Pointer coordinates belong to the viewport. Sample the current text lines
+  // on impact too, so scrolling a target out of the shot genuinely misses.
+  const commands=new WeakMap();
+  function trigger(el,action){
+    commands.set(el,action);
+    el.onclick=e=>{
+      e.preventDefault();
+      const r=rect(el);
+      fire(el,e.detail?e.clientX:r.left+r.width/2,e.detail?e.clientY:r.top+r.height/2);
+    };
+  }
+  function activeTargets(){
+    if(screen==='feed')return data.homeClosed?[...page.querySelectorAll('[data-report]')]:[$('.repeat-banner button')];
+    if(screen!=='article')return [];
+    if($('.article-plug'))return [$('.article-plug button')];
+    if(article.classList.contains('plugged'))return [];
+    if(toolbar&&!toolbar.hidden)return [toolbar.firstChild];
+    return [$('.story-clue')];
+  }
+  function fire(el,x,y,range=null){
+    if(transfer||!el||!commands.has(el))return;
+    stopPrompt();
+    const token=transition;
+    newsActor.attack(x,y,(px,py)=>{
+      if(token!==transition||!el.isConnected||!activeTargets().includes(el))return false;
+      const boxes=range?range.getClientRects():el.getClientRects();
+      if(!Array.from(boxes).some(b=>px>=b.left-2&&px<=b.right+2&&py>=b.top-2&&py<=b.bottom+2)){
+        guide();return false;
+      }
+      commands.get(el)(range);
+      return true;
+    });
+  }
+  function aimFromHero(e){
+    if(transfer||!['feed','article'].includes(screen)||e.button!==0)return false;
+    const {x,y}=newsActor.info;
+    if(Math.abs(e.clientX-x)>21||e.clientY>y+6||e.clientY<y-62)return false;
+    if(e.target.closest('button,nav,form,.toolbar,.tabbar'))return false;
+    e.preventDefault();e.stopImmediatePropagation();
+    const targets=activeTargets().filter(Boolean);
+    for(const el of targets){
+      const b=[...el.getClientRects()].find(r=>r.left<=x&&r.right>=x&&r.bottom>layout.shell&&r.top<y);
+      if(b){fire(el,x,b.top+b.height/2);return true;}
+    }
+    newsActor.attack(x,layout.shell+4);
+    return true;
+  }
+  function markClue(range){
+    if(!range){
+      range=document.createRange();range.selectNodeContents($('.story-clue'));
+    }
+    const sel=getSelection();
+    sel.removeAllRanges();sel.addRange(range);
+    selectedText(true);
+  }
   function guide(){
     if(screen==='feed'){
-      if(!data.homeClosed)prompt($('.repeat-banner button'),'先把这条推荐关掉');
-      else prompt($('.story-cards'),'点一条你想看的');
+      if(!data.homeClosed)prompt($('.repeat-banner button'),'瞄准 ×，发剑波击碎推荐');
+      else prompt($('.story-cards'),'瞄准报道发波，或站到下方点角色');
     }
     if(screen==='article'){
-      if($('.article-plug'))prompt($('.article-plug button'),'关掉它，看看下面写了什么');
-      else prompt($('.story-clue'),'按住鼠标，划一下这句话');
+      if($('.article-plug'))prompt($('.article-plug button'),'击中 ×，移开这条推荐');
+      else prompt($('.story-clue'),'点这句发波选中，或拖选原文');
     }
   }
   function bindFeed(el){
@@ -66,20 +121,20 @@ const newsLevel=(()=>{
       card.querySelector('img').src=theatre.still(i);
       card.querySelector('strong').textContent=r.title;
       card.querySelector('small').textContent=r.author+'　'+r.time;
-      card.onclick=()=>{if(data.homeClosed)read(i,card);};
+      trigger(card,()=>{if(data.homeClosed)read(i,card);});
       cards.append(card);
     }
     if(!data.homeClosed){
       cards.inert=true;
       const ad=document.createElement('div');ad.className='repeat-banner';
       ad.innerHTML='<span>相关推荐</span><strong>错过了开场？今晚的演出回顾再看一遍</strong><button aria-label="关闭重复推荐">×</button>';
-      ad.querySelector('button').onclick=()=>{
+      trigger(ad.querySelector('button'),()=>{
         if(data.homeClosed)return;
         data.homeClosed=true;cards.inert=false;save();stopPrompt();tone(750,300,.08);
         ad.style.pointerEvents='none';
         ad.animate([{opacity:1,transform:'scaleY(1)'},{opacity:0,transform:'scaleY(.1)'}],{duration:175,fill:'forwards'}).finished.then(()=>ad.remove());
         guide();
-      };
+      });
       deck.append(ad);
     }
     el.querySelector('.tt-top').before(deck);
@@ -124,13 +179,14 @@ const newsLevel=(()=>{
     const paras=article.querySelectorAll('p');
     paras[0].textContent=r.intro;
     const clue=document.createElement('span');clue.className='story-clue';clue.textContent=r.clue;
+    commands.set(clue,markClue);
     paras[1].append(r.lead,clue,r.tail);paras[2].textContent=r.ending;
     if(!data.closed.includes(i)){
       const item=document.createElement('aside');item.className='article-plug';
       item.innerHTML='<b>相关推荐</b><span>今晚还有哪些演出值得一看？</span><button aria-label="关闭文章推荐">×</button>';
       paras[1].before(item);
       article.classList.add('plugged');
-      item.querySelector('button').onclick=()=>{
+      trigger(item.querySelector('button'),()=>{
         if(data.closed.includes(i))return;
         data.closed.push(i);save();stopPrompt();tone(820,362,.085);
         const y=rect(clue).top;
@@ -140,7 +196,7 @@ const newsLevel=(()=>{
           if(transition!==token)return;
           article.classList.remove('plugged');guide();
         });
-      };
+      });
     }
     page.append(article);page.scrollTop=0;
     article.addEventListener('scroll',onScroll,{passive:true});
@@ -168,8 +224,11 @@ const newsLevel=(()=>{
     const range=document.caretRangeFromPoint?.(x,y);
     return range?[range.startContainer,range.startOffset]:null;
   }
+  let tap=null;
   function beginSelection(e){
     if(transfer||e.target.closest('button,video'))return;
+    newsActor.cancelShot();
+    tap=e.target.closest('.story-clue')?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
     resetSelection();stopPrompt();
     if(e.pointerType==='touch'&&e.target.closest('.story-text')&&!article.classList.contains('plugged')){
       getSelection().removeAllRanges();
@@ -200,7 +259,7 @@ const newsLevel=(()=>{
     toolbar.hidden=!r;
     if(r)position(toolbar,r);
   }
-  function selectedText(){
+  function selectedText(hit=false){
     if(screen!=='article'||transfer||!article||article.classList.contains('plugged'))return;
     const sel=getSelection();
     if(!sel.rangeCount||sel.isCollapsed){resetSelection();guide();return;}
@@ -214,22 +273,31 @@ const newsLevel=(()=>{
     if(!contains){
       prompt($('.story-clue'),'再划上提到现场视频的那句',60);return;
     }
+    if(!hit){
+      const b=rangeBox(range);
+      fire($('.story-clue'),b.left+b.width/2,b.top+b.height/2,range);
+      return;
+    }
     selected={range,ref:{title:r.title,text,article:r.id,clipId:theatre.clipId}};
     toolbar=document.createElement('div');toolbar.className='story-toolbar';toolbar.setAttribute('role','toolbar');
     toolbar.innerHTML='<button data-ask><img alt="">问问豆包</button><button disabled>AI 搜索</button><button disabled>复制</button><button disabled>翻译</button>';
     toolbar.querySelector('img').src=siteUI.asset('work.png');
     toolbar.addEventListener('pointerdown',e=>e.preventDefault());
-    toolbar.querySelector('[data-ask]').onclick=beginTransfer;
+    trigger(toolbar.querySelector('[data-ask]'),beginTransfer);
     document.body.append(toolbar);position(toolbar,first);
-    tone(490,620,.07);prompt(toolbar.firstChild,'问问豆包');
+    tone(490,620,.07);prompt(toolbar.firstChild,'剑波击中「问问豆包」即可引用');
   }
   window.addEventListener('pointerup',e=>{
     if(screen!=='article'||transfer||!article?.contains(e.target)||e.target.closest('button,video'))return;
     touchSelect=null;
     cancelAnimationFrame(selectionJob);
-    selectionJob=requestAnimationFrame(selectedText);
+    const start=tap;tap=null;
+    if(start&&start.id===e.pointerId&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<6&&!article.classList.contains('plugged')){
+      fire($('.story-clue'),start.x,start.y);return;
+    }
+    selectionJob=requestAnimationFrame(()=>selectedText());
   });
-  window.addEventListener('pointercancel',()=>touchSelect=null);
+  window.addEventListener('pointercancel',()=>{tap=null;touchSelect=null;});
   function beginTransfer(){
     if(transfer||!selected||screen!=='article')return;
     stopPrompt();const {range,ref}=selected;
@@ -351,13 +419,14 @@ const newsLevel=(()=>{
     if(askOpen){
       if(e.code==='Escape'){e.preventDefault();hideSearch();}
       if(['Enter','KeyE','KeyF'].includes(e.code)){
-        e.preventDefault();e.stopImmediatePropagation();enter();
+        e.preventDefault();e.stopImmediatePropagation();followLink();
       }
       return;
     }
     if(!newsActor.active||e.target.closest?.('input,textarea,[contenteditable=true]'))return;
     if(screen==='article'&&e.code==='Escape'){
       e.preventDefault();
+      if(newsActor.info.projectile){newsActor.cancelShot();return;}
       if(toolbar){resetSelection();getSelection().removeAllRanges();}else closeArticle();
     }
     if(screen==='article'&&['ArrowDown','ArrowUp','PageUp','PageDown'].includes(e.code)){
@@ -381,7 +450,7 @@ const newsLevel=(()=>{
     }
   });
   function view(key,site,mode){
-    hideSearch();
+    hideSearch();newsActor.cancelShot();
     if(key!=='toutiao')article?.querySelector('video')?.pause();
     stopPrompt();resetSelection();clearFlight();screen='';
     if(!key||mode!=='single'){
@@ -397,12 +466,6 @@ const newsLevel=(()=>{
         else screen='article';
       }
       newsActor.start();
-      if(heroStart&&data.article===null){
-        const search=$('.tt-brand form'),r=rect(search);
-        search.animate([{transform:'translateY('+(layout.searchTop-r.top)+'px)',borderRadius:'32px'},
-          {transform:'none',borderRadius:'10px'}],{duration:490,easing:'cubic-bezier(.16,.83,.36,1)'});
-        heroStart=false;
-      }
       guide();return;
     }
     if(key==='doubao'){
@@ -432,25 +495,31 @@ const newsLevel=(()=>{
   let suggestion;
   function hideSearch(){suggestion?.remove();askOpen=false;}
   function showSearch(){
-    if(siteUI.active||valley.active||boss||askOpen||routePlay.active)return;
+    if(lessonRun.active||siteUI.active||valley.active||boss||askOpen||routePlay.active)return;
     askOpen=true;suggestion=document.createElement('div');suggestion.className='story-search-menu';
     suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头条　toutiao.com</span><small>异常流量暴走 · 点击进入排查</small></button>
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>怎么退出卡死的浏览器？</div>
       <div class="story-locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>douyin.com / feishu.cn / trae.cn …</div>`;
     Object.assign(suggestion.style,{width:(layout.width-2)+'px',left:((W-layout.width)/2)+'px',top:(layout.searchTop+layout.searchHeight-2)+'px'});
-    suggestion.querySelector('button').onclick=enter;
+    suggestion.querySelector('button').onclick=followLink;
     suggestion.children[1].onclick=()=>{suggestion.children[1].textContent='别试了，Alt+F4 已经被 404 吃掉了！';};
     document.body.append(suggestion);
   }
+  function followLink(){
+    if(!siteUI.active&&!lessonRun.active)lessonRun.start(true);
+  }
   function enter(){
     if(siteUI.active)return;
-    hideSearch();heroStart=true;enableAudio();tone(900,420,.09);
+    hideSearch();enableAudio();tone(900,420,.09);
     siteBridge.visit('toutiao');
   }
   canvas.addEventListener('search-reached',showSearch);
   canvas.addEventListener('pointerdown',e=>{
     if(siteUI.active||valley.active||routePlay.active||boss||e.button!==0)return;
     const x=e.offsetX,y=e.offsetY,left=(W-layout.width)/2;
+    if(lessonRun.unlocked&&hit(x,y)===26){
+      e.stopImmediatePropagation();e.preventDefault();lessonRun.start(true,true);return;
+    }
     if(y>=layout.searchTop&&y<=layout.searchTop+layout.searchHeight&&x>=left+layout.searchHeight&&x<left+layout.width-layout.searchHeight*1.9){
       e.stopImmediatePropagation();e.preventDefault();showSearch();
     }else hideSearch();
@@ -460,5 +529,5 @@ const newsLevel=(()=>{
     return {screen:transfer?'takeover':screen,completed:data.completed,article:data.article,closed:data.closed,homeClosed:data.homeClosed,
       selection:selected?.ref?.text,quote:data.quote,message:data.message,actor:newsActor.info};
   }
-  return {view,enter,showSearch,hideSearch,chatReady,sent,editing,info,get suggesting(){return askOpen;}};
+  return {view,enter,aimFromHero,followLink,showSearch,hideSearch,chatReady,sent,editing,info,get suggesting(){return askOpen;}};
 })();

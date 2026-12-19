@@ -112,7 +112,9 @@ function newspaper(card,t){
  const sz=clamp(h*.19,11,17);
  const thumb=last?0:Math.min(w*.32,h*1.12);
  const textW=w-thumb-26;
- c.save();c.translate(0,(1-t)*(H*.6+card.index*28));
+ c.save();
+ const shift=(1-t)*(card.index%2?-1:1);
+ c.translate(shift*(w*.74+60),(1-t)*24);
  shade(7,3,()=>box(x,y,w,h,7,last?'#e7313d':WHITE),'#4f1a281f');
  box(x,y,w,3,1,last?'#8e1627':'#ed4853');
  const lines=title.length*sz>textW&&!last?[title.slice(0,Math.ceil(title.length/2)),title.slice(Math.ceil(title.length/2))]:[title];
@@ -122,7 +124,7 @@ function newspaper(card,t){
  c.restore()
 }
 function drawFeed(){
- const L=level,f=L.feed,t=f?1:smooth((L.age/48-.2)/.8),s=layout.scale;
+ const L=level,f=L.feed,t=f?1:smooth((L.age-10)/38),s=layout.scale;
  const head=feedHead();
  c.save();c.globalAlpha=t;
  box(0,layout.shell,W,H-layout.shell,0,'#f5f5f5');
@@ -148,9 +150,7 @@ function drawFeed(){
  }
  if(f){
   for(let i=0;i<5;i++)box(W-(layout.narrow?87:145)+i*(layout.narrow?15:26),y-4,layout.narrow?12:22,8,2,i<player.hp?colorRed:'#efdfdf');
-  if(L.stage==='airdrop')for(let j=0;j<13;j++){
-   c.globalAlpha=(1-j/13)*.74;label('+:;/@'[j%5],player.x+Math.sin(j*15)*6,player.y-j*11,12,'#eb3949','center',800,mono)
-  }
+
  }
  c.restore()
 }
@@ -159,5 +159,5 @@ function endCard(){
  box(0,layout.shell,W,H-layout.shell,0,'#1a15214d');
  box(x,y-52,w,126,13,WHITE);
  label(level.feed.lost?'缓存耗尽':'信息流已修复',W/2,y-12,22,dark,'center',700);
- label('点击重新挑战  /  点击新标签页重玩序章',W/2,y+33,13,colorRed,'center',550,sans,w-30)
+ label(level.feed.lost||location.hash==='#practice'?'点击重新挑战  /  点击新标签页重玩序章':'点击阅读报道  /  点击新标签页重玩序章',W/2,y+33,13,colorRed,'center',550,sans,w-30)
 }

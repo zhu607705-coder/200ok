@@ -87,7 +87,6 @@ canvas.addEventListener('pointerdown',e=>{
     return;
   }
   const dino=dinoHit(x,y,4);
-  if(dino&&!boss)startBoss();
   if(dino || (inBattle()&&f.mouse) || ((canCast()||inBattle()) && (hit(x,y)!==null || e.pressure>=HARD))){
     startShot(f,x,y,e);
     f.dino=dino;
@@ -159,12 +158,13 @@ window.addEventListener('blur',releaseAll);
 document.addEventListener('visibilitychange',releaseAll);
 window.addEventListener('resize',()=>{
   releaseAll();
+  if(lessonRun.active)return;
   if(routePlay.active){layout=measurePage();routePlay.resizeHud();routePlay.render();return;}
   if(valley.active){layout=measurePage();valley.sync();tabCursor.init();}
   else resize();
   draw();
 });
-window.render_game_to_text=()=>JSON.stringify(routePlay.active?routePlay.info():valley.active?valley.info():{
+window.render_game_to_text=()=>lessonRun.active?lessonRun.text():JSON.stringify(routePlay.active?routePlay.info():valley.active?valley.info():{
   news:newsLevel.info(),page:siteUI.active||'google-new-tab',mode:siteUI.active?'site':boss?'boss':'new-tab',effects:bladeFx.state(),sword:bladePose(),character:'cursor-v13',pose:tabCursor.pose(),boss:boss?{...boss,fx:boss.fx.length,trail:boss.trail.length}:null,searchReached,entered,remote:!siteUI.active&&canCast(),undoStack,charging:charging!==null,coords:'CSS px from top left, x right, y down, player at feet, icons at center',
   navigation:{back:past.length,forward:future.length},viewport:[W,H],cell:dropRadius()*2,player,waves,shortcuts:tiles.map(t=>({...t,name:t.name??elementNames[t.id]})),
   surfaces:surfaces(),radius:dropRadius(),playerHalfWidth:bodyHalf()
@@ -172,11 +172,13 @@ window.render_game_to_text=()=>JSON.stringify(routePlay.active?routePlay.info():
 
 let last=0, carry=0, manual=false;
 function simulate(elapsed) {
+  if(lessonRun.active){lessonRun.simulate(elapsed*1000);return;}
   if(routePlay.active){routePlay.update(elapsed);return;}
   if(siteUI.active)return;
   carry+=elapsed;
   while(carry>=dt-1e-10) {
     if(valley.active)valley.step();else tick();
+    if(lessonRun.active){carry=0;return;}
     carry-=dt;
     if(!valley.active&&siteBridge.afterTick()){carry=0;break;}
   }
@@ -192,6 +194,7 @@ function frame(now) {
 resize();
 if(location.hash==="#boss")startBoss();
 draw();
+if(location.hash==='#tutorial')lessonRun.start(false);
 siteBridge.preview();
 networkControls.route();
 routePlay.preview();
