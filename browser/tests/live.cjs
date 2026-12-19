@@ -61,9 +61,29 @@ const assert=require('node:assert/strict');
  }
  await snap('lock');assert(s.freeze>0);assert.equal(time,s.video);
  await button('lock');await step(10);log('boss');assert.equal(s.phase,'boss');await snap('core');
+ const room=p.locator('.battle-room');
+ assert(await room.isVisible());
+ const clock=s.clock;
+ await room.locator('input').focus();
+ await p.keyboard.type('a d s k');
+ await step(16);assert.equal(s.clock,clock);
+ await p.keyboard.press('Enter');
+ assert.equal(await room.locator('.sr-row').last().locator('span').innerText(),'a d s k');
+ const oldScale=s.viewport.sx;
+ await room.locator('[data-room=hide]').click();await step(1);
+ assert(s.viewport.sx>oldScale);
+ await room.locator('[data-room=chat]').click();await step(1);
+ assert.equal(s.viewport.sx,oldScale);
+ await runTo(178);await land();
+ for(let i=0;i<4&&s.player.y<602;i++){await press('s');await land()}
+ await button('core-pause');assert(s.freeze>1.9);assert(s.cool>14.9);
+ const frozenAt=s.scene.elapsed;
+ await step(75);assert.equal(s.scene.elapsed,frozenAt);assert(s.freeze>0);
+ await step(51);assert(s.freeze===0&&s.cool>12);assert(!s.buttons.some(k=>k.id==='core-pause'));
+ await press('r');await step(10);assert.equal(s.phase,'boss');
  await runTo(1215,true);await land();await step(37);log('like');
  for(let i=0;i<3;i++){await button('core-like');await step(17)}
- assert(s.scene.overload>0);await snap('buffer');
+ assert(s.scene.overload>0);assert.match(await p.locator('.sr-feed').innerText(),/核心在缓冲/);await snap('buffer');
  const heat=s.heat;
  await press('k');await step(30);assert.equal(s.heat,heat);
  await runTo(906,true);await land();
@@ -75,9 +95,11 @@ const assert=require('node:assert/strict');
    if(s.cache>=25&&s.player.hp<=7)await press('F5');
    if(s.player.x>1146)await runTo(960);
  }
- await p.keyboard.up('k');log('cleared');assert.equal(s.phase,'rest');assert(s.ultimate&&s.combo);
+ await p.keyboard.up('k');log('cleared');assert.equal(s.phase,'rest');assert(s.ultimate&&s.combo);assert.equal(await room.count(),0);
  await step(72);await snap('rest');await press('e');await step(141);await snap('feishu');
  assert.equal(s.phase,'transfer');await step(77);
- console.log('offline',s.mode,s.page);assert.equal(s.page,'offline');assert.deepEqual(errors,[]);
+ console.log('offline',s.mode,s.page);assert.equal(s.page,'offline');
+ await p.reload();await step(0);assert(s.combo&&s.ultimate);assert.equal(s.phase,'manual');
+ assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

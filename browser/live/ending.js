@@ -9,7 +9,7 @@ function liveAddress(address,broken=false){
   for(let i=-1;i<=1;i++)dot(1260,21+i*5,1.4,'#5c6576');
 }
 function drawLiveTop(g){
-  liveAddress('https://www.douyin.com');
+  if(g.phase!=='boss')liveAddress('https://www.douyin.com');
   const p=g.p;
   label('HP',888,70,11,'#c8cad7','left',600,mono);
   for(let i=0;i<p.max;i++)box(918+13*i,65,10,9,2,i<p.hp?'#fe3862':'#484b5c');

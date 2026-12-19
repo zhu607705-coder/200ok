@@ -35,6 +35,7 @@ const siteUI = (() => {
     user: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 8 0 0 1 16 0Z',
     follow: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm-4 6a8 8 0 0 0-8 8h5m5-3 2.5 2.5 5-6',
     pick: 'M4 9Q2 11 2 15q1 7 9 7h6q5 0 5-5V9Q14 9 14 4q-1-4-4-1L9 8Q6 8 4 9ZM9 12v1m4-1v1m-5 3q4 2 8-1',
+    stream: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 10v4m4-7v10m4-7v4',
     sparkle: 'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6ZM4 3v2M3 4h2m14 15h1',
     play: 'M6 4v16l14-8Z',
     pause: 'M6 4h3v16H6Zm9 0h3v16h-3Z',
@@ -86,7 +87,6 @@ const siteUI = (() => {
     <div id="view-layout" class="desk-modes" aria-label="窗口排列" hidden>
       ${Object.entries(pages).map(([key,p])=>`<button data-action="open" data-key="${key}">${p.logo}${p.title}</button>`).join('')}
       <hr>
-      <button data-action="route">${ico('play',16)}进入主线</button>
       <button data-action="layout" data-layout-btn="stack">${ico('overlap', 17)}重叠排列</button>
       <button data-action="layout" data-layout-btn="tile">${ico('panes', 17)}平铺窗口</button>
       <button data-action="layout" data-layout-btn="single">${ico('window', 17)}仅显示当前页</button>
@@ -236,14 +236,17 @@ const siteUI = (() => {
     p.el.className = 'site-page ' + key;
     p.el.tabIndex = -1;
     desk.mount(key);
-    p.view = p.mount(p.el, { ...helpers, toggleFull });
+    p.view = p.mount(p.el, { ...helpers, toggleFull, changeAddress(address){
+      p.address=address;
+      if(active===key)get('.address span').textContent=address;
+    } });
   }
   function updatePlayback() {
     for (const [key, p] of Object.entries(pages)) {
       if (!p.frame) continue;
       const visible = !!active && !root.hidden && !document.hidden && !p.frame.hidden;
       const running =
-        visible && (key !== 'douyin' || key === active || p.el.querySelector('video')?.muted);
+        visible && (key !== 'douyin' || key === active || p.el.querySelector('.stream-room:not([hidden]) video, .dy-stage:not([hidden]) video')?.muted);
       if (running !== p.running) {
         p.view?.visible?.(running);
         p.running = running;

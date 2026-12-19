@@ -24,6 +24,36 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       await p.screenshot({path:path.join(process.env.SHOTS,'story-'+i+'.png')});
     }
     if(i===3)break;
+    if(i===1){
+      const click=async id=>{
+        const b=s.buttons.find(k=>k.id===id);
+        assert(b,id);
+        await p.mouse.click(b.x+b.w/2,44+(b.y+b.h/2)*676/660);
+        s=await step(0);
+      };
+      const drag=async dx=>{
+        await p.mouse.move(632,245);await p.mouse.down();
+        await p.mouse.move(632+dx,245,{steps:4});await p.mouse.up();
+        s=await step(0);
+      };
+      for(const paint of [1,2,0]){
+        await click('paint-'+paint);assert.equal(s.scene.paint,paint);
+        if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'paint-'+paint+'.png'),clip:{x:294,y:154,width:680,height:202}});
+      }
+      await drag(119);assert.equal(s.scene.frame,7);
+      await click('rotate');assert(s.scene.rotating);
+      const frames=new Set();
+      for(let k=0;k<30;k++){
+        s=await step(6400/30);frames.add(s.scene.frame);
+        assert.equal(s.phase,'ready');
+        const roof=s.platforms.filter(k=>k.id.startsWith('car-'));assert.equal(roof.length,12);
+        if(process.env.SHOTS&&[0,3,7,11,15,18,20,26].includes(s.scene.frame))await p.screenshot({path:path.join(process.env.SHOTS,'orbit-'+s.scene.frame+'.png'),clip:{x:294,y:154,width:680,height:202}});
+      }
+      assert.equal(frames.size,30);
+      await click('rotate');assert(!s.scene.rotating);
+      await drag(-119);assert.equal(s.scene.frame,0);
+      console.log('SU7',frames.size,'angles, all paints, drag and orbit OK');
+    }
     for(let j=0;j<8&&s.player.y<610;j++){
       await p.keyboard.press('s');s=await step(340);
     }

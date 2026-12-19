@@ -29,9 +29,29 @@ const routePlay=(()=>{
   let game=null,hud,paused=false,help=false,carry=0,origin='',ended=false;
   const $=s=>hud.querySelector(s);
   const pointers=new Map();
+  let orbit=null,stream=null,typing=false;
+  function ensureRoom(){
+    if(game?.number!==4||game.phase!=='boss'){
+      stream?.destroy();stream=null;typing=false;return;
+    }
+    if(!stream){
+      stream=makeStreamRoom(hud,{battle:true,onLayout:()=>render(),onFocus:on=>{
+        typing=on;stopInput();
+      }});
+      hud.insertBefore(stream.el,$('.run-modal'));
+    }
+    stream.sync(game);
+  }
   function screen(){
     const rot=portraits(), w=rot?H:W,h=rot?W:H;
     const top=h<525?34:44,bottom=isTouch()?h<480?44:55:0;
+    if(stream&&game?.phase==='boss'){
+      const f=stream.field;
+      const sw=f.clientWidth,sh=f.clientHeight;
+      const scale=Math.min(sw/1280,sh/660);
+      const sx=Math.min(sw/1280,scale*1.16),sy=Math.min(sh/660,scale*1.15);
+      return {rot,w,h,sx,sy,top,bottom,x:stream.el.offsetLeft+f.offsetLeft+(sw-1280*sx)/2,y:stream.el.offsetTop+f.offsetTop+(sh-660*sy)/2};
+    }
     const scale=Math.min(w/1280,(h-top-bottom)/660);
     const sx=Math.min(scale*1.12,w/1280),sy=Math.min(scale*1.13,(h-top-bottom)/660);
     return {rot,w,h,sx,sy,top,bottom,x:(w-1280*sx)/2,y:top+(h-top-bottom-660*sy)/2};
@@ -88,6 +108,7 @@ const routePlay=(()=>{
       origin=document.title;
     }
     if(!hud)createHud();
+    stream?.destroy();stream=null;typing=false;
     stopInput();releaseAll();game?.leave();media.sync(false);
     hud.hidden=false;$('.run-modal').hidden=true;
     paused=help=ended=false;carry=0;
@@ -103,11 +124,12 @@ const routePlay=(()=>{
   }
   function leave(back=true){
     if(!game)return;
+    stream?.destroy();stream=null;typing=false;
     game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
     releaseAll();draw();
     if(back)restoreDesk?.();restoreDesk=null;
   }
-  function stopInput(){pointers.clear();game?.release()}
+  function stopInput(){orbit=null;pointers.clear();game?.release()}
   function pause(on,controls=false){
     stopInput();paused=on;help=on&&controls;
     $('[data-run=pause]').textContent=paused?'▶':'Ⅱ';
@@ -119,19 +141,20 @@ const routePlay=(()=>{
     else if(paused)pause(false);
   }
   function modal(){
-    const id=game.number,won=game.phase==='won',complete=won&&id===4;
+    const id=game.number,won=game.phase==='won';
     $('.run-modal').hidden=false;
     $('.run-modal small').textContent=String(id).padStart(2,'0')+'   ·     '+routeDomains[id-1];
-    $('.run-modal h2').textContent=ended?(won?(complete?'200 OK · 全线接通':names[id-1]+' · 连接成功'):'连接中断'):help?'操作方式':'已暂停';
-    $('.run-copy').innerHTML=ended&&won?(complete?'连接恢复。':'下一站　'+names[id]):`<p>${descriptions[id-1]}</p>
+    $('.run-modal h2').textContent=ended?(won?names[id-1]+' · 连接成功':'连接中断'):help?'操作方式':'已暂停';
+    $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${descriptions[id-1]}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>挥刀、拼刀、反弹，点控件可触发机关</dd>
       <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互</dd><dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
       <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
-    $('[data-run=continue]').textContent=ended?(won?(complete?'再来一轮':'下一站'):'重新挑战'):'继续';
+    $('[data-run=continue]').textContent=ended?(won?'下一站':'重新挑战'):'继续';
   }
   function render(){
     const g=game;if(!g)return;
+    ensureRoom();
     const v=screen();
     c.save();c.setTransform(pixel,0,0,pixel,0,0);
     if(v.rot){c.translate(W,0);c.rotate(Math.PI/2)}
@@ -144,10 +167,10 @@ const routePlay=(()=>{
     c.save();g.draw();c.restore();
     if(g.number===4)tabs(g);
     else{
-      if(g.platforms.some(b=>b.id==='start-search')){
+      if(g.number===3){
         c.save();c.shadowColor='#33455825';c.shadowBlur=9;
         box(475,70,330,34,17,'#fff','#dee4ef');c.restore();icon('search',497,87,17,'#858998');
-        label(routeDomains[g.number-1],516,87,14,'#515969','left');
+        label('搜索对话',516,87,14,'#515969','left');
       }
       drawFighters(g);
     }
@@ -157,7 +180,7 @@ const routePlay=(()=>{
   }
   function update(seconds){
     if(!game)return;
-    if(!paused&&!ended){
+    if(!paused&&!ended&&!typing){
       carry+=seconds;
       while(carry>=1/60-1e-10){
         game.update(1/60);carry-=1/60;
@@ -174,10 +197,23 @@ const routePlay=(()=>{
     if(!game)return;
     ev.preventDefault();ev.stopImmediatePropagation();
     const point=local(ev.offsetX,ev.offsetY);
+    const onCar=game.orbit&&point.x>=332&&point.x<=936&&point.y>101&&point.y<294;
+    if(orbit?.id===ev.pointerId){
+      if(ev.type==='pointermove'){
+        game.orbit(point.x-orbit.x);orbit.x=point.x;
+      }else orbit=null;
+      return;
+    }
+    if(ev.type==='pointermove'&&onCar){canvas.style.cursor='grab';return}
     if(ev.type==='pointermove'){canvas.style.cursor=game.buttons.some(b=>point.x>=b.x&&point.x<b.x+b.w&&point.y>=b.y&&point.y<b.y+b.h)?'pointer':'default';return}
     if(ev.type!=='pointerdown'){release(ev);return}
     if(paused||ended)return;
     enableAudio();canvas.focus({preventScroll:true});
+    if(stream&&(point.x<0||point.x>1280||point.y<0||point.y>660))return;
+    if(onCar&&ev.button===0){
+      canvas.setPointerCapture(ev.pointerId);
+      orbit={id:ev.pointerId,x:point.x};canvas.style.cursor='grabbing';return;
+    }
     if(ev.button===0&&game.point(point.x,point.y))return;
     const key=ev.button===2?'wave':'blade';
     canvas.setPointerCapture(ev.pointerId);
@@ -189,6 +225,7 @@ const routePlay=(()=>{
   const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyJ:'blade',KeyK:'wave',ShiftLeft:'dash',ShiftRight:'dash'};
   function keyboard(ev){
     if(!game)return;
+    if(ev.target.closest?.('.stream-room'))return;
     if(game.number===4&&((ev.code==='KeyV'&&(ev.ctrlKey||ev.metaKey))||ev.code==='F5'||ev.code==='KeyE')){
       ev.preventDefault();ev.stopImmediatePropagation();
       if(!paused&&ev.type==='keydown'&&!ev.repeat)game.act(ev.code==='KeyV'?'ultimate':ev.code==='F5'?'heal':'use');

@@ -43,6 +43,7 @@ const siteBridge = (() => {
     },
     preview() {
       const key = location.hash.slice(1);
+      if(key==='live')visit('douyin');
       if(key==='level1')newsLevel.enter();
       if(key==='search')newsLevel.showSearch();
       if (key === 'windows' || key === 'split') visit('doubao', key === 'split' ? 'tile' : 'stack');

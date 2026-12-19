@@ -4,7 +4,7 @@ siteUI.register(
   '抖音',
   'douyin.com/?recommend=1',
   `<img src="${siteUI.asset('douyin.ico')}" alt="">`,
-  (page, { asset, ico, btn, toggleFull }) => {
+  (page, { asset, ico, btn, toggleFull, changeAddress }) => {
     const clips = [
       {
         id: 'flower',
@@ -42,12 +42,13 @@ siteUI.register(
       ['推荐', 'sparkle'],
       ['关注', 'follow'],
       ['我的', 'user'],
+      ['直播','stream'],
     ];
     page.innerHTML = `<header class="dy-header"><button data-dy="home" aria-label="抖音推荐"><img src="${asset('douyin.ico')}" width="28" alt=""> <b>抖音</b></button>
       <form role="search"><input placeholder="搜索你感兴趣的内容" type="search" aria-label="搜索视频" maxlength="50"><button>${ico('search', 19)}搜索</button></form>
       <button data-dy="saved">${ico('star', 18)}收藏</button>
     </header>
-    <nav class="dy-nav">${side.map(([text, i], n) => `<button data-section="${n}">${ico(i, 21)}${text}</button>`).join('')}</nav>
+    <nav class="dy-nav">${side.map(([text, i], n) => `<button data-section="${n===4?5:n}">${ico(i, 21)}${text}</button>`).join('')}</nav>
     <section class="dy-stage">
       <div class="dy-screen">
         <video muted playsinline preload="metadata" aria-label="视频"></video>
@@ -98,6 +99,7 @@ siteUI.register(
       panel = $('.dy-comments'),
       popup = $('.dy-popup'),
       library = $('.dy-library');
+    let room;
     let i = 0,
       visible = false,
       playing = !matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -179,11 +181,16 @@ siteUI.register(
     }
     function section(n, query = '') {
       mode = n;
-      all('[data-section]').forEach((b, j) => b.classList.toggle('on', j === n));
-      library.hidden = n === 1;
+      all('[data-section]').forEach(b => b.classList.toggle('on', Number(b.dataset.section) === n));
+      if (n===5&&!room)room=makeStreamRoom(page,{asset});
+      page.classList.toggle('watching-live',n===5);
+      room?.visible(visible&&n===5,n===5);
+      changeAddress(n===5?'live.douyin.com':'douyin.com/?recommend=1');
+      library.hidden = n === 1 || n===5;
       $('.dy-stage').hidden = n !== 1;
       panel.hidden = popup.hidden = true;
-      if (n !== 1) {
+      if(n===5)page.classList.remove('dy-wide');
+      if (n !== 1 && n!==5) {
         page.classList.remove('dy-wide');
         $('.dy-library h2').textContent = query
           ? '搜索结果　' + query
@@ -393,7 +400,7 @@ siteUI.register(
       }
     };
     switchClip(0);
-    section(1);
+    section(location.hash==='#live'?5:1);
     return {
       playStory(id) {
         if(id!==theatre.clipId)return;
@@ -406,14 +413,21 @@ siteUI.register(
       },
       visible(on) {
         visible = on;
+        room?.visible(on&&mode===5,mode===5);
         playback();
       },
       destroy() {
+        room?.destroy();
         video.pause();
         video.removeAttribute('src');
         video.load();
       },
       key(e) {
+        if(mode===5){
+          if(e.key==='Escape')room.closeOverlays();
+          if(e.code==='Space'){e.preventDefault();room.togglePlay()}
+          return;
+        }
         if (mode !== 1) return;
         if (e.key === 'Escape') {
           panel.hidden = popup.hidden = true;
