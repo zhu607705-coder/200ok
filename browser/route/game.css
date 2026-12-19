@@ -1,0 +1,55 @@
+#run-hud{
+ position:fixed;z-index:30;inset:0 auto auto 0;transform-origin:0 0;
+ pointer-events:none;color:#303745;font:14px/1.5 "PingFang SC","Microsoft Yahei",sans-serif;
+ user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#run-hud [hidden],#run-hud[hidden]{display:none!important}
+#run-hud *{box-sizing:border-box}
+#run-hud button{
+ appearance:none;color:inherit;border:0;cursor:pointer;font:inherit;background:none;padding:0;
+ display:flex;align-items:center;justify-content:center;gap:8px;touch-action:none;white-space:nowrap;
+}
+#run-hud button:focus-visible{outline:2px solid #3675e0;outline-offset:-2px}
+#run-hud header{height:var(--bar);background:#dee7f5;display:flex;padding:0 6px;align-items:center;gap:3px;pointer-events:auto}
+#run-hud header>button{height:30px;width:30px;flex:none;border-radius:8px;font-size:18px;line-height:1}
+#run-hud header>button:first-child{font:26px Arial;margin-right:4px}
+#run-hud header>button[data-run=pause]{font-size:14px}
+#run-hud header button:hover{background:#cbd8ed}
+#run-hud nav{display:flex;align-self:stretch;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1;padding-top:5px;gap:2px}
+#run-hud nav button{flex:1 0 auto;padding:0 11px;position:relative;border-radius:10px 10px 0 0;font-size:13px}
+#run-hud nav button[aria-current=page]{background:white;color:#111;font-weight:550}
+#run-hud nav button:not([aria-current=page])+button:not([aria-current=page]):before{content:"";height:16px;position:absolute;left:-1px;border-left:1px solid #b8c4d5}
+#run-hud nav b,#run-hud nav img{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font:700 12px/1 system-ui}
+#run-hud nav img{border-radius:5px}
+#run-hud.compact header{gap:0;padding:0 3px}
+#run-hud.compact nav{padding-top:3px}
+#run-hud.compact nav button{padding:0 7px;gap:5px;font-size:12px}
+#run-hud.compact nav button:not([aria-current=page]) span{display:none}
+#run-hud .run-touch{position:absolute;inset:auto 0 0;height:var(--touch);display:flex;align-items:center;background:#dfe7f4;gap:7px;padding:2px 12px;pointer-events:auto}
+#run-hud .run-touch button{height:88%;width:clamp(40px,9%,76px);border-radius:11px;background:#fff;box-shadow:0 1px 2px #2037652e;color:#284365;font-size:15px;font-weight:600}
+#run-hud .run-touch button[data-move=dash]{margin-left:auto}
+#run-hud .run-touch button[data-move=blade]{background:#1c475b;color:white}
+#run-hud .run-touch button:active{transform:scale(.93);background:#b2ccff}
+.run-modal{position:absolute;inset:var(--bar) 0 0;display:grid;place-items:center;background:#10192957;backdrop-filter:blur(6px);pointer-events:auto}
+.run-modal section{border-radius:19px;width:min(414px,91%);max-height:94%;overflow:auto;background:white;box-shadow:0 16px 52px #14223733;padding:24px 28px}
+.run-modal small{color:#64728a;font:12px Menlo,monospace}
+.run-modal h2{font-size:23px;margin:8px 0 13px}
+.run-copy{color:#485468;line-height:1.7}
+.run-copy p{margin:0 0 14px}
+.run-copy dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:13px;margin:0}
+.run-copy dt{font-weight:600;color:#203955}
+.run-copy dd{margin:0}
+.run-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+#run-hud .run-actions button{padding:7px 18px;border-radius:9px;background:#eef2f7}
+#run-hud .run-actions button:last-child{color:white;background:#1b334f}
+#run-hud nav{align-items:stretch;gap:3px}
+.run-tab{display:flex;align-items:center;gap:9px;padding:0 14px;min-width:104px;max-width:220px;flex:1;color:#414b5c;font-size:13px;white-space:nowrap;border-radius:10px 10px 0 0}
+.run-tab[aria-current=page]{background:white;font-weight:550}
+.run-tab em{color:#109964;font-weight:700;font-style:normal;font-size:14px;margin-left:auto}
+.run-tab i{width:14px;height:14px;border:2px solid #baceff;border-top-color:#356df3;animation:run-spin 1.2s linear infinite;border-radius:100%}
+@keyframes run-spin{to{transform:rotate(1turn)}}
+#run-hud.unplugged header{filter:grayscale(1)}
+.unplugged .run-tab{opacity:.47}
+.unplugged .run-tab i{animation-play-state:paused}
+.compact .run-tab{min-width:68px;gap:4px;padding:0 6px;font-size:12px}
+.compact .run-tab em{margin-left:0}

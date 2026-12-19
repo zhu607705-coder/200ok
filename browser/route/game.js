@@ -1,0 +1,235 @@
+'use strict';
+const routePlay=(()=>{
+  const media=routeMedia();
+  const portraits=()=>W<H*.94 && W<840;
+  const isTouch=()=>navigator.maxTouchPoints>0||W<650;
+  const names=routeNames;
+  const descriptions=[
+    '热搜轮换寒潮和大风。打碎「展开」改变落脚点，拿到辟谣印章可消除天气影响。',
+    '切换对比车型，利用伸缩参数条起跳。留意试驾预警，跳上车顶可借力。',
+    '沿生成的回复起跳。对手深度思考时，赶到底部停止键旁挥刀打断。',
+    '切换视频时，位置和物品都会保留。找电音现场的火花，利用街头音响台回到厨房融冰，近身击中评论。收藏星可以存档，左下角的暂停键能让弹幕定格成跳板。'
+  ];
+  let lastTabs='',restoreDesk=null;
+  function tabs(g){
+    const loading=g.phase==='transfer',won=g.phase==='rest'||loading;
+    const reached=loading?5:g.number;
+    const offline=loading&&g.transition>=3.1;
+    const state=[reached,won,offline].join('-');
+    if(lastTabs===state)return;
+    lastTabs=state;
+    hud.classList.toggle('unplugged',offline);
+    $('nav').innerHTML=Array.from({length:reached},(_,i)=>{
+      const icon=i===2||i===3?`<img width="16" height="16" src="${siteUI.asset(i===2?'work.png':'douyin.ico')}" alt="">`:
+        `<b style="background:${['#ef3b42','#ffc929','','','#2679fa'][i]};color:${i===1?'black':'white'}">${['头','车','','','飞'][i]}</b>`;
+      return `<span class="run-tab" ${i===reached-1?'aria-current="page"':''}>${icon}<span>${names[i]||'飞书'}</span>${i<reached-1||i===3&&won?'<em>✓</em>':''}${i===4?'<i></i>':''}</span>`;
+    }).join('');
+    $('[aria-current=page]').scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  let game=null,hud,paused=false,help=false,carry=0,origin='',ended=false;
+  const $=s=>hud.querySelector(s);
+  const pointers=new Map();
+  function screen(){
+    const rot=portraits(), w=rot?H:W,h=rot?W:H;
+    const top=h<525?34:44,bottom=isTouch()?h<480?44:55:0;
+    const scale=Math.min(w/1280,(h-top-bottom)/660);
+    const sx=Math.min(scale*1.12,w/1280),sy=Math.min(scale*1.13,(h-top-bottom)/660);
+    return {rot,w,h,sx,sy,top,bottom,x:(w-1280*sx)/2,y:top+(h-top-bottom-660*sy)/2};
+  }
+  function local(x,y){
+    const v=screen();
+    return {x:((v.rot?y:x)-v.x)/v.sx,y:((v.rot?W-x:y)-v.y)/v.sy};
+  }
+  function resizeHud(){
+    if(!game)return;
+    const v=screen();
+    hud.style.cssText=`width:${v.w}px;height:${v.h}px;--bar:${v.top}px;--touch:${v.bottom}px;transform:${v.rot?'translateX('+W+'px) rotate(90deg)':'none'}`;
+    $('.run-touch').hidden=!isTouch();
+    hud.classList.toggle('compact',v.w<900||v.h<525);
+  }
+  function createHud(){
+    hud=document.createElement('section');hud.id='run-hud';
+    hud.innerHTML=`<header><button data-run="home" title="返回新标签页" aria-label="返回新标签页">‹</button>
+      <nav aria-label="当前进度"></nav>
+      <button data-run="restart" aria-label="重新开始" title="重新开始 R">↻</button>
+      <button data-run="pause" aria-label="暂停" title="暂停 P">Ⅱ</button>
+      <button data-run="help" aria-label="操作方式" title="操作方式">?</button>
+      </header>
+      <div class="run-touch">${[['left','◀'],['right','▶'],['down','↓'],['dash','闪'],['jump','跳'],['blade','斩'],['wave','波']].map(([key,label])=>`<button data-move="${key}">${label}</button>`).join('')}</div>
+      <div class="run-modal" hidden><section><small></small><h2></h2><div class="run-copy"></div>
+        <div class="run-actions"><button data-run="home">返回</button><button data-run="continue"></button></div></section></div>`;
+    document.body.append(hud);
+    hud.addEventListener('click',ev=>{
+      const button=ev.target.closest('button');if(!button||!game)return;
+      button.blur();enableAudio();
+
+      switch(button.dataset.run){
+        case 'home':leave();break;
+        case 'pause':if(!ended)pause(!paused);break;
+        case 'help':if(!ended)pause(!paused||!help,true);break;
+        case 'restart':start(game.number);break;
+        case 'continue':advance();break;
+      }
+    });
+    hud.addEventListener('pointerdown',ev=>{
+      const target=ev.target.closest('[data-move]');if(!target||paused||!game||ended)return;
+      ev.preventDefault();enableAudio();target.setPointerCapture(ev.pointerId);
+      pointers.set(ev.pointerId,target.dataset.move);
+      game.act(target.dataset.move);
+    });
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])hud.addEventListener(type,release);
+  }
+  function start(n){
+    if(![1,2,3,4].includes(n))return;
+    if(!game){
+      if(typeof newsLevel!=='undefined')newsLevel.hideSearch();
+      if(siteUI.active)restoreDesk=siteUI.suspend();
+      if(valley.active)valley.leave();
+      origin=document.title;
+    }
+    if(!hud)createHud();
+    stopInput();releaseAll();game?.leave();media.sync(false);
+    hud.hidden=false;$('.run-modal').hidden=true;
+    paused=help=ended=false;carry=0;
+    game=n===4?createLive(media.image,game?.number===4?game:null):createFight(n,media.image);
+    resizeHud();
+    document.title=names[n-1]+' · 200 OK';
+    lastTabs='';tabs(game);
+    $('[data-run=pause]').textContent='Ⅱ';
+
+    canvas.removeAttribute('title');
+    canvas.focus({preventScroll:true});
+    render();
+  }
+  function leave(back=true){
+    if(!game)return;
+    game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
+    releaseAll();draw();
+    if(back)restoreDesk?.();restoreDesk=null;
+  }
+  function stopInput(){pointers.clear();game?.release()}
+  function pause(on,controls=false){
+    stopInput();paused=on;help=on&&controls;
+    $('[data-run=pause]').textContent=paused?'▶':'Ⅱ';
+    if(paused)modal();else $('.run-modal').hidden=true;
+    render();
+  }
+  function advance(){
+    if(ended)start(game.phase==='won'?game.number+1:game.number);
+    else if(paused)pause(false);
+  }
+  function modal(){
+    const id=game.number,won=game.phase==='won',complete=won&&id===4;
+    $('.run-modal').hidden=false;
+    $('.run-modal small').textContent=String(id).padStart(2,'0')+'   ·     '+routeDomains[id-1];
+    $('.run-modal h2').textContent=ended?(won?(complete?'200 OK · 全线接通':names[id-1]+' · 连接成功'):'连接中断'):help?'操作方式':'已暂停';
+    $('.run-copy').innerHTML=ended&&won?(complete?'连接恢复。':'下一站　'+names[id]):`<p>${descriptions[id-1]}</p>
+      <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
+      <dt>J · 左键</dt><dd>挥刀、拼刀、反弹，点控件可触发机关</dd>
+      <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互</dd><dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
+      <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
+    $('[data-run=continue]').textContent=ended?(won?(complete?'再来一轮':'下一站'):'重新挑战'):'继续';
+  }
+  function render(){
+    const g=game;if(!g)return;
+    const v=screen();
+    c.save();c.setTransform(pixel,0,0,pixel,0,0);
+    if(v.rot){c.translate(W,0);c.rotate(Math.PI/2)}
+    c.lineCap='round';c.lineJoin='round';
+    c.fillStyle=g.dark?'#171922':'#f1f3f7';c.fillRect(0,0,v.w,v.h);
+    c.translate(v.x,v.y);c.scale(v.sx,v.sy);
+    c.beginPath();c.rect(0,0,1280,660);c.clip();
+    if(g.shake>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      c.translate(Math.sin(g.t*104)*g.shake*18,Math.sin(g.t*130)*g.shake*14);
+    c.save();g.draw();c.restore();
+    if(g.number===4)tabs(g);
+    else{
+      if(g.platforms.some(b=>b.id==='start-search')){
+        c.save();c.shadowColor='#33455825';c.shadowBlur=9;
+        box(475,70,330,34,17,'#fff','#dee4ef');c.restore();icon('search',497,87,17,'#858998');
+        label(routeDomains[g.number-1],516,87,14,'#515969','left');
+      }
+      drawFighters(g);
+    }
+    c.restore();
+    media.sync(!paused&&!ended,g.speed);
+    if(!ended&&g.resultTime>.58){ended=true;stopInput();modal()}
+  }
+  function update(seconds){
+    if(!game)return;
+    if(!paused&&!ended){
+      carry+=seconds;
+      while(carry>=1/60-1e-10){
+        game.update(1/60);carry-=1/60;
+        if(game.offline){leave(false);networkControls.enter();return}
+      }
+    }
+    render();
+  }
+  function release(ev){
+    const key=pointers.get(ev.pointerId);
+    if(key){game?.act(key,false);pointers.delete(ev.pointerId)}
+  }
+  function pointer(ev){
+    if(!game)return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    const point=local(ev.offsetX,ev.offsetY);
+    if(ev.type==='pointermove'){canvas.style.cursor=game.buttons.some(b=>point.x>=b.x&&point.x<b.x+b.w&&point.y>=b.y&&point.y<b.y+b.h)?'pointer':'default';return}
+    if(ev.type!=='pointerdown'){release(ev);return}
+    if(paused||ended)return;
+    enableAudio();canvas.focus({preventScroll:true});
+    if(ev.button===0&&game.point(point.x,point.y))return;
+    const key=ev.button===2?'wave':'blade';
+    canvas.setPointerCapture(ev.pointerId);
+    pointers.set(ev.pointerId,key);
+    game.act(key,true,point);
+  }
+  for(const name of ['pointerdown','pointerup','pointercancel','pointermove','lostpointercapture','contextmenu'])
+    canvas.addEventListener(name,pointer,true);
+  const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyJ:'blade',KeyK:'wave',ShiftLeft:'dash',ShiftRight:'dash'};
+  function keyboard(ev){
+    if(!game)return;
+    if(game.number===4&&((ev.code==='KeyV'&&(ev.ctrlKey||ev.metaKey))||ev.code==='F5'||ev.code==='KeyE')){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      if(!paused&&ev.type==='keydown'&&!ev.repeat)game.act(ev.code==='KeyV'?'ultimate':ev.code==='F5'?'heal':'use');
+      return;
+    }
+    if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+    const action=bindings[ev.code];
+    if(!action&&!/^(Enter|Escape|Key[FRPH])$/.test(ev.code))return;
+    if(ev.code==='Enter'&&ev.target.matches('button'))return;
+    ev.stopImmediatePropagation();ev.preventDefault();
+    if(ev.type==='keyup'){if(action)game.act(action,false);return}
+    if(ev.repeat)return;enableAudio();
+
+    if(ev.code==='KeyF'){
+      if(document.fullscreenElement)document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.().catch(()=>{});
+    }else if(ev.code==='KeyR')start(game.number);
+    else if(ev.code==='Enter'&&(paused||ended))advance();
+    else if(ev.code==='Escape'&&ended)leave();
+    else if(['Escape','KeyP','KeyH'].includes(ev.code)&&!ended)pause(!paused,ev.code==='KeyH');
+    else if(!paused&&!ended&&action)game.act(action);
+  }
+  for(const event of ['keydown','keyup'])window.addEventListener(event,keyboard,true);
+  window.addEventListener('blur',stopInput);
+  document.addEventListener('visibilitychange',()=>{if(game&&document.hidden){stopInput();media.sync(false);if(!ended&&!['rest','transfer'].includes(game.phase))pause(true)}});
+  function info(){
+    const v=screen(),g=game;
+    const actor=a=>({x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard});
+    if(g.number===4)return {mode:'story',station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
+    return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
+      coords:'1280x660. Origin top-left, feet anchors. x right, y down. Scale then translate. If rot, rotate clockwise.',viewport:v,
+      player:actor(g.p),enemy:actor(g.e),speed:g.speed,gravity:g.gravity,ice:g.ice,wind:g.wind,move:g.move,bounds:[g.left,g.right],
+      platforms:g.platforms,buttons:g.buttons,bullets:g.bullets,scene:g.status()};
+  }
+  function preview(){
+    const key=location.hash.slice(1);
+    if(key==='story')start(1);
+    else if(key==='level4')start(4);
+    else if(!key&&document.body.dataset.story)start(Number(document.body.dataset.story));
+  }
+  window.addEventListener('hashchange',()=>{if(game)leave(false);preview()});
+  return {start,preview,update,render,resizeHud,info,get active(){return !!game}};
+})();
+
