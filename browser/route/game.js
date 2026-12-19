@@ -5,7 +5,7 @@ const routePlay=(()=>{
   const isTouch=()=>navigator.maxTouchPoints>0||W<650;
   const names=routeNames;
   const descriptions=[
-    '热搜轮换寒潮和大风。打碎「展开」改变落脚点，拿到辟谣印章可消除天气影响。',
+    '第一关无技能上手关：砍蓝色「展开全文」搭桥，砍红框卡片「×」清除谣言墙，沿右侧头条热榜攀顶击碎第 1 名「爆」核心解锁「二段跳」，再飞上顶部置顶汽车卡跳转懂车帝！',
     '切换对比车型，利用伸缩参数条起跳。留意试驾预警，跳上车顶可借力。',
     '沿生成的回复起跳。对手深度思考时，赶到底部停止键旁挥刀打断。',
     '切换视频时，位置和物品都会保留。找电音现场的火花，利用街头音响台回到厨房融冰，近身击中评论。收藏星可以存档，左下角的暂停键能让弹幕定格成跳板。'
@@ -22,7 +22,10 @@ const routePlay=(()=>{
     $('nav').innerHTML=Array.from({length:reached},(_,i)=>{
       const icon=i===2||i===3?`<img width="16" height="16" src="${siteUI.asset(i===2?'work.png':'douyin.ico')}" alt="">`:
         `<b style="background:${['#ef3b42','#ffc929','','','#2679fa'][i]};color:${i===1?'black':'white'}">${['头','车','','','飞'][i]}</b>`;
-      return `<span class="run-tab" ${i===reached-1?'aria-current="page"':''}>${icon}<span>${names[i]||'飞书'}</span>${i<reached-1||i===3&&won?'<em>✓</em>':''}${i===4?'<i></i>':''}</span>`;
+      const clickable=i<4&&!loading;
+      const tag=clickable?'button':'span';
+      const attr=clickable?` type="button" data-run="station" data-station="${i+1}" title="切换到${names[i]}"`:'';
+      return `<${tag} class="run-tab"${attr} ${i===reached-1?'aria-current="page"':''}>${icon}<span>${names[i]||'飞书'}</span>${i<reached-1||(i===reached-1&&won)?'<em>✓</em>':''}${i===4?'<i></i>':''}</${tag}>`;
     }).join('');
     $('[aria-current=page]').scrollIntoView({block:'nearest',inline:'nearest'});
   }
@@ -69,6 +72,11 @@ const routePlay=(()=>{
         case 'help':if(!ended)pause(!paused||!help,true);break;
         case 'restart':start(game.number);break;
         case 'continue':advance();break;
+        case 'station':{
+          const target=Number(button.dataset.station);
+          if(target>=1&&target<=4&&target!==game.number)start(target);
+          break;
+        }
       }
     });
     hud.addEventListener('pointerdown',ev=>{
@@ -81,6 +89,8 @@ const routePlay=(()=>{
   }
   function start(n){
     if(![1,2,3,4].includes(n))return;
+    const routeKeys=['toutiao','dongchedi','doubao','douyin'];
+    if(typeof openedLevels!=='undefined')openedLevels.unlock(routeKeys[n-1]);
     if(!game){
       if(typeof newsLevel!=='undefined')newsLevel.hideSearch();
       if(siteUI.active)restoreDesk=siteUI.suspend();
@@ -91,7 +101,7 @@ const routePlay=(()=>{
     stopInput();releaseAll();game?.leave();media.sync(false);
     hud.hidden=false;$('.run-modal').hidden=true;
     paused=help=ended=false;carry=0;
-    game=n===4?createLive(media.image,game?.number===4?game:null):createFight(n,media.image);
+    game=n===1?createToutiao(media.image):n===4?createLive(media.image,game?.number===4?game:null):createFight(n,media.image);
     resizeHud();
     document.title=names[n-1]+' · 200 OK';
     lastTabs='';tabs(game);
@@ -126,7 +136,7 @@ const routePlay=(()=>{
     $('.run-copy').innerHTML=ended&&won?(complete?'连接恢复。':'下一站　'+names[id]):`<p>${descriptions[id-1]}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>挥刀、拼刀、反弹，点控件可触发机关</dd>
-      <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互</dd><dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
+      <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===1||id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互进入链接</dd>':''}${id===4?'<dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
       <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
     $('[data-run=continue]').textContent=ended?(won?(complete?'再来一轮':'下一站'):'重新挑战'):'继续';
   }
@@ -142,7 +152,7 @@ const routePlay=(()=>{
     if(g.shake>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
       c.translate(Math.sin(g.t*104)*g.shake*18,Math.sin(g.t*130)*g.shake*14);
     c.save();g.draw();c.restore();
-    if(g.number===4)tabs(g);
+    if(g.number===1||g.number===4)tabs(g);
     else{
       if(g.platforms.some(b=>b.id==='start-search')){
         c.save();c.shadowColor='#33455825';c.shadowBlur=9;
@@ -161,6 +171,7 @@ const routePlay=(()=>{
       carry+=seconds;
       while(carry>=1/60-1e-10){
         game.update(1/60);carry-=1/60;
+        if(game.nextStation){start(game.nextStation);return}
         if(game.offline){leave(false);networkControls.enter();return}
       }
     }
@@ -189,6 +200,16 @@ const routePlay=(()=>{
   const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyJ:'blade',KeyK:'wave',ShiftLeft:'dash',ShiftRight:'dash'};
   function keyboard(ev){
     if(!game)return;
+    if(game.number===1&&(ev.code==='F5'||ev.code==='KeyE'||(ev.code==='KeyF'&&game.phase==='rest'))){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      if(!paused&&ev.type==='keydown'&&!ev.repeat)game.act(ev.code==='F5'?'heal':'use');
+      return;
+    }
+    if(game.number===1&&(ev.code==='KeyW'||ev.code==='ArrowUp')){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      if(!paused)game.act('up',ev.type==='keydown');
+      return;
+    }
     if(game.number===4&&((ev.code==='KeyV'&&(ev.ctrlKey||ev.metaKey))||ev.code==='F5'||ev.code==='KeyE')){
       ev.preventDefault();ev.stopImmediatePropagation();
       if(!paused&&ev.type==='keydown'&&!ev.repeat)game.act(ev.code==='KeyV'?'ultimate':ev.code==='F5'?'heal':'use');
@@ -220,14 +241,15 @@ const routePlay=(()=>{
     if(g.number===4)return {mode:'story',station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
       coords:'1280x660. Origin top-left, feet anchors. x right, y down. Scale then translate. If rot, rotate clockwise.',viewport:v,
-      player:actor(g.p),enemy:actor(g.e),speed:g.speed,gravity:g.gravity,ice:g.ice,wind:g.wind,move:g.move,bounds:[g.left,g.right],
+      player:actor(g.p),enemy:g.e?actor(g.e):null,speed:g.speed,gravity:g.gravity,ice:g.ice,wind:g.wind,move:g.move,bounds:[g.left,g.right],
       platforms:g.platforms,buttons:g.buttons,bullets:g.bullets,scene:g.status()};
   }
   function preview(){
     const key=location.hash.slice(1);
     if(key==='story')start(1);
     else if(key==='level4')start(4);
-    else if(!key&&document.body.dataset.story)start(Number(document.body.dataset.story));
+    else if(!key&&document.body.dataset.story&&/^[1-4]$/.test(document.body.dataset.story))
+      start(Number(document.body.dataset.story));
   }
   window.addEventListener('hashchange',()=>{if(game)leave(false);preview()});
   return {start,preview,update,render,resizeHud,info,get active(){return !!game}};

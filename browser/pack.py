@@ -51,7 +51,7 @@ tags = re.compile(r'<link rel="stylesheet" href="browser/([^"]+)">|<script src="
 packed = tags.sub(inline, (root/'index.html').read_text())
 (root/'prologue.html').write_text(packed)
 (root/'抖音·无限刷屏机.html').write_text(packed.replace('<body>', '<body data-story="4">'))
-(root/'200 OK·主线.html').write_text(packed.replace('<body>', '<body data-story="1">'))
+(root/'200 OK·主线.html').write_text(packed.replace('<body>', '<body data-story="prologue">'))
 
 
 # The workbench is portable on its own, without the game or the other sites' media.

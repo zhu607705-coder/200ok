@@ -25,20 +25,90 @@ function tone(start,end,seconds,delay=0){
 // A touchpad normally reports a mouse pointer. Count a force click and its
 // release as one shot, with a duration fallback for non-pressure hardware.
 const HARD=.67, HOLD=.30;
-const actions={KeyA:'left',KeyD:'right',Space:'jump',KeyS:'dive'};
+const actions={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'up',ArrowUp:'up',Space:'jump',KeyS:'dive',ArrowDown:'dive'};
+let keyCharging=null;
+function openedTabRects(){
+  if(typeof openedLevels==='undefined')return [];
+  const allow=['toutiao','dongchedi','doubao','douyin'];
+  const opened=openedLevels.list().filter(k=>allow.includes(k));
+  if(!opened.length)return [];
+  const {short,narrow}=layout;
+  const th=short?28:narrow?36:41, ty=short?3:6, h=th-ty;
+  const ctrl=narrow?32:46, start=narrow?36:45;
+  const mainW=Math.max(74,Math.min(240,W-start-ctrl*3-78));
+  const labels={toutiao:'今日头条',dongchedi:'懂车帝',doubao:'豆包',douyin:'抖音'};
+  const colorsMap={toutiao:'#ef3b42',dongchedi:'#ffc929',doubao:'#2563eb',douyin:'#161823'};
+  let x=start+mainW+44;
+  const tabW=narrow?76:104;
+  return opened.map(key=>{
+    const rect={key,label:labels[key]||key,color:colorsMap[key]||'#2563eb',x,y:ty,w:tabW,h};
+    x+=tabW+6;
+    return rect;
+  }).filter(r=>r.x+r.w<W-ctrl*3-26);
+}
+function openedTabAt(x,y){
+  return openedTabRects().find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)||null;
+}
+function openUnlockedTab(key){
+  if(!openedLevels.has(key))return;
+  const map={toutiao:1,dongchedi:2,doubao:3,douyin:4};
+  if(map[key]){newsLevel.hideSearch();routePlay.start(map[key]);return;}
+}
 window.addEventListener('keydown',e=>{
-  if(siteUI.active)return;
+  if(siteUI.active||lessonRun.active||routePlay.active||valley.active)return;
+  if(e.altKey||e.metaKey||e.ctrlKey)return;
+  if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)showKeyHelp=!showKeyHelp;return;}
+  if(e.code==='KeyR'){e.preventDefault();if(!e.repeat){newsLevel.hideSearch();navigate(2);}return;}
+  if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat){enableAudio();if(inBattle())bossAction(true,keyboardAim());else requestUndo();}return;}
+  if(e.code==='KeyJ'){
+    e.preventDefault();
+    if(e.repeat)return;
+    enableAudio();
+    if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
+    meleeStrike();
+    return;
+  }
+  if(e.code==='KeyK'){
+    e.preventDefault();
+    if(e.repeat)return;
+    enableAudio();
+    if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
+    pointer=null;
+    if(canCast()||inBattle()){
+      keyCharging=gameTime;
+      beginCharge();
+    }
+    return;
+  }
+  if(['KeyE','KeyF'].includes(e.code)){
+    if(searchReached&&!boss){
+      e.preventDefault();
+      if(!e.repeat){enableAudio();confirmEntry();}
+      return;
+    }
+  }
   const action=actions[e.code];
-  if(!action||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(!action)return;
   e.preventDefault();
   if(e.repeat)return;
   enableAudio();
   if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
   if(action==='jump')jump();
-  else if(action==='dive')downStrike();
+  else if(action==='dive'){pressed.add('down');downStrike();}
   else pressed.add(action);
 });
-window.addEventListener('keyup',e=>pressed.delete(actions[e.code]));
+window.addEventListener('keyup',e=>{
+  if(e.code==='KeyK'&&keyCharging!==null){
+    const heldTime=gameTime-keyCharging;
+    keyCharging=null;
+    pointer=null;
+    releaseCharge(heldTime>=HOLD);
+    return;
+  }
+  const action=actions[e.code];
+  if(action==='dive')pressed.delete('down');
+  if(action)pressed.delete(action);
+});
 function hit(x,y) {
   const control=tiles.findLast(t=>t.paint && t.phase==='attached' &&
     Math.abs(x-t.x)<=t.halfW && Math.abs(y-t.y)<=t.halfH);
@@ -68,6 +138,8 @@ canvas.addEventListener('pointerdown',e=>{
   e.preventDefault();
   const nav=navAt(e.offsetX,e.offsetY);
   if(nav>=0&&e.button===0){navigate(nav);return;}
+  const tab=openedTabAt(e.offsetX,e.offsetY);
+  if(tab&&e.button===0){openUnlockedTab(tab.key);return;}
   if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
 
   if(e.button===2 || (e.button===0&&e.ctrlKey)){
@@ -87,7 +159,7 @@ canvas.addEventListener('pointerdown',e=>{
     return;
   }
   const dino=dinoHit(x,y,4);
-  if(dino || (inBattle()&&f.mouse) || ((canCast()||inBattle()) && (hit(x,y)!==null || e.pressure>=HARD))){
+  if(dino || (inBattle()&&f.mouse) || ((canCast()||inBattle()) && (f.mouse || hit(x,y)!==null || e.pressure>=HARD))){
     startShot(f,x,y,e);
     f.dino=dino;
   }
@@ -116,6 +188,8 @@ canvas.addEventListener('pointermove',e=>{
   const f=fingers.get(e.pointerId);
   const x=e.offsetX,y=e.offsetY;
   if(!f){
+    const overInteractive = navAt(x,y)>=0 || Boolean(openedTabAt(x,y));
+    canvas.style.cursor = overInteractive ? 'pointer' : 'default';
     if((canCast()||inBattle())&&e.pointerType==='mouse')pointAt(x,y);
     return;
   }
@@ -149,7 +223,7 @@ function release(e){
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release);
 canvas.addEventListener('pointerleave',()=>hover=null);
 function releaseAll(){
-  charging=null;heavy=false;
+  charging=null;keyCharging=null;heavy=false;
   moveStick.clear();fingers.clear();
   pressed.clear();
   drag=0;

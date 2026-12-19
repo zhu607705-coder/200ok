@@ -138,16 +138,35 @@ function drawChrome() {
   if(!narrow)line(W-80,(shell+41)/2-10,W-80,(shell+41)/2+10,'#dadce0');
   box(0,shell-1,W,1,0,'#d5dae3');
   drawNav();
+  if(typeof openedTabRects==='function'){
+    for(const t of openedTabRects()){
+      box(t.x,t.y,t.w,t.h,[9,9,0,0],'#eaf0fa','#c5d2e8',1);
+      dot(t.x+14,t.y+t.h/2,5,t.color);
+      label(t.label,t.x+24,t.y+t.h/2+.5,12,INK,'left',500,sans,t.w-42);
+      label('✓',t.x+t.w-12,t.y+t.h/2+.5,11,'#16a34a','center',700);
+    }
+  }
 }
 function drawControl(t) {
   const attached=t.phase==='attached';
   const r=dropRadius();
+  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   at(t.x,t.y,1,()=>{
-    if(attached){t.paint(false);return;}
-    const hw=pieceHalf(t,r);
+    if(attached){
+      t.paint(false);
+      if(isStair&&!boss){
+        const pulse=.45+.35*Math.sin(gameTime*4.2);
+        c.save();c.globalAlpha=pulse;
+        box(-t.halfW-3,-t.halfH-3,t.halfW*2+6,t.halfH*2+6,10,null,'#4285f4',2);
+        c.restore();
+      }
+      return;
+    }
+    const slot=t.phase==='docked'||t.phase==='docking'?stairSlot(t.id):null;
+    const hw=slot?slot.hw:pieceHalf(t,r);
     c.rotate(t.spin);
     const wide=hw>r;
-    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,'#e1e9f5','#c2cede'));
+    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,slot?'#eef5ff':'#e1e9f5',slot?'#4285f4':'#c2cede',slot?1.6:1));
     const natural=t.id===26?Math.min(137.5,t.halfW):t.halfW;
     const factor=Math.min(hw/(natural+(t.id===17?9:0)),r/t.halfH);
     at(0,0,factor,()=>t.paint(true));
@@ -159,9 +178,14 @@ function drawElement(t) {
   const {scale,tileSize,short}=layout;
   const r=t.phase==='attached'?layout.radius:dropRadius();
   const attached=t.phase==='attached';
+  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
+  const slot=(t.phase==='docked'||t.phase==='docking')&&typeof stairSlot==='function'?stairSlot(t.id):null;
   if(t.id>=6){
     at(t.x,t.y,1,()=>{
       c.rotate(t.spin);
+      if(slot){
+        shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
+      }
       if(t.id<12) {
         const l=letters[t.id-6];
         const height=glyphHeights[t.id-6];
@@ -175,7 +199,16 @@ function drawElement(t) {
         if(t.id===15)at(0,0,attached?1:r/9,()=>{
           for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)dot(6*i,6*j,1.65,'#434951');
         });
-        if(t.id===16)profile(0,0,attached?(short?12:16):r);
+        if(t.id===16){
+          profile(0,0,attached?(short?12:16):slot?r*.74:r);
+          if(attached&&isStair&&!boss){
+            const pulse=.45+.35*Math.sin(gameTime*4.2);
+            const pr=short?12:16;
+            c.save();c.globalAlpha=pulse;
+            box(-pr-4,-pr-4,(pr+4)*2,(pr+4)*2,pr+4,null,'#4285f4',2);
+            c.restore();
+          }
+        }
       }
     });
     return;
@@ -187,8 +220,20 @@ function drawElement(t) {
   }
   at(t.x,t.y,1,()=>{
     c.rotate(t.spin);
-    dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
-    shortcut(t.id,0,0,r);
+    if(slot){
+      shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
+      dot(0,0,r*.78,t.id===5?'#d5e6ff':'#ffffff');
+      shortcut(t.id,0,0,r*.78);
+    }else{
+      dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
+      shortcut(t.id,0,0,r);
+      if(attached&&isStair&&!boss){
+        const pulse=.45+.35*Math.sin(gameTime*4.2);
+        c.save();c.globalAlpha=pulse;
+        box(-r-4,-r-4,(r+4)*2,(r+4)*2,r+4,null,'#4285f4',2);
+        c.restore();
+      }
+    }
   });
   if(attached)label(shortcutNames[t.id],t.x,yText,short?10:13,INK,'center',400,sans,tileSize-8);
 }

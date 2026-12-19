@@ -2,8 +2,86 @@
 
 const dt = 1/60;
 const pressed = new Set();
+const OPENED_KEY = '200ok.opened-levels.v1';
+const openedLevels = (() => {
+  const set = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPENED_KEY) || '[]');
+    if (Array.isArray(saved)) saved.forEach(k => { if (typeof k === 'string') set.add(k); });
+  } catch {}
+  function save() {
+    try { localStorage.setItem(OPENED_KEY, JSON.stringify([...set])); } catch {}
+  }
+  return {
+    has(k) { return set.has(k); },
+    unlock(k) {
+      if (!k || set.has(k)) return;
+      set.add(k);
+      save();
+    },
+    list() { return [...set]; },
+  };
+})();
 let player, tiles, waves, sparks, gameTime, searchReached, drag = 0;
+let guideToast = '', guideToastUntil = 0, showKeyHelp = true;
+function showGuideToast(text, duration = 2.0) {
+  guideToast = text;
+  guideToastUntil = gameTime + duration;
+}
 const actorScale = () => clamp(layout.scale,.58,1);
+// Four designated elements drop into fixed mid-air staircase slots leading to the search bar:
+// 1 & 2 (two shortcuts below search), 26 (long address bar at top), 16 (top-right avatar).
+const STAIR_IDS = [1, 2, 26, 16];
+function isStairTile(id) { return STAIR_IDS.includes(id); }
+function stairSlot(id) {
+  if (!layout) return null;
+  const r = dropRadius();
+  const w = layout.width;
+  const sTop = layout.searchTop;
+  const step4Top = Math.max(sTop + layout.searchHeight + 16 * layout.scale, sTop + (layout.floor - sTop) * 0.17);
+  const span = Math.max(80, layout.floor - step4Top);
+  const hwNormal = Math.max(r * 1.45, 40 * actorScale());
+  if (id === 1)  { const topY = layout.floor - span * 0.28; return { step: 1, x: W/2 - w*0.35, topY, y: topY + r, hw: hwNormal }; }
+  if (id === 2)  { const topY = layout.floor - span * 0.56; return { step: 2, x: W/2 - w*0.14, topY, y: topY + r, hw: hwNormal }; }
+  if (id === 26) { const topY = layout.floor - span * 0.80; return { step: 3, x: W/2 + w*0.11, topY, y: topY + r, hw: pieceHalf({id:26}, r) }; }
+  if (id === 16) { const topY = step4Top;                    return { step: 4, x: W/2 + w*0.36, topY, y: topY + r, hw: hwNormal }; }
+  return null;
+}
+function detachTile(tile, vx, vy) {
+  undoStack.push(tile.id);
+  if (isStairTile(tile.id)) {
+    tile.phase = 'docking';
+    tile.startX = tile.x;
+    tile.startY = tile.y;
+    tile.elapsed = 0;
+    tile.vx = 0;
+    tile.vy = 0;
+    tile.spin = 0;
+  } else {
+    tile.phase = 'falling';
+    tile.vx = vx;
+    tile.vy = vy;
+    spawnPiece(tile);
+  }
+  burst(tile.x, tile.y, '#4285f4');
+  notify('shortcut-hit', tile);
+}
+function flyToStair(t) {
+  const slot = stairSlot(t.id);
+  if (!slot) return;
+  const k = clamp((t.elapsed += dt) / 0.42, 0, 1);
+  const ease = 1 - (1 - k) ** 3;
+  t.x = t.startX + (slot.x - t.startX) * ease;
+  t.y = t.startY + (slot.y - t.startY) * ease - 28 * Math.sin(k * Math.PI);
+  t.spin = 0;
+  if (k < 1) return;
+  t.x = slot.x;
+  t.y = slot.y;
+  t.phase = 'docked';
+  burst(t.x, t.y, '#4285f4');
+  tone(520 + slot.step * 70, 740 + slot.step * 90, .11);
+  notify('shortcut-land', t);
+}
 function reset() {
   pressed.clear();
   drag = 0;
@@ -34,7 +112,12 @@ function surfaces(x=player.x) {
     {id:'search',x:W/2,y:layout.searchTop,w:layout.width-layout.searchHeight*.55}
   ];
   for(const t of tiles){
-    if(t.phase==='returning')continue;
+    if(t.phase==='returning'||t.phase==='docking')continue;
+    if(t.phase==='docked'){
+      const slot=stairSlot(t.id);
+      if(slot)result.push({id:t.id,x:slot.x,y:slot.topY,w:slot.hw*2});
+      continue;
+    }
     if(loose(t)){result.push(pieceSurface(t,x));continue;}
     if(t.id===31||t.id===32){
       result.push({id:t.id,x:t.x,y:t.y+9,w:t.halfW*2,bar:true});continue;
@@ -55,7 +138,16 @@ function reachSearch(){
   burst(player.x,player.y-23*actorScale(),'#4285f4');
   tone(740,1100,.2);
   tone(740,1100,.2,.27);
+  showGuideToast('已到达搜索栏上方！靠近蓝色链接按 E / F 或点击进入', 2.8);
   canvas.dispatchEvent(new CustomEvent('search-reached',{detail:{url:'toutiao.com'}}));
+}
+function isNearSearchLink(){
+  if(!searchReached||inBattle())return false;
+  const linkLeft=(W-layout.width)/2-48;
+  const linkRight=(W+layout.width)/2+48;
+  const linkTop=layout.searchTop-64*actorScale();
+  const linkBottom=layout.searchTop+layout.searchHeight+135*actorScale();
+  return player.x>=linkLeft && player.x<=linkRight && player.y>=linkTop && player.y<=linkBottom;
 }
 function resize() {
   const old = layout;
@@ -74,6 +166,12 @@ function resize() {
   })).filter(a=>!byId.has(a.id)||byId.get(a.id).phase==='attached');
   for (const tile of tiles) {
     if(tile.phase==='attached')continue;
+    if(tile.phase==='docked'||tile.phase==='docking'){
+      const slot=stairSlot(tile.id);
+      if(slot){tile.x=slot.x;tile.y=slot.y;tile.phase='docked';}
+      next.push(tile);
+      continue;
+    }
     tile.x = clamp(tile.x*ratio,r,W-r);
     tile.y=clamp(layout.floor-(old.floor-tile.y)*r/oldR,r,layout.floor-r);
     next.push(tile);
@@ -183,6 +281,7 @@ function movePlayer(before) {
     if(p.vy>160)bladeFx.emit('land',p.x,landing.y,p.face,clamp(p.vy/880,0,1));
     if(landing.id==='search'&&!inBattle()){
       if(searchReached&&player.diving)confirmEntry();
+      else if(searchReached&&typeof newsLevel!=='undefined'&&!newsLevel.suggesting)newsLevel.showSearch(false);
       else reachSearch();
     }
     player.diving=false;
@@ -193,14 +292,61 @@ function movePlayer(before) {
 }
 // The hand and the flying wave share a single world-space tip.
 let pointer=null, charging=null, undoStack=[], cutTime=null, entered=false;
-function canCast(){return (!boss||boss.phase==='won') && cutTime===null;}
+function canCast(){return (!boss||boss.phase==='won') && !entered;}
 function pointAt(x,y){
   pointer={x:clamp(x,0,W),y:clamp(y,0,H)};
+}
+function keyboardAim(range=Math.max(W,H)*0.55){
+  const s=actorScale();
+  const ox=player.x, oy=player.y-30*s;
+  let dx=Number(pressed.has('right'))-Number(pressed.has('left'));
+  let dy=Number(pressed.has('down'))-Number(pressed.has('up'));
+  if(!dx&&!dy)dx=player.face;
+  const len=Math.hypot(dx,dy)||1;
+  return {x:clamp(ox+dx/len*range,0,W),y:clamp(oy+dy/len*range,0,H)};
 }
 function aimPoint(){
   const x=player.x,y=player.y-26*actorScale();
   if(pointer)return pointer;
-  return {x:x+player.face*W,y};
+  return keyboardAim();
+}
+function meleeStrike(){
+  if((!canCast()&&!inBattle())||player.diving||player.recovery>0||player.cast>0)return;
+  const s=actorScale();
+  if(pressed.has('down')&&player.on===null){downStrike();return;}
+  const aim=keyboardAim(125*s);
+  if(inBattle()){
+    bossAction(false,aim);
+    return;
+  }
+  const tip=swing(aim);
+  player.melee=true;
+  player.cast=.24;
+  tone(420,210,.08);
+  const reach=96*s;
+  const cx=(tip.handX+tip.x)/2, cy=(tip.handY+tip.y)/2;
+  let hitAny=false;
+  for(const tile of tiles){
+    const r=tile.phase==='attached'?(tile.halfW??(tile.id<6?layout.radius:16)):dropRadius();
+    const rh=tile.phase==='attached'?(tile.halfH??(tile.id<6?layout.radius:16)):dropRadius();
+    const dist=Math.hypot(tile.x-cx,tile.y-cy);
+    if(dist>reach+Math.max(r,rh))continue;
+    if(tile.phase==='attached'){
+      if(!hitAny)checkpoint();
+      hitAny=true;
+      detachTile(tile,(Math.sign(tile.x-player.x)||player.face)*110*s,-95*s);
+    }else if(loose(tile)){
+      const b=bodies.get(tile.id);
+      if(b){
+        Sleeping.set(b,false);
+        const dir=Math.sign(tile.x-player.x)||player.face;
+        Body.setVelocity(b,{x:dir*5.5*s,y:-3.2*s});
+        burst(tile.x,tile.y,'#4285f4');
+        hitAny=true;
+      }
+    }
+  }
+  if(hitAny)tone(520,760,.07);
 }
 // Match the projectile origin to the final glyph in the blade, including
 // the moving hand, the jump pose, and the wind-up at full charge.
@@ -298,8 +444,14 @@ function downStrike(){
 }
 function confirmEntry(){
   if(entered)return;
+  if(!isNearSearchLink()){
+    showGuideToast('距离太远！请先跳回搜索栏 / 蓝色链接附近再点击或按 E / F', 2.2);
+    tone(220,160,.09);
+    return;
+  }
   checkpoint();
   entered=true;entryTime=gameTime;
+  openedLevels.unlock('toutiao');
   burst(player.x,layout.searchTop,'#4285f4');
   tone(480,1080,.18);
   canvas.dispatchEvent(new CustomEvent('link-enter',{detail:{url:'toutiao.com'}}));
@@ -334,14 +486,8 @@ function updateWaves(){
         Math.abs(w.x-t.x)<(t.halfW??(t.id<6?layout.radius:12))+10 &&
         Math.abs(w.y-t.y)<(t.halfH??(t.id<6?layout.radius:12))+10);
       if(tile){
-        undoStack.push(tile.id);
-        tile.phase='falling';
-        tile.vx=w.vx*(w.power>.5?.17:.028);
-        tile.vy=-Math.min(115,Math.abs(w.vy)*.15);
-        spawnPiece(tile);
+        detachTile(tile,w.vx*(w.power>.5?.17:.028),-Math.min(115,Math.abs(w.vy)*.15));
         bladeFx.end(w);
-        burst(w.x,w.y,'#4285f4');
-        notify('shortcut-hit',tile);
         return false;
       }
     }
@@ -365,10 +511,14 @@ function tick(){
   if(entered&&!boss){entered=false;newsLevel.followLink();return;}
   const before=surfaces(), oldY=player.y;
   updateWaves();
-  for(const t of tiles)if(t.phase==='returning')flyHome(t);
+  for(const t of tiles){
+    if(t.phase==='returning')flyHome(t);
+    else if(t.phase==='docking')flyToStair(t);
+  }
   stepBodies();
   movePlayer(before);
   if(boss)tickBoss(oldY);
+  if(typeof newsLevel!=='undefined')newsLevel.syncSearchLinkState();
   tabCursor.step();
   sparks=sparks.filter(b=>b.life>0);
   for(const b of sparks) {

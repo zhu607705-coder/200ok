@@ -419,7 +419,8 @@ const newsLevel=(()=>{
     if(askOpen){
       if(e.code==='Escape'){e.preventDefault();hideSearch();}
       if(['Enter','KeyE','KeyF'].includes(e.code)){
-        e.preventDefault();e.stopImmediatePropagation();followLink();
+        e.preventDefault();e.stopImmediatePropagation();
+        tryFollowSearchLink();
       }
       return;
     }
@@ -445,8 +446,8 @@ const newsLevel=(()=>{
   window.addEventListener('hashchange',()=>{
     if(location.hash!=='#search')hideSearch();
     if(!siteUI.active&&!valley.active&&!routePlay.active){
-      if(location.hash==='#search')showSearch();
-      else if(location.hash==='#level1')enter();
+      if(location.hash==='#search')showSearch(true);
+      else if(location.hash==='#level1')routePlay.start(1);
     }
   });
   function view(key,site,mode){
@@ -492,42 +493,61 @@ const newsLevel=(()=>{
     emit('doubao-message',{...ref,message:text});
   }
   function editing(){stopPrompt();}
-  let suggestion;
-  function hideSearch(){suggestion?.remove();askOpen=false;}
-  function showSearch(){
+  let suggestion, previewBypass=false;
+  function hideSearch(){suggestion?.remove();suggestion=null;askOpen=false;previewBypass=false;}
+  function syncSearchLinkState(){
+    if(!askOpen||!suggestion)return;
+    const btn=suggestion.querySelector('.story-search-link');
+    if(!btn)return;
+    const ready=previewBypass||isNearSearchLink();
+    btn.classList.toggle('ready',ready);
+    btn.classList.toggle('too-far',!ready);
+    const sub=btn.querySelector('small');
+    if(sub)sub.textContent=ready?'👆 已靠近链接 · 按 E / F 或点击进入今日头条':'请跳到搜索栏 / 蓝色链接附近，再按 E / F 或点击进入';
+  }
+  function tryFollowSearchLink(){
+    if(!previewBypass&&!isNearSearchLink()){
+      showGuideToast('距离太远！请先跳到搜索栏附近再按 E / F 或点击进入', 2.2);
+      tone(220,160,.09);
+      const btn=suggestion?.querySelector('.story-search-link');
+      if(btn){btn.classList.remove('nudge-far');void btn.offsetWidth;btn.classList.add('nudge-far');}
+      return;
+    }
+    if(typeof openedLevels!=='undefined')openedLevels.unlock('toutiao');
+    followLink();
+  }
+  function showSearch(fromHash=false){
     if(lessonRun.active||siteUI.active||valley.active||boss||askOpen||routePlay.active)return;
+    if(!fromHash&&!searchReached)return;
+    previewBypass=Boolean(fromHash);
     askOpen=true;suggestion=document.createElement('div');suggestion.className='story-search-menu';
-    suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头条　toutiao.com</span><small>异常流量暴走 · 点击进入排查</small></button>
+    suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头条　toutiao.com</span><small>👆 已靠近链接 · 按 E / F 或点击进入今日头条</small></button>
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>怎么退出卡死的浏览器？</div>
-      <div class="story-locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>douyin.com / feishu.cn / trae.cn …</div>`;
+      <div class="story-locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>dongchedi.com / doubao.com / douyin.com …（未解锁）</div>`;
     Object.assign(suggestion.style,{width:(layout.width-2)+'px',left:((W-layout.width)/2)+'px',top:(layout.searchTop+layout.searchHeight-2)+'px'});
-    suggestion.querySelector('button').onclick=followLink;
+    suggestion.querySelector('button').onclick=e=>{e.preventDefault();e.stopPropagation();tryFollowSearchLink();};
     suggestion.children[1].onclick=()=>{suggestion.children[1].textContent='别试了，Alt+F4 已经被 404 吃掉了！';};
     document.body.append(suggestion);
+    syncSearchLinkState();
   }
   function followLink(){
-    if(!siteUI.active&&!lessonRun.active)lessonRun.start(true);
+    if(typeof openedLevels!=='undefined')openedLevels.unlock('toutiao');
+    hideSearch();
+    if(!routePlay.active){
+      routePlay.start(1);
+    }
   }
   function enter(){
     if(siteUI.active)return;
     hideSearch();enableAudio();tone(900,420,.09);
+    if(typeof openedLevels!=='undefined')openedLevels.unlock('toutiao');
     siteBridge.visit('toutiao');
   }
-  canvas.addEventListener('search-reached',showSearch);
-  canvas.addEventListener('pointerdown',e=>{
-    if(siteUI.active||valley.active||routePlay.active||boss||e.button!==0)return;
-    const x=e.offsetX,y=e.offsetY,left=(W-layout.width)/2;
-    if(lessonRun.unlocked&&hit(x,y)===26){
-      e.stopImmediatePropagation();e.preventDefault();lessonRun.start(true,true);return;
-    }
-    if(y>=layout.searchTop&&y<=layout.searchTop+layout.searchHeight&&x>=left+layout.searchHeight&&x<left+layout.width-layout.searchHeight*1.9){
-      e.stopImmediatePropagation();e.preventDefault();showSearch();
-    }else hideSearch();
-  },true);
-  window.addEventListener('resize',()=>{if(askOpen){hideSearch();showSearch();}});
+  canvas.addEventListener('search-reached',()=>showSearch(false));
+  window.addEventListener('resize',()=>{if(askOpen){const bypass=previewBypass;hideSearch();showSearch(bypass);}});
   function info(){
     return {screen:transfer?'takeover':screen,completed:data.completed,article:data.article,closed:data.closed,homeClosed:data.homeClosed,
       selection:selected?.ref?.text,quote:data.quote,message:data.message,actor:newsActor.info};
   }
-  return {view,enter,aimFromHero,followLink,showSearch,hideSearch,chatReady,sent,editing,info,get suggesting(){return askOpen;}};
+  return {view,enter,aimFromHero,followLink,showSearch,hideSearch,syncSearchLinkState,chatReady,sent,editing,info,get suggesting(){return askOpen;}};
 })();

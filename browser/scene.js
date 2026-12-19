@@ -108,16 +108,35 @@ function drawChrome() {
   if(!narrow)line(W-80,(shell+41)/2-10,W-80,(shell+41)/2+10,'#dadce0');
   box(0,shell-1,W,1,0,'#d5dae3');
   drawNav();
+  if(typeof openedTabRects==='function'){
+    for(const t of openedTabRects()){
+      box(t.x,t.y,t.w,t.h,[9,9,0,0],'#eaf0fa','#c5d2e8',1);
+      dot(t.x+14,t.y+t.h/2,5,t.color);
+      label(t.label,t.x+24,t.y+t.h/2+.5,12,INK,'left',500,sans,t.w-42);
+      label('✓',t.x+t.w-12,t.y+t.h/2+.5,11,'#16a34a','center',700);
+    }
+  }
 }
 function drawControl(t) {
   const attached=t.phase==='attached';
   const r=dropRadius();
+  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   at(t.x,t.y,1,()=>{
-    if(attached){t.paint(false);return;}
-    const hw=pieceHalf(t,r);
+    if(attached){
+      t.paint(false);
+      if(isStair&&!boss){
+        const pulse=.45+.35*Math.sin(gameTime*4.2);
+        c.save();c.globalAlpha=pulse;
+        box(-t.halfW-3,-t.halfH-3,t.halfW*2+6,t.halfH*2+6,10,null,'#4285f4',2);
+        c.restore();
+      }
+      return;
+    }
+    const slot=t.phase==='docked'||t.phase==='docking'?stairSlot(t.id):null;
+    const hw=slot?slot.hw:pieceHalf(t,r);
     c.rotate(t.spin);
     const wide=hw>r;
-    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,'#e1e9f5','#c2cede'));
+    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,slot?'#eef5ff':'#e1e9f5',slot?'#4285f4':'#c2cede',slot?1.6:1));
     const natural=t.id===26?Math.min(137.5,t.halfW):t.halfW;
     const factor=Math.min(hw/(natural+(t.id===17?9:0)),r/t.halfH);
     at(0,0,factor,()=>t.paint(true));
@@ -138,9 +157,14 @@ function drawElement(t) {
   const {scale,tileSize,short}=layout;
   const r=t.phase==='attached'?layout.radius:dropRadius();
   const attached=t.phase==='attached';
+  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
+  const slot=(t.phase==='docked'||t.phase==='docking')&&typeof stairSlot==='function'?stairSlot(t.id):null;
   if(t.id>=6){
     at(t.x,t.y,1,()=>{
       c.rotate(t.spin);
+      if(slot){
+        shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
+      }
       if(t.id<12) {
         const l=letters[t.id-6];
         const height=glyphHeights[t.id-6];
@@ -154,7 +178,16 @@ function drawElement(t) {
         if(t.id===15)at(0,0,attached?1:r/9,()=>{
           for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)dot(6*i,6*j,1.65,'#434951');
         });
-        if(t.id===16)profile(0,0,attached?(short?12:16):r);
+        if(t.id===16){
+          profile(0,0,attached?(short?12:16):slot?r*.74:r);
+          if(attached&&isStair&&!boss){
+            const pulse=.45+.35*Math.sin(gameTime*4.2);
+            const pr=short?12:16;
+            c.save();c.globalAlpha=pulse;
+            box(-pr-4,-pr-4,(pr+4)*2,(pr+4)*2,pr+4,null,'#4285f4',2);
+            c.restore();
+          }
+        }
       }
     });
     return;
@@ -166,8 +199,20 @@ function drawElement(t) {
   }
   at(t.x,t.y,1,()=>{
     c.rotate(t.spin);
-    dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
-    shortcut(t.id,0,0,r);
+    if(slot){
+      shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
+      dot(0,0,r*.78,t.id===5?'#d5e6ff':'#ffffff');
+      shortcut(t.id,0,0,r*.78);
+    }else{
+      dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
+      shortcut(t.id,0,0,r);
+      if(attached&&isStair&&!boss){
+        const pulse=.45+.35*Math.sin(gameTime*4.2);
+        c.save();c.globalAlpha=pulse;
+        box(-r-4,-r-4,(r+4)*2,(r+4)*2,r+4,null,'#4285f4',2);
+        c.restore();
+      }
+    }
   });
   if(attached)label(shortcutNames[t.id],t.x,yText,short?10:13,INK,'center',400,sans,tileSize-8);
 }
@@ -211,30 +256,75 @@ function drawSword(){
   });
 }
 function drawStory(){
-  if(!searchReached||boss)return;
-  const elapsed=gameTime-cutTime;
+  if(boss)return;
   const mobile=navigator.maxTouchPoints>0;
-  const text=entered?'已确认  ·  toutiao.com':
-    elapsed<2.4?'「我只发了一次，怎么响了两声？」':
-    elapsed<5?'404 在模仿你的指针，连撤销都学会了。':
-    elapsed<7.5?'HUSH 割断了蓝线。远处的指针停了。':
-    mobile?'轻触跳起，再向下滑动':'空格跳起 · 对准网址按 S 下劈';
-  const y=layout.searchTop+layout.searchHeight+16;
-  const w=Math.min(W-24,text.length*14+32);
-  const h=Math.min(26,30*layout.scale);
-  box((W-w)/2,y-h/2,w,h,10,'#edf4ff');
-  label(text,W/2,y,Math.min(13,h*.63),'#194981','center',500,sans,w-16);
-  if(elapsed<6.2){
-    const x=W/2+layout.width*.23, top=layout.searchTop+12;
-    const startX=player.x+player.face*18*actorScale(), startY=player.y-23*actorScale();
-    const cut=clamp((elapsed-5)*1.9,0,1);
-    const midX=(x+startX)/2, midY=(top+startY)/2;
-    c.save();c.globalAlpha=.7*(1-cut);
-    line(startX,startY,midX+(startX-midX)*cut,midY+(startY-midY)*cut,'#4285f4',1.5);
-    line(x,top,midX+(x-midX)*cut,midY+(top-midY)*cut,'#4285f4',1.5);
-    c.restore();
-    if(elapsed>.27)arrow(x,top,19,0);
-    if(elapsed>5&&elapsed<5.32)line(midX-6,midY+8,midX+6,midY-8,'#1967d2',2.4);
+  const dockedCount=tiles.filter(t=>isStairTile(t.id)&&(t.phase==='docked'||t.phase==='docking')).length;
+  const near=searchReached&&isNearSearchLink();
+
+  // 1. Dynamic 3-step objective guide bar (above logo / top center, never blocks dropdown)
+  let stepText='';
+  let stepBg='#edf4ff', stepFg='#194981', stepBorder='#c8dcfb';
+  if(!searchReached){
+    if(dockedCount<STAIR_IDS.length){
+      stepText=mobile
+        ?`① 点击打落带蓝框的 4 个页面元素搭成空中楼梯（已就位 ${dockedCount}/4）`
+        :`① 用 K / 鼠标左键发波打落带蓝框的 4 个元素（2个快捷图标、地址栏、右上角头像）搭楼梯（${dockedCount}/4）`;
+    }else{
+      stepText='② 空中楼梯已搭好！沿着 4 级阶梯跳上中央「搜索栏」上方！';
+    }
+  }else if(entered){
+    stepText='正在跳转到 今日头条 (toutiao.com)…';
+    stepBg='#e8f8ef';stepFg='#166534';stepBorder='#a7e3be';
+  }else if(near){
+    stepText='③ 蓝色链接已就绪！按 E / F 或点击下方蓝色链接进入「今日头条」 👆';
+    stepBg='#e6f0ff';stepFg='#174ea6';stepBorder='#8ab4f8';
+  }else{
+    stepText='③ 搜索栏已解锁！请跳回搜索栏 / 蓝色链接附近，再按 E / F 或点击进入';
+    stepBg='#fff7ed';stepFg='#9a3412';stepBorder='#fdba74';
+  }
+  const barY=layout.short?layout.shell+14:Math.max(layout.shell+42,layout.logoY-28);
+  const barW=Math.min(W-28,Math.max(260,stepText.length*13.2+34));
+  const barH=layout.short?24:28;
+  box((W-barW)/2,barY-barH/2,barW,barH,14,stepBg,stepBorder,1);
+  label(stepText,W/2,barY+.5,layout.short?11:13,stepFg,'center',600,sans,barW-20);
+
+  // 2. Proximity hand-pointer indicator when player is close enough to jump through link
+  if(searchReached&&!entered&&near){
+    const px=clamp(player.x,88,W-88), py=Math.max(layout.shell+46,player.y-76*actorScale());
+    box(px-78,py-13,156,26,13,'#174ea6');
+    label('👆 按 E / F 或点击进入',px,py+.5,12,'#ffffff','center',600);
+  }
+
+  // 3. Lightweight toast feedback (e.g. too far from link)
+  if(guideToast&&gameTime<guideToastUntil){
+    const ty=layout.searchTop-22;
+    const tw=Math.min(W-24,guideToast.length*13.2+28);
+    box((W-tw)/2,ty-13,tw,26,10,'#202124e8');
+    label(guideToast,W/2,ty+.5,12,'#ffffff','center',500,sans,tw-16);
+  }
+
+  // 4. Clean keybind reference card (bottom-left, toggleable with H, hidden on narrow touch screens)
+  if(!mobile&&W>=560){
+    if(showKeyHelp){
+      const lines=[
+        '按键说明（按 H 隐藏）',
+        'A / D 移动 · Space 跳跃',
+        'J 近战挥砍（W 上挑 / 空中 S 下劈）',
+        'K 或 鼠标左键 远程发波（打落页面图标）',
+        'Z 或 鼠标右键 撤销召回图标 · R 重置',
+        'E / F（靠近后）确认跳转蓝色链接',
+      ];
+      const cw=266, lh=18, ch=lines.length*lh+16;
+      const cx=14, cy=layout.floor-ch-12;
+      box(cx,cy,cw,ch,10,'#ffffffeb','#d8e2f0',1);
+      label(lines[0],cx+12,cy+15,12,'#174ea6','left',700,sans,cw-24);
+      for(let i=1;i<lines.length;i++){
+        label(lines[i],cx+12,cy+15+i*lh,11.5,'#3c4043','left',400,sans,cw-24);
+      }
+    }else{
+      box(14,layout.floor-34,116,24,12,'#ffffffde','#d8e2f0',1);
+      label('按 H 显示按键说明',72,layout.floor-22,11,'#5f6368','center',500);
+    }
   }
 }
 

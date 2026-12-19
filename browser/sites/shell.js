@@ -130,16 +130,20 @@ const siteUI = (() => {
             desk.change(desk.priorMode);
             switchTo(active);
           }else{
-            openTabs = Object.keys(pages);
+            const unlockedList = Object.keys(pages).filter((id) => openTabs.includes(id) || (typeof openedLevels !== 'undefined' && openedLevels.has(id)));
+            openTabs = unlockedList.length ? unlockedList : [active];
             desk.change('stack', true);
-            switchTo('doubao');
+            switchTo(openTabs.includes('doubao') ? 'doubao' : active);
           }
           break;
         case 'layout': {
           const next = item.dataset.layoutBtn;
-          if (next !== 'single') openTabs = Object.keys(pages);
+          if (next !== 'single') {
+            const unlockedList = Object.keys(pages).filter((id) => openTabs.includes(id) || (typeof openedLevels !== 'undefined' && openedLevels.has(id)));
+            openTabs = unlockedList.length ? unlockedList : [active];
+          }
           desk.change(next, next === 'stack');
-          switchTo(next === 'stack' ? 'doubao' : active);
+          switchTo(next === 'stack' && openTabs.includes('doubao') ? 'doubao' : active);
           break;
         }
         case 'route':
@@ -150,6 +154,7 @@ const siteUI = (() => {
           routePlay.start(1);
           break;
         case 'open':
+          if (typeof openedLevels !== 'undefined' && !openedLevels.has(key) && !openTabs.includes(key)) return;
           switchTo(key);
           break;
         case 'close':
@@ -162,10 +167,12 @@ const siteUI = (() => {
           menu.hidden = !menu.hidden;
           menu.innerHTML =
             Object.entries(pages)
-              .map(
-                ([id, p]) =>
-                  `<button data-action="open" data-key="${id}">${p.logo} ${p.title}${p.star ? ' ★' : ''}</button>`,
-              )
+              .map(([id, p]) => {
+                const unlocked = typeof openedLevels === 'undefined' || openedLevels.has(id) || openTabs.includes(id);
+                return unlocked
+                  ? `<button data-action="open" data-key="${id}">${p.logo} ${p.title}${p.star ? ' ★' : ''}</button>`
+                  : `<button disabled title="需先在流程中打开此关卡" style="opacity:.45;cursor:not-allowed">${p.logo} ${p.title} 🔒</button>`;
+              })
               .join('') +
             '<hr><button data-action="route">进入主线</button><button data-action="split">排列窗口</button><button data-action="exit">返回游戏</button>';
           break;
@@ -251,6 +258,7 @@ const siteUI = (() => {
     }
   }
   function switchTo(key, historyMove = false, focus = true) {
+    if (typeof openedLevels !== 'undefined') openedLevels.unlock(key);
     if (!openTabs.includes(key)) openTabs.push(key);
     if (!historyMove && key !== active) {
       stack.splice(++index);
@@ -274,7 +282,12 @@ const siteUI = (() => {
     exitScene = onReturn;
     if (!root) chrome();
     root.hidden = false;
-    openTabs = Object.keys(pages);
+    if (typeof openedLevels !== 'undefined') openedLevels.unlock(key);
+    const known = typeof openedLevels !== 'undefined'
+      ? Object.keys(pages).filter((id) => openedLevels.has(id))
+      : Object.keys(pages);
+    openTabs = layout !== 'single' ? Object.keys(pages) : (known.length ? known : [key]);
+    if (!openTabs.includes(key)) openTabs.push(key);
     index = -1;
     stack = [];
     desk.reset();
