@@ -1,0 +1,443 @@
+.site-page.toutiao {
+  --red: #f04142;
+  color: #222;
+  overflow: auto;
+  scrollbar-width: thin;
+  font:
+    16px/1.5 'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.tt-hero {
+  position: relative;
+  height: clamp(238px, 39cqh, 420px);
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #11121e;
+}
+.tt-hero video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: -1;
+}
+.tt-brand {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  transform: translateY(-12px);
+  width: min(704px, 80cqw);
+}
+.tt-brand form {
+  display: flex;
+  width: 100%;
+  border-radius: 8px;
+  height: 48px;
+  background: #fffd;
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+}
+.tt-brand form:focus-within {
+  background: white;
+}
+.tt-brand form input {
+  flex: 1;
+  min-width: 0;
+  padding-left: 20px;
+  color: #222;
+}
+.tt-brand form button {
+  padding: 0 20px;
+}
+.tt-weather {
+  position: absolute;
+  right: 40px;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.tt-weather img {
+  width: 24px;
+}
+.tt-weather span {
+  background: #fff6;
+  border-radius: 3px;
+  padding: 0 2px;
+  line-height: 18px;
+}
+.tt-wrap {
+  width: min(1028px, 93%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 658px) 318px;
+  gap: 52px;
+  align-items: start;
+  padding: 16px 0 50px;
+}
+.tt-col {
+  min-width: 0;
+  position: relative;
+}
+.tt-col nav,
+.tt-more {
+  height: 36px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tt-col nav button,
+.tt-more button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+}
+.tt-col nav button:last-child {
+  padding: 0 10px;
+}
+.tt-col .chosen,
+.tt-col button:hover,
+.tt-rank button:hover,
+.tt-float button:hover {
+  color: var(--red);
+}
+.tt-more {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: 36px;
+  box-shadow: 0 2px 14px #0001;
+  background: white;
+  border-radius: 6px;
+  padding: 10px 20px;
+  gap: 24px;
+  height: 54px;
+}
+.tt-top {
+  background: linear-gradient(186deg, #fffafa -2%, #ffe3e33b 31%, #fff0 120%);
+  padding: 20px 32px;
+  border-radius: 8px;
+}
+.tt-top h2,
+.tt-rank h2 {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  font-size: 16px;
+  gap: 4px;
+}
+.tt-top h2 {
+  height: 22px;
+  margin-bottom: 10px;
+  color: #333;
+}
+.tt-top time {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  color: #999;
+  margin-left: 8px;
+}
+.tt-top button {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  width: 100%;
+  line-height: 30px;
+  font-weight: 500;
+}
+.tt-top button:before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #999;
+  margin-right: 11px;
+}
+.tt-rank {
+  position: sticky;
+  top: 16px;
+}
+.tt-rank h2 {
+  height: 32px;
+  margin-bottom: 5px;
+}
+.tt-rank h2 > svg {
+  color: #ff7929;
+}
+.tt-swap {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #999 !important;
+  font-size: 14px !important;
+}
+.tt-swap:hover svg {
+  transform: rotate(180deg);
+  transition: transform 0.3s;
+}
+.tt-rank div button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  text-align: left;
+  font-size: 15px;
+}
+.tt-rank strong {
+  font-size: 18px;
+  text-align: center;
+  font-style: italic;
+  color: #999;
+  width: 20px;
+}
+.tt-rank button:first-child strong {
+  color: #f43c3d;
+}
+.tt-rank button:nth-child(2) strong {
+  color: #ff702d;
+}
+.tt-rank button:nth-child(3) strong {
+  color: #f8a72a;
+}
+.tt-rank small {
+  background: #ff6537;
+  color: white;
+  border-radius: 4px;
+  padding: 0 3px;
+  line-height: 17px;
+  font-size: 12px;
+}
+.tt-results {
+  display: flex;
+  justify-content: space-between;
+  color: #777;
+  margin: 14px 0;
+}
+.tt-results span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tt-results button {
+  color: var(--red);
+  flex: none;
+}
+.tt-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid #f1f1f1;
+}
+.tt-card .tt-headline {
+  line-height: 24px;
+  align-self: start;
+  text-align: left;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+.tt-thumb {
+  grid-column: 2;
+  grid-row: 1/3;
+  width: 155.5px;
+  height: 104px;
+  margin-left: 20px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.tt-thumb img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.25s;
+}
+.tt-thumb:hover img {
+  transform: scale(1.05);
+}
+.tt-meta {
+  grid-row: 2;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  color: #999;
+  font-size: 14px;
+}
+.tt-meta button {
+  margin-left: auto;
+  color: #ccc;
+}
+.tt-empty {
+  padding: 30px 0;
+  text-align: center;
+  color: #888;
+}
+.tt-float {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: grid;
+  gap: 12px;
+}
+.tt-float button {
+  width: 40px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  padding: 6px 0;
+  border: 1px solid #e6e6e6;
+  border-radius: 6px;
+  background: white;
+  font-size: 12px;
+}
+.tt-reader {
+  border: 0;
+  border-radius: 12px;
+  width: min(650px, 92cqw);
+  max-height: 80cqh;
+  padding: 46px;
+  color: #222;
+}
+.tt-reader::backdrop {
+  background: #10152370;
+}
+.tt-reader > button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.tt-reader h1 {
+  font-size: 24px;
+}
+.tt-reader p:first-of-type {
+  font-size: 14px;
+  color: #888;
+  margin: 12px 0 20px;
+}
+.tt-reader img {
+  width: 100%;
+  margin-bottom: 20px;
+  border-radius: 5px;
+}
+.tt-reader p:last-child {
+  line-height: 2;
+}
+@container site (max-width: 1160px) {
+  .tt-float {
+    display: none;
+  }
+  .tt-wrap {
+    gap: 26px;
+  }
+}
+@container site (max-width: 960px) {
+  .tt-wrap {
+    display: block;
+    max-width: 680px;
+  }
+  .tt-rank {
+    margin-top: 20px;
+  }
+  .tt-col nav {
+    gap: 22px;
+  }
+  .tt-top {
+    padding: 16px;
+  }
+  .tt-hero {
+    height: min(32cqh, 300px);
+  }
+}
+@container site (max-width: 610px) or (max-height: 520px) {
+  .tt-hero {
+    height: clamp(155px, 29cqh, 235px);
+  }
+  .tt-brand {
+    gap: 13px;
+    transform: none;
+    width: 88%;
+  }
+  .tt-brand > img {
+    width: 132px;
+    height: auto;
+  }
+  .tt-weather {
+    right: 14px;
+    top: 8px;
+    font-size: 12px;
+  }
+  .tt-weather img {
+    width: 18px;
+  }
+  .tt-brand form {
+    height: 40px;
+  }
+  .tt-wrap {
+    padding-top: 6px;
+  }
+  .tt-col nav {
+    margin-bottom: 5px;
+  }
+  .tt-top {
+    padding: 14px 10px;
+    font-size: 15px;
+  }
+  .tt-thumb {
+    width: 27cqw;
+    max-width: 132px;
+    height: 78px;
+    margin-left: 12px;
+  }
+  .tt-meta {
+    font-size: 12px;
+    gap: 9px;
+  }
+  .tt-card {
+    padding: 14px 0;
+  }
+  .tt-meta {
+    white-space: nowrap;
+  }
+  .tt-col nav {
+    gap: 19px;
+  }
+  .tt-reader {
+    padding: 35px 18px;
+  }
+  .tt-reader h1 {
+    font-size: 20px;
+  }
+}
+
+@container site (max-width: 360px) {
+  .tt-meta {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .tt-thumb {
+    margin-left: 8px;
+  }
+  .tt-meta button {
+    margin-left: 0;
+  }
+}

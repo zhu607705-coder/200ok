@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>200 OK · 小怪图鉴</title><link rel="icon" href="data:,">
+<style>body{margin:0;background:#f4f6fa}canvas{display:block;outline:none;touch-action:none;user-select:none;-webkit-touch-callout:none}canvas{width:min(100vw,160vh);margin:auto}body{display:grid;min-height:100dvh;align-items:center;background:#e9ecf2}</style>
+</head><body><canvas width="2880" height="1800" aria-label="卡顿杂点小虫与尖刺广告小弹窗的动作图鉴"></canvas>
+<script>
+'use strict';
+const canvas = document.querySelector('canvas');
+const c = canvas.getContext('2d', {alpha:false});
+const INK='#202124', MUTED='#5f6368', BLUE='#1a73e8', WHITE='#fff';
+const colors=['#4285f4','#ea4335','#fbbc05','#34a853'];
+const sans='"Segoe UI",Arial,"Microsoft YaHei","PingFang SC",sans-serif';
+const mono='Consolas,"SF Mono",Menlo,monospace';
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+function at(x,y,s,draw) { c.save(); c.translate(x,y); c.scale(s,s); draw(); c.restore(); }
+function box(x,y,w,h,r,fill,stroke,lw=1) {
+  c.beginPath(); c.roundRect(x,y,w,h,r);
+  if(fill){ c.fillStyle=fill; c.fill(); }
+  if(stroke){ c.strokeStyle=stroke; c.lineWidth=lw; c.stroke(); }
+}
+function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
+function path(d,fill,stroke,lw=1.8) {
+  const p = typeof d==='string'?new Path2D(d):d;
+  if(fill){c.fillStyle=fill;c.fill(p);}
+  if(stroke){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke(p);}
+}
+function line(x,y,a,b,color,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.lineWidth=w;c.strokeStyle=color;c.stroke();}
+function shade(blur,y,draw,color='#283b5930'){
+  c.save(); c.shadowBlur=blur*pixel; c.shadowOffsetY=y*pixel; c.shadowColor=color;draw();c.restore();
+}
+function label(str,x,y,size=14,color=INK,align='center',weight=400,font=sans,max=1e5){
+  c.font=weight+' '+size+'px '+font;c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';
+  c.fillText(str,x,y,max); return Math.min(max,c.measureText(str).width);
+}
+const symbols={
+  back:'M20 12H4L11 5M4 12l7 7',forward:'M4 12h16l-7-7m7 7-7 7',
+  reload:'M20 10a8 8 0 1 0-.6 5M20 4v6h-6',
+  plus:'M5 12h14M12 5v14', close:'M5 5l14 14M5 19L19 5', down:'M6 9l6 6 6-6',
+  star:'M12 2.6l2.9 6.1 6.8.9-4.9 4.7 1.2 6.8-6-3.3-6 3.3 1.2-6.8-4.9-4.7 6.8-.9z',
+  search:'M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+  pencil:'M4 16L16 4q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1zM14 6l4 4',
+  puzzle:'M4 4h5a2.8 2.8 0 1 1 5.5 0H20v5a2.8 2.8 0 1 1 0 5.5V20h-5.5a2.8 2.8 0 0 0-5.5 0H4v-5.5A2.8 2.8 0 0 0 4 9Z',
+
+};
+function icon(name,x,y,size=20,color=MUTED,lw=1.9) {
+  at(x-size/2,y-size/2,size/24,()=>path(symbols[name],null,color,lw));
+}
+// Wordmark in a 272 x 92 coordinate system. Drawn as six independent paths to preserve the spacing.
+const letters=[
+  {x:0,w:69,y:0,color:0,d:'M35.3 31.4V41h23.1c-.8 5.6-2.5 9.6-5.3 12.5-3.4 3.4-8.7 7-17.8 7a25.5 25.5 0 0 1 0-51c7.2 0 12.5 2.8 16.7 6.7l6.8-6.8C53 3.8 45.4 0 35.3 0 16 0 0 15.7 0 35s16 35 35.3 35c10.4 0 18.1-3.4 24.3-9.8 6.4-6.4 8.7-15.5 8.7-22.8 0-2.2-.2-4.3-.5-6Z'},
+  ...[71,120].map((x,i)=>({x,w:45,y:25,color:i+1,d:'M22.5 0C10 0 0 9.6 0 22.5S10 45 22.5 45 45 35.4 45 22.5 35 0 22.5 0M22.5 9C29.3 9 35 14.5 35 22.5S29.3 36 22.5 36 10 30.5 10 22.5 15.7 9 22.5 9'})),
+  {x:169,w:43,y:25,color:0,d:'M33 1.4v3.7h-.4Q28 0 21 0C10 0 0 9.9 0 22.5S10 45 21 45q7 0 11.6-5.2h.4v3.3c0 9-4.6 13.9-12.2 13.9q-9 0-12-8.5L.3 52.1Q6.5 66 20.8 66C32.5 66 42.5 59.4 42.5 42V1.4ZM21.9 9C29 9 33.8 14.8 33.8 22.5S29 36 21.9 36 10 30 10 22.5 15 9 21.9 9'},
+  {x:218,w:10,y:2,color:3,d:'M0 0h10v67H0z'},
+  {x:232,w:40,y:25,color:1,d:'M32.2 30q-4 6-10.9 6-7.8 0-11-6.8L40 16.9l-1-2.6C37.2 9 31.6 0 20.2 0 8.4 0 0 9.5 0 22.5S9.5 45 21.3 45q11.8 0 18.7-10.2ZM9.5 21.8C9 13 16 8.7 20.5 8.7q6.4 0 8.4 4.9Z'}
+];
+letters.forEach(b=>b.shape=new Path2D(b.d));
+function googleG(x,y,s) {
+  at(x,y,s/22,()=>{
+    const angles=[-.02,.88,2.68,3.62,5.5];
+    [0,3,2,1].forEach((j,i)=>{
+      c.beginPath();c.arc(0,0,8.6,angles[i],angles[i+1]+.015);c.strokeStyle=colors[j];c.lineWidth=4.3;c.lineCap='butt';c.stroke();
+    });
+    box(0,-2.1,10.7,4.2,0,colors[0]);
+  });
+}
+function chrome(x,y,size){
+  at(x,y,size/20,()=>{
+    for(const col of [1,2,3]){path('M-8.66-5A10 10 0 0 1 10 0L3 7Z',colors[col]);c.rotate(2.0944);}
+    dot(0,0,5,WHITE);dot(0,0,4,'#1a73e8');
+  });
+}
+function microphone(x,y,s){
+  at(x,y,s/24,()=>{
+    box(-3.3,-10,6.6,12,4,colors[0]);box(-1.4,6,2.8,5,1,colors[3]);
+    path('M-6.5-.5a6.5 6.5 0 0 0 13 0',null,colors[1],2.6);
+    path('M-6.5-.5q0 3 2 4.7',null,colors[2],2.6);
+    path('M-4.5 4.2Q-3 6 0 6',null,colors[3],2.6);
+  });
+}
+function lens(x,y,s){
+  at(x,y,s/24,()=>{
+    path('M-9 2v-6q0-3 3-3h2l1-2h6l1 2h2q3 0 3 3v3',null,colors[0],2.8);
+    path('M-9 2v3q0 3 3 3h7',null,colors[2],2.8);
+    path('M2-9h1l1 2h2q3 0 3 3v3',null,colors[1],2.8);
+    dot(0,0,3.6,colors[0]);dot(7,6,2.6,colors[3]);
+  });
+}
+const shortcutNames=['Gmail','YouTube','云端硬盘','Google 地图','翻译','添加快捷方式'];
+function shortcut(i,x,y,s){
+  at(x,y,s/30,()=>{
+    const [b,r,yel,g]=colors;
+    if(i===0){
+      path('M-14-9L-9-6V11H-12Q-14 11-14 9Z',b);
+      path('M14-9L9-6V11H12Q14 11 14 9Z',g);
+      path('M-14-8Q-14-13-10-11L0-4L10-11Q14-13 14-8V-4L0 6L-14-4Z',r);
+      path('M9-10L10-11Q14-13 14-8V-4L9 0Z',yel);path('M-9-10L-10-11Q-14-13-14-8V-4L-9 0Z','#c5221f');
+    }else if(i===1){
+      box(-15,-10.5,30,21,6,'#f00');path('M-3-4.8L5.2 0-3 4.8Z',WHITE);
+    }else if(i===2){
+      path('M-15 5L-5-12H5L-5 5Z',g);path('M-5-12H5L15 5H5Z',yel);
+      path('M-15 5H15L10 13H-10Z',b); path('M-5-12H5L0-3Z','#188038');path('M-15 5H-5L-10 13Z','#1967d2');path('M15 5H5L10 13Z',r);
+    }else if(i===3){
+      c.save();c.clip(new Path2D('M0 15C-2 15-2 10-7 5C-16-6-8-14 0-14S16-6 7 5C2 10 2 15 0 15'));
+      box(-12,-14,24,30,0,g);path('M-12-14H7L-12 8Z',b);path('M-7-14H7L0-5Z',r);path('M-12 2L6-16H12L-9 10Z',yel);c.restore();dot(0,-3,4.2,WHITE);
+    }else if(i===4){
+      box(-5,-8,19,22,2,'#e5e8ef','#c4c9d1');label('文',6,4,13,MUTED,'center',600);
+      path('M-14-13H1L6 9H-14Z',b);label('G',-5,-1,16,WHITE,'center',700);
+    }else icon('plus',0,0,22,'#185abc',2.3);
+  });
+}
+function arrow(x,y,s,angle=0){
+  at(x,y,s/28,()=>{c.rotate(angle);path('M0 0L1 24 7 18 12 28 17 25 12 16 21 16Z',WHITE,'#141c29',2.2);});
+}
+
+// The sword is typeset entirely from ASCII, right down to the glint and guard.
+// The origin is the wielder's fist. The last '>' is the gameplay tip.
+function asciiSword(len,time,{hot=false,attack=false,night=false,ctx=c}={}){
+  const ink=night?'#d7f9ff':hot?'#963409':'#103f58';
+  const light=night?'#75e5ff':hot?'#e45b0a':'#017ba4';
+  const brass=night?'#ffcd72':'#a35313';
+  const count=Math.max(5,Math.round((len-14)/6));
+  ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.shadowColor=hot?'#ffae44':'#38d7ff';
+  ctx.shadowBlur=(hot?6:attack?3:0)*pixel;
+  function glyph(mark,x,y,size,tint){ctx.font='800 '+size+'px '+mono;ctx.fillStyle=tint;ctx.fillText(mark,x,y)}
+  glyph('o',-8,0,10,brass);glyph('##',-1,0,8,ink);
+  for(const dir of [-1,1]){
+    glyph(dir>0?'v':'^',5,dir*8,9,brass);
+    glyph('|',5,dir*4,9,brass);
+  }
+  glyph('+',5,0,13,ink);
+  for(let i=0;i<count;i++){
+    const u=i/count,x=11+u*(len-14);
+    glyph(hot&&i%3===1?'#':'=',x,0,11,ink);
+    if(i<count-1){
+      glyph(i%2?'_':'.',x,-7+u*2,8,light);
+      glyph(i%2?"'":'-',x,4-u,7,light);
+    }
+  }
+  glyph('>',len-3,0,13,light);
+  const u=(time*1.1)%1;
+  ctx.globalAlpha*=Math.sin(u*Math.PI);
+  glyph(hot?'*':'+',10+u*(len-12),-6,hot?13:9,light);
+  ctx.restore();
+}
+
+</script>
+<script>
+'use strict';
+// Glyph runs are the whole sprite, including the highlights and the particles.
+// The contact anchors are the beetle's feet and the ad's mint ridge.
+const pests=(()=>{
+ const paper={
+  v:['#8661b0','#6730af','#5425a0','#441179','#2b104f'],
+  d:['#938ba6','#625675','#453c5e','#291f45','#171330'],
+  m:['#60dac9','#18b6a7','#008680','#00665c','#004746'],
+  r:['#efa5a7','#f27670','#e73139','#e00b29','#861534'],
+  g:['#f2b26e','#e67845','#d14925','#b42e21','#76162b'],
+  i:['#bbb1bc','#76627b','#593453','#35223b','#281526']
+ };
+ const night={
+  v:['#503582','#7953c8','#986afa','#bd9bff','#f1deff'],
+  d:['#25283e','#444861','#797f9f','#c0c7de','#f2f5ff'],
+  m:['#096965','#19a49a','#42d3b9','#78ffdc','#edfff9'],
+  r:['#6f223a','#ab324a','#ee4658','#ff8471','#ffe0c5'],
+  g:['#8a361b','#e36228','#ff9455','#ffcf78','#ffffd9'],
+  i:['#292038','#52304c','#96526e','#de7b83','#ffb39b']
+ };
+ const reverse={'/':'\\','\\':'/','<':'>','>':'<','[':']',']':'[','(':')',')':'(','{':'}','}':'{'};
+ const rank=ch=>'@8MWQB$'.includes(ch)?4:'0%#&HNXOUD'.includes(ch)?3:'ZkPmhagbq*dwpYAVR'.includes(ch)?2:"-,.:;'`_ ".includes(ch)?0:1;
+ function compose(kind,hp,t,hurt){
+  const ad=kind==='ad',rows=Array.from({length:ad?30:23},()=>[]);
+  function run(x,y,text,mat='d',tone=null){
+   for(const [i,ch] of [...text].entries())rows[y][x+i]={ch,mat,tone:tone??rank(ch)}
+  }
+  function stamp(x,y,lines,m,index=null){
+   lines.forEach((row,i)=>run(x,y+i,row,m,index))
+  }
+  function mirror(x,y,text,m,tone=null){
+   run(x,y,text,m,tone);
+   run((ad?51:43)-x-text.length,y,[...text].reverse().map(ch=>reverse[ch]||ch).join(''),m,tone)
+  }
+  const beat=Math.floor(t*7)%4;
+  if(!ad){
+   // The front feet and the two low articulated legs cross on alternate beats.
+   for(const [x,y] of [[0,13],[3,16],[9,18]]){
+    const q=beat===1?1:beat===3?-1:0;
+    const offset=y===16?-q:q;
+    mirror(x+2,y,'_gKKp','d');
+    mirror(x+1,y+1,'dMDTYb','v');
+    mirror(x,y+2,'jH/  \\','d');
+    mirror(x+1+offset,y+3,'8/','d');
+    mirror(x+offset+1,y+4,'Y','v');
+   }
+   mirror(1,18,'V7','v');
+   mirror(4,21,'Y','d');
+   mirror(8,22,'+HMX*','v');
+   mirror(3,1,'+%o','m');
+   mirror(2,2,'j@@B','m');
+   mirror(3,3,'V8P','m');
+   mirror(5,4,'Xb','d');
+   mirror(6,5,'Y#u','v');
+   mirror(7,6,'+KBb','v');
+   stamp(6,8,[
+    '    .-+shDMN8B@8MWN8BQ9t+-.',
+    '  ,gB@W0XgNmP0#%%KPW@BQ#X#N#o',
+    ' +#W0qOpPo,-;;::::;~+xYUK#B#Vx',
+    'dY888dY*=-:...   ...:;~+k#M8@Dk',
+    '8gMKP*;-::...........:::~+*#M@N',
+    'QMWK+;-... ........... .::+KW@B',
+    '0Q#HJ~:..  ....:.....  ..:rVQ%Q',
+    'YB#MKx+-..    ....    ..:r*XP8P',
+    ' V0BWMX*x+=-:......:~+*k%#B@W7',
+    "  'XgMM#8N&##*+=+*#KMNWB@8UX'",
+    "    '-~YXUqxVwzxdwKXdhYZ+-'",
+    "        --==*##%##*=-''"
+   ],'d');
+   for(let j=0;j<3;j++){
+    const x=5+11*j,y=j===1?3:5;
+    const plate=[
+     '   .-++-.  ',
+     '  x8@@QXh; ',
+     ' j@8X%ODXt.',
+     '/B%Kx+zuPKx',
+     'M#X+:.-rU0k',
+     'HP+;:..-kYf',
+     'y+;.   .:;:'
+    ];
+    if(j<hp){
+     for(let i=0;i<(j===1?7:5);i++)run(x,y+i,plate[i],'v');
+     run(x+1,y+4,'#Oz;:~xYN','v');
+    }else{
+     stamp(x+1,7,['   ...  ','.::z+==:.','.;ikxvv;-'],'d',1)
+    }
+   }
+   mirror(6,5,'Yg','v');mirror(7,6,'Yk','v');
+   mirror(6,10,'gMW%','v');
+   mirror(5,11,'+W#K','v');
+   mirror(5,12,'QX8','v');
+   mirror(5,13,'YhW','v');
+   mirror(6,14,'wP','v');
+   mirror(7,15,'7k','v');
+   for(let i=0;i<5;i++){
+    const shape=hurt?['     ','~*X+.','  *8@','~*X+.', '     ']:[' .x+ ',' 8@B ',' Q@W ',' O8# ','  +  '];
+    mirror(12,11+i,shape[i],'m');
+   }
+   mirror(16,11,'yxr;:','d',1);
+   mirror(17,12,'z;..','d',1);
+   mirror(17,13,'+:..','d',1);
+   mirror(16,14,'t=;..','d',1);
+   run(19,15,hurt?' (o) ':"'wvw'",'d',3);
+   mirror(10,16,'//','v',2);
+   mirror(10,18,'7i*#k','v');
+   mirror(9,19,'jK7i#','d');
+   mirror(12,20,'L','v');
+   run(14,19,'-+XK##o+o##KX+-','v');
+   mirror(1,17,'Yp','v');
+   mirror(2,18,'7','v');
+   mirror(3,19,'dK','v');
+   mirror(4,20,'KM','d');
+   mirror(3,21,'uXb','d');
+   if(beat===1||beat===3){
+    mirror(8,22,'     ');
+    mirror(beat===1?7:10,22,'+HMX*','v');
+   }
+  }else{
+   // A raised window behind the active tab, plus two serrated hinges.
+   mirror(21,0,'\\Hk','m');mirror(22,1,'\\#Q','m');
+   run(24,2,'vWv','m');run(25,3,'V','m');
+   for(let i=0;i<2;i++){
+    const y=9+i*6;
+    ['      .+w','   .-xQMD','.+K@MW##K',' \'+TXg0DX','    *xz+Y','       \\v'].forEach((r,k)=>mirror(0,y+k,r,'r'));
+   }
+   for(const x of [12,25,38]){
+    const teeth=['\\#M8BQWN#X/','\\8Q@M%XP/','Y#@W%MHV/','\\QBM0X/','Y@8WKP/','\\#@Q/','V8#P/','\\@/','Y@/','V','!'];
+    teeth.forEach((row,j)=>{
+     const i=x-Math.floor(row.length/2);
+     run(i,19+j,row,'r',j<2?2:3);
+     if(j<7)run(i+1,19+j,'/','g',4);
+    })
+   }
+   run(12,4,'_..-==+*#%0QQB8QQ0%#*+==-.._','m');
+   run(9,5,'+UX#H88M8MMW@8W@@@WM8WMQ8MHXN0h+','m');
+   stamp(7,6,[
+    ' +K#8WWM8BN@@QMW8W#M8W8M#8@#W@W8%X+ ',
+    'X8WQMP9bHMMQNKMDXQQUXURXKWM%H0WQ8BN%7',
+    'M#QwX8#KQ0XdhhqUXXUGmXnvkbW#VRU#8QQ0K',
+    'XHYxz+UHwYViL+rtrxyyxIkJzIPUDXuxzqXY7',
+    'gQKBW88MWNU8KXMK#K8KM@NN#R0WMMX#9W0QX'
+   ],'r');
+   run(11,8,' AD ', 'd',4);run(34,8,' [x] ','d',4);
+   run(19,8,['+--..:::-.','-+--..::-:','--+--..::-','---+--..::'][beat],'i',1);
+   stamp(7,11,[
+    'MBAkuv*=--::::..:::::::..::-=+vkGX%MB',
+    'NX%Y=+:.. ..       ..      :~+xtwXWKp',
+    'BXqv-:..       .      .   ..-vx+YgMKH',
+    'KDyzi:..                 ...-;r+qGXB8',
+    '0ZXo+;:..     ..  ...    ...;=tU0GDQ8',
+    'Hq6y-+;:.... ....... ...::::-+XU8d%MP',
+    'PRBgVysx+==-----::--==+++zkbBK%MM#@K7',
+    ' +NWK0Q#MMWggbkgdmUWN#&WMKXXM#WPZ0Yf '
+   ],'i');
+   for(const [j,slit] of (hurt?['   ~-.  ','  ===%8*','    .~  ']:['x+-.    ','#W8Q0*+.'," 'TY%8BK","    '~~'"]).entries())mirror(14,12+j,slit,'g');
+   run(23,16,hurt?' >.< ':' /~\\ ','r',3);
+   mirror(12,11,'v9kz-:','i',2);
+   mirror(11,15,';;~~::','i',1);
+   mirror(18,16,';;=+:','i',1);
+   mirror(9,12,'#X','r');mirror(9,13,'WM','r');mirror(9,14,'#%','r');mirror(9,15,'Qh','r');
+   run(11,18,'+zUMQ8NWQ#8W8kHHKQQ#@WK88XbY=','r');
+  }
+  return rows
+ }
+ function paint(type,x,y,s,hp,t,face,flash,hurt,black){
+  const ad=type==='ad',dx=ad?2.22:2.12,dy=ad?3.15:3.05;
+  const grid=compose(type,hp,t,hurt>.3);
+  const glitch=!ad&&Math.sin(t*7)>.91;
+  at(x,y,s,()=>{
+   c.textAlign='center';c.textBaseline='middle';
+   c.font='bold '+(black?(ad?3.83:3.62):(ad?4.44:4.17))+'px Menlo,Consolas,monospace';
+   for(let j=0;j<grid.length;j++){
+    const shift=glitch&&j===12?1.3:0;
+    const bob=ad?(j<4?Math.sin(5*t)*1.9:0):j<18?Math.sin(t*11)*1.1:0;
+    grid[j].forEach(({ch,mat,tone},i)=>{
+     if(ch===' ')return;
+     const gx=(i-(ad?25:21)+shift)*dx*(ad?1:-face);
+     const sway=!ad&&j>18&&(i<15||i>27);
+     const step=sway?(i<21?1:-1)*Math.sin(t*13)*(j-18)*.5:0;
+     const gy=(j-(ad?4.6:22.5))*dy*(1-.15*hurt)+bob;
+     const symbol=!ad&&face===1?reverse[ch]||ch:ch;
+     c.fillStyle=flash?WHITE:(black?night:paper)[mat][tone];
+     if(flash){c.shadowColor='#763acb';c.shadowBlur=2*pixel}
+     c.fillText(symbol,gx+step,gy)
+    })
+   }
+   if(!ad&&!flash){
+    for(let i=0;i<9;i++){
+     const u=(i*.38+t*1.15)%1;
+     c.globalAlpha=(1-u)*.97;c.fillStyle=(black?night:paper)[i%2?'m':'v'][2];
+     c.fillText('.:+~#>;-x'[i],-face*(39+u*24),-22+Math.sin(i*43)*9-u*4)
+    }
+   }
+  })
+ }
+ // Small glyph tables preserve open eyes and distinct spike tips at half scale.
+ function miniature(kind,hp,t,hurt){
+  const result=[];
+  function add(x,y,s,mat='d',tone=3){
+   for(const [i,ch] of [...s].entries())if(ch!==' ')result.push({x:x+i,y,ch,mat,tone})
+  }
+  if(kind==='bug'){
+   const step=Math.round(Math.sin(t*12));
+   add(-8,-10,'@               @','m');
+   add(-7,-9,'\\             /');
+   for(let j=0;j<hp;j++){
+    const x=5*j-7;
+    add(x,-8-(j===1?1:0),'g8Rb','v',2);
+    add(x,-7-(j===1?1:0),'W#MK','v',4);
+    if(j===1)add(x,-7,'x%#x','v',2)
+   }
+   add(-7,-6,'gMXU%+xXz*%UXMh','v');
+   add(-8,-5,'#P:..:~:::-.:.+8K','d',1);
+   add(-8,-4,'K%    .:..:    QB');
+   add(-8,-3,'V8X+:.  w  .:+UM/');
+   add(-7,-2,'YTH#X%kkx%#HDY','v');
+   for(const x of [-5,4])add(x,-4,hurt?'><':'@@','m');
+   for(const x of [-10,8])add(x,-3,'/H\\','v');
+   for(const x of [-8,-4,3,7]){
+    add(x,-1,'Yk');
+    add(x+(x<0?-step:step),0,'w');
+   }
+  }else{
+   add(-2,-3,'\\   /','m',2);add(-1,-2,'\\v/','m',3);
+   add(-5,0,'=+#@@@@@#+=','m',3);
+   add(-8,1,'+##WWW@W@WWWW###+','r');
+   add(-8,2,'B AD ###x#   [x]M','r',4);
+   add(-8,3,'Y##+===++===+##W#','r');
+   add(-8,4,'#H :        . X8Q','i',2);
+   add(-8,5,'KX .        :  8B','i',3);
+   add(-8,6,'&X-..  /\\  ..-kWM','i',3);
+   add(-8,7,'Y@W##%8MK%M#%%@WH','r',4);
+   add(-5,4,'#%x     x%#','g',2);add(-4,5,'Y@     @Y','g',3);
+   add(-11,3,' .+');add(9,3,'+. ');
+   add(-13,4,'<@W##','r',3);add(9,4,'##W@>','r',3);
+   add(-11,5,'Y%X','r',2);add(9,5,'X%Y','r',2);
+   for(const x of [-6,0,6]){
+    add(x-2,8,'\\#W#/','r',3);add(x-1,9,'\\@/','r',3);
+    add(x,10,'V','r',3);add(x,11,'V','r',3);add(x,12,'!','r',3);
+   }
+  }
+  return result
+ }
+ function small(type,x,y,s,hp,t,face,flash,hurt,black=false){
+  const ad=type==='ad',k=ad?2.08:2.15; s*=2;
+  at(x,y,s,()=>{
+   c.textBaseline='middle';c.textAlign='center';
+   c.font='bold '+(ad?4.32:4.3)+'px Menlo,Consolas,monospace';
+   if(flash){c.shadowBlur=2*pixel;c.shadowColor='#9a5ceb'}
+   for(const cell of miniature(type,hp,t,hurt>.3)){
+    const mirror=!ad&&face===1;
+    const glyph=mirror?reverse[cell.ch]||cell.ch:cell.ch;
+    c.fillStyle=flash?WHITE:(black?night:paper)[cell.mat][cell.tone];
+    const lift=cell.y< -1?Math.sin(t*10)*.65:0;
+    const px=cell.x*k*(mirror?-1:1),py=(cell.y-(ad?0:.6))*3.15*(1-.16*hurt)+lift;
+    if(ad&&cell.y>=8){
+     c.fillStyle=black?'#ff6f57':'#e20a21';
+     c.fillText(glyph,px+.5,py)
+    }
+    c.fillText(glyph,px,py);
+   }
+  })
+ }
+ // The entry and death effects use the same glyphs and palette as the actor.
+ // Small pairs of slashes open and close in flight like beating wings.
+ function flutter(x,y,r,phase,col){
+  const wing=Math.sin(phase);
+  at(x,y,1,()=>{
+   for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    c.rotate(.32*wing);
+    label(wing>0?'\\':'/',-r*.24,-wing*r*.11,r,col,'center',800,mono);
+    c.restore()
+   }
+  })
+ }
+ function seed(i){const n=Math.sin(i*13.83+4.1)*14636;return n-Math.floor(n)}
+ function stream(kind,x,y,s,t,black,alpha=1){
+  const ad=kind==='ad',width=ad?16:12;
+  // Low frequency gusts carry loose type away from both silhouettes.
+  const palette=black?night:paper;
+  for(let i=0;i<(black?26:15);i++){
+   const u=(seed(i)+t*(.49+.28*seed(i+50)))%1;
+   const side=seed(i+41)>.31?1:-1;
+   const r=seed(i+19);
+   const px=x+side*(width*(.58+.4*r)+u*(9+r*25))*s;
+   const py=y+((ad?9:-10)+11*(seed(i+3)-.5)-u*(8+16*r)+3*u*Math.sin(t*4+i))*s;
+   const tint=palette[i%6===1?'m':ad?'r':'v'][2+i%2];
+   c.save();c.globalAlpha*=alpha*Math.sin(Math.PI*u)*(.7-.35*u);
+   if(i%7===0)flutter(px,py,(3.8+2*r)*s,12*t+i,tint);
+   else label(u>.8?'.':'.:x+;=%/'[i%8],px,py,(3.8+2*r)*s,tint,'center',700,mono);
+   c.restore()
+  }
+ }
+ function rise(kind,x0,y0,x1,y1,s,p,black=false){
+  const ad=kind==='ad',sign=ad?1:-1;
+  c.save();
+  const palette=black?night:paper;
+  const glyphs=miniature(kind,3,0,false);
+  for(let i=0;i<glyphs.length;i++){
+   const r=seed(i+9),q=Math.max(0,Math.min(1,(p-.32*seed(i))/.67));
+   const u=q*q*(3-2*q),f=Math.sin(q*Math.PI);
+   const a=glyphs[i],wing=i%11===0;
+   const px=x0*(1-u)+(x1+a.x*1.31*s)*u+sign*f*s*(24+46*r+Math.sin(q*6+i)*9);
+   const py=y0*(1-u)+(y1+a.y*1.96*s)*u+(r-.5)*f*s*82;
+   c.globalAlpha=Math.min(1,q*7)*(1-q**5);
+   const color=palette[a.mat][a.tone];
+   if(wing&&q<.91)flutter(px,py,(6+r*4)*s,i+q*19,color);
+   else label(q<.47?'.:;='[i%4]:a.ch,px,py,(2.65+2.1*f)*s,color,'center',750,mono);
+  }
+  c.restore()
+ }
+ function disperse(x,y,s,t,kind,black){
+  const ad=kind==='ad',palette=black?night:paper;
+  const base=miniature(kind,3,0,false);
+  c.save();
+  for(let i=0;i<base.length;i++){
+   const a=base[i],v=seed(i+47);
+   const age=Math.min(1,Math.max(0,(t-seed(i)*.16)/.84));
+   const u=1-(1-age)**3;
+   const side=a.x>=0?1:-1;
+   const spread=side*(9+v*29);
+   const drift=u*spread+age*age*(14+v*28);
+   const X=x+s*(a.x*1.31+drift+Math.sin(i+age*7)*4*u);
+   const Y=y+s*((a.y+(ad?-4:5))*1.97-u*seed(i+73)*31-age*age*41+Math.cos(age*9+i)*7*u);
+   const tint=palette[a.mat][a.tone];
+   c.globalAlpha=(1-age**1.5)*(.62+v*.38);
+   if(i%8===0&&age>.12)flutter(X,Y,(5+v*3)*s,i+age*22,tint);
+   else label(age>.63?'.':age>.33?'+:/.'[i%4]:a.ch,X,Y,(3+2.8*v)*s,tint,'center',800,mono)
+  }
+  c.restore()
+ }
+ function bug(x,y,s,hp,t,face=-1,flash=false,hurt=0,black=false){
+  if(!flash)stream('bug',x,y,black?3.16*s:s,t,black,1);
+  if(black&&s>=.8)paint('bug',x,y,s,hp,t,face,flash,hurt,true);
+  else small('bug',x,y,black?s:s*.3125,hp,t,face,flash,hurt,black)
+ }
+ function ad(x,y,s,t,hurt=false,black=false){
+  stream('ad',x,y,black?3.16*s:s,t,black,.9);
+  if(black&&s>=.8)paint('ad',x,y,s,1,t,-1,false,Number(hurt),true);
+  else small('ad',x,y,black?s:s*.3125,1,t,-1,false,hurt,black)
+ }
+ function debris(x,y,s,t,kind,black=false){
+  disperse(x,y,s*(black?1.7:1),t,kind,black)
+ }
+ function text(kind,hp=3){return compose(kind,hp,0,false).map(row=>Array.from(row,c=>c?.ch||' ').join('').trimEnd()).join('\n')}
+ return {bug,ad,debris,text,miniature,rise,flutter}
+})();
+
+</script>
+<script>
+'use strict';
+const pixel=2;
+const soft='#abb2c7',base='#11141e',faint='#303544';
+const previewPlayer=(()=>{
+ const actor={x:854,y:790,px:854,py:790,id:1,face:1,vx:0,vy:0,ground:0,dash:0,land:0,brake:0};
+ const mix=lerpPreview,rand=Math.random,mist=[],spray=()=>{};
+ let frame=0,clock=0;
+ function lerpPreview(x,y,q){return x+(y-x)*q}
+ function font(g,size){g.font='bold '+size+'px '+mono;g.textBaseline='middle';g.textAlign='center'}
+ function label(g,ch,x,y,col){g.fillStyle=col;g.fillText(ch,x,y)}
+ 'use strict';
+const cursorV13=(()=>{
+// Code 200 OK · Cursor v13 · Canvas 2D · No runtime dependencies.
+
+
+const glyphs = " .:;+=#@";
+// A rounded front meets a fuller rear contour.
+const crown = [[-3.4,-3.6],[-1.25,-4.25],[.75,-4.0],[2.55,-3.05],[3.75,-1.65],[4.05,.15],[3.5,1.7],[2.1,3.0],[-.1,3.55],[-2.5,3.0],[-4.1,1.75],[-4.75,.3],[-4.65,-1.7]];
+const cloakApex = [1.7,-9];
+const idlePose = { base:19, lean:0, quarterView:true, steps:[[[-2,22],[-2,24]], [[2,22],[2,24]]] };
+const idleWind = Array.from({ length:12 }, (_, index) => {
+  const phase = index / 12 * Math.PI * 2;
+  const wave = (1 - Math.cos(phase)) / 2;
+  return { ...idlePose, spread:-2.1 + wave * .7, lift:-3.1 + wave * .65 };
+});
+const dashPose = {
+  base:18, lean:8, sway:3.4, compression:.75,
+  steps:[[[-3,20],[-6,21]], [[-4,18],[-7,19]]]
+};
+const poses = {
+  idle: idleWind,
+  run: [
+    { base:19, lean:3.7, sway:.6, spread:1.5, lift:.25, running:true, steps:[[[0,22],[-1,24]], [[-4,21],[-8,23]]] },
+    { base:18, lean:3.7, sway:1.8, spread:3.4, lift:.55, running:true, steps:[[[-3,21],[-6,24]], [[-4,19],[-4,21]]] },
+    { base:19, lean:3.7, sway:.6, spread:1.5, lift:.25, running:true, steps:[[[-4,21],[-8,23]], [[0,22],[-1,24]]] },
+    { base:18, lean:3.7, sway:1.8, spread:3.4, lift:.55, running:true, steps:[[[-4,19],[-4,21]], [[-3,21],[-6,24]]] }
+  ],
+  brake: [
+    { base:19, lean:-3, spread:.1, lift:1.2, steps:[[[3,22],[5,24]], [[1,22],[3,24]]] }
+  ],
+  jump: [
+    { base:18, lean:2, spread:2.3, lift:2.7, steps:[[[3,19],[2,22]], [[-3,19],[-4,21]]] }
+  ],
+  fall: [
+    { base:19, lean:0, spread:1, lift:3.7, steps:[[[2,21],[3,24]], [[-2,21],[-3,23]]] }
+  ],
+  dash: [
+    { ...dashPose, spread:4.2, lift:3.2 },
+    { ...dashPose, spread:6.8, lift:4.3 },
+    { ...dashPose, spread:5.8, lift:3.65 }
+  ]
+};
+
+function dashFrameAt(remaining) {
+  if (remaining > .105) return 0;
+  return remaining > .05 ? 1 : 2;
+}
+
+function cloakOutline({ lean, compression, spread, lift, running }) {
+  const corners = running ? [
+    cloakApex, [5,1], [3.1,2.1],
+    [-10.1 - spread,-2.7 - lift], [-8.7 - spread,-3.7 - lift]
+  ] : [
+    cloakApex, [4.25,-5.4], [5,1], [3.1,2.1], [-2.7,1.4],
+    [-8.3 - spread,-1.1 - lift * .65], [-11.2 - spread,-4.1 - lift],
+    [-6.5 - spread * .37,-4.5 - lift * .4], [-2.1,-7.1], [.1,-8.6]
+  ];
+  return corners.map(([x,y]) => [x - y / 13 * lean, y * compression]);
+}
+
+function drawSegment(a, b, radius, shade, grid) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSquared = dx * dx + dy * dy;
+  for (let y = Math.floor(Math.min(a[1], b[1]) - radius); y <= Math.ceil(Math.max(a[1], b[1]) + radius); y++) {
+    for (let x = Math.floor(Math.min(a[0], b[0]) - radius); x <= Math.ceil(Math.max(a[0], b[0]) + radius); x++) {
+      const t = lengthSquared ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / lengthSquared)) : 0;
+      if (Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) <= radius) grid.set(x + "," + y, {x,y,shade});
+    }
+  }
+}
+
+function containsPoint(polygon, x, y) {
+  let inside = false;
+  for (let i = 0, previous = polygon.length - 1; i < polygon.length; previous = i++) {
+    const [ax, ay] = polygon[previous];
+    const [bx, by] = polygon[i];
+    if ((ay > y) !== (by > y) && x < ax + (bx - ax) * (y - ay) / (by - ay)) inside = !inside;
+  }
+  return inside;
+}
+
+// The face opening turns out toward the viewer at rest and narrows in profile.
+function hoodShape(pose) {
+  const pulse = pose.sway ?? 0;
+  const trailing = pose.quarterView ? (pose.spread + 2.1) * .27 : .6 + pulse * 1.17;
+  const hood = [
+    [-.85,-5.65], [4,-4], [5.8,-1.95], [5.45,1.55],
+    [2.85,4.15], [-.15,4.55], [-3.7,3.2],
+    [-7.45 - trailing,-1.55 - trailing * .56], [-3.7,-4.5]
+  ];
+  return {
+    hood,
+    faceWidth:pose.quarterView ? 1.03 : .76,
+    faceOffset:pose.quarterView ? .48 : 1.38, openFringe:pose.quarterView ? .58 : 0
+  };
+}
+
+function hoodShade(shape, x, y) {
+  if (!containsPoint(shape.hood, x, y)) return;
+  const faceX = (x - shape.faceOffset) / shape.faceWidth;
+  const faceY = (y - .25) / .76;
+  if (containsPoint(crown, faceX, faceY)) {
+    const fringe = Math.max(-1.25 - faceY * .22, 1.15 - (faceY + 1.75) * 1.24);
+    if (faceY < -1.85 || faceX < fringe - shape.openFringe) return "hair";
+    if (faceY > -.65 && faceY < .6 && faceX > .95 && faceX < 2.45) return "crownLight";
+    return faceX > 2.4 ? "crownFace" : "crown";
+  }
+  if (containsPoint(crown, faceX / 1.22, faceY / 1.2)) {
+    return faceX < -.7 ? "hoodRim" : "hoodLining";
+  }
+  return x < -4.1 || (y < -2.25 && x < -.25) ? "hoodBack" : "hood";
+}
+
+function makeGlyphFrame(pose) {
+  const grid = new Map();
+  for (const side of [1, 0]) {
+    const shade = side ? "far" : "near";
+    const [bend, tip] = pose.steps[side];
+    const anchor = [side ? 1 : -2, pose.base - 1];
+    drawSegment(anchor, bend, .8, shade, grid);
+    drawSegment(bend, tip, .72, shade, grid);
+    drawSegment(tip, [tip[0] + 1, tip[1]], .55, shade, grid);
+  }
+
+  const compression = pose.compression ?? 1;
+  const [apexX, apexY] = cloakApex;
+  const crownX = apexX - apexY / 13 * pose.lean;
+  const crownY = apexY * compression - 3.25;
+  const outline = cloakOutline({ ...pose, compression });
+  const head = hoodShape(pose);
+  for (let y = -19; y <= 2; y++) {
+    for (let x = -20; x <= 15; x++) {
+      const sampleX = x + .5;
+      const sampleY = y + .5;
+      let shade = hoodShade(head, sampleX - crownX, sampleY - crownY);
+      if (!shade && containsPoint(outline, sampleX, sampleY)) {
+        const localX = sampleX + y / 13 * pose.lean;
+        shade = localX > 2.1 ? "rim" : localX < (sampleY + 1.4) * .44 ? "cloakShade" : "cloak";
+      }
+      if (!shade) continue;
+      const row = y + pose.base;
+      grid.set(x + "," + row, {x, y:row, shade});
+    }
+  }
+  return [...grid.values()].map(cell => ({
+    ...cell,
+    edge: [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => !grid.has((cell.x + dx) + "," + (cell.y + dy)))
+  }));
+}
+
+const shapes = Object.fromEntries(Object.entries(poses).map(([name, frames]) => [name, frames.map(makeGlyphFrame)]));
+const colors = { crown:"#f1e8d7", crownLight:"#f5dfbf", crownFace:"#ddc3a4", hair:"#ab98a9", hood:"#adc6c5", hoodBack:"#729fa2", hoodRim:"#c5ded4", hoodLining:"#8cb0ae", cloak:"#b8cbcb", cloakShade:"#8fa8ad", rim:"#a4ead8", near:"#c1d4d1", far:"#82999d" };
+
+// Sample the v13 hood, body and feet. The cape is attached at the shoulder
+// and simulated in world space, so reversing direction doesn't teleport it.
+const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc',hoodLining:'#c49787',
+ cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
+const count=8;
+function select(p){
+ const name=p.dash?'dash':p.ground<0?(p.vy<0?'jump':'fall'):p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
+ const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
+ return {name,index,pose:poses[name][index]};
+}
+function attach(p,pose){
+ return {x:p.x+p.face*pose.lean*1.12,y:p.y+(pose.base-24.45-3.35)*4.05}
+}
+function init(p){
+ const anchor=attach(p,idlePose);
+ p.cloth=Array.from({length:count+1},(_,i)=>{
+   const x=anchor.x-p.face*i*3.12,y=anchor.y+i*.99;
+   return {x,y,ox:x,oy:y,vx:0,vy:0}
+ });
+ p.fabricV=0;p.fabricY=0;
+}
+function step(p){
+ const {pose}=select(p),root=attach(p,pose);
+ if(!p.cloth||Math.abs(root.x-p.cloth[0].x)>90)init(p);
+ const points=p.cloth,dt=1/120;
+ const speed=(p.x-p.px)*60,vertical=(p.y-p.py)*60;
+ const ax=clamp((speed-p.fabricV)*60,-4400,4400);
+ const ay=clamp((vertical-p.fabricY)*60,-3500,3500);
+ p.fabricV=speed;p.fabricY=vertical;
+ const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0);
+ for(const n of points){n.ox=n.x;n.oy=n.y}
+ for(let sub=1;sub<=2;sub++){
+  const a=points[0];a.x=mix(a.ox,root.x,sub/2);a.y=mix(a.oy,root.y,sub/2);
+  for(let i=1;i<=count;i++){
+   const n=points[i],u=i/count;
+   const wind=Math.sin(frame/14-3.2*u)+.38*Math.sin(frame/6.7-6*u);
+   const len=24+run*11+dash*11;
+   const tx=a.x-p.face*len*u;
+   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+Math.sin(u*Math.PI)*2;
+   // Fixed 120 Hz semi-implicit integration. Gravity, cloth tension, drag
+   // and inertial forces all use seconds and world-space pixels.
+   const spring=440-302*u;
+   const drag=2*Math.sqrt(spring)*.79;
+   n.vx+=((tx-n.x)*spring-n.vx*drag-ax*u*.43-speed*(2.5+4*u))*dt;
+   n.vy+=((ty-n.y)*spring-n.vy*drag+710*u-ay*u*.36-vertical*3*u)*dt;
+   // Inherit part of the pin's travel, leaving enough lag for acceleration.
+   n.x+=(n.vx+.40*speed)*dt;n.y+=(n.vy+.74*vertical)*dt;
+  }
+  for(let pass=0;pass<4;pass++)for(let i=1;i<=count;i++){
+   const n=points[i],a=points[i-1],dx=n.x-a.x,dy=n.y-a.y;
+   const dist=Math.hypot(dx,dy)||1,err=Math.max(0,1-(4.45+dash*1.62+run*.55)/dist);
+   const share=i===1?1:.62;
+   n.x-=dx*err*share;n.y-=dy*err*share;
+   a.x+=dx*err*(1-share);a.y+=dy*err*(1-share);
+   const high=root.y-3-20*i/count,low=Math.min(p.y-14,root.y+3+18*i/count);
+   if(n.y>low){n.y=low;n.vy=Math.min(0,n.vy)}
+   if(n.y<high){n.y=high;n.vy=Math.max(0,n.vy)}
+  }
+ }
+ const tail=points[count];
+ if(frame%(dash?2:run?4:8)===0){
+   spray(tail.x,tail.y,-p.face*(.3+run*.8),-.3-rand()*.4,28+rand()*18,p.id===1?mist:warm,-.005,'~:;.+',10);
+ }
+}
+function render(g,p,f,ghost=false,zoom=1){
+ const {name,index,pose}=select(p);
+ const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
+ const dir=p.face,ink=p.id===1?colors:warmPalette;
+ const a=g.globalAlpha,t=Math.floor(clock*1000/(60*86));
+ const squish=p.land?3*Math.sin(p.land*Math.PI/8):0;
+ const bob=(name==='run'&&index===2?-1.6:0)+squish;
+ const lean=p.recoil?-p.recoil*.34:p.stun?-3:0;
+ const rows=shapes[name][index];
+ const shine=p.flash>1;
+ g.save();g.translate(x,y);g.scale(zoom,zoom);
+ font(g,5.55);
+ const draw=(col,row,shade,edge,id)=>{
+  const n=Math.abs((Math.round(id)*59)^(t*131))%51;
+  const foot=shade==='near'||shade==='far';
+  const fade=name==='idle'&&edge&&!foot&&shade!=='rim';
+  if(fade&&n<6)return;
+  g.globalAlpha=a*(fade&&n<20?.51:1);
+  const face=shade.startsWith('crown')||shade==='hair';
+  const mark=foot?'i;lj+'[Math.abs(id)%5]:fade&&n<20?'.':edge?';:+i'[n%4]:
+   face?'=#@'[n%3]:'=+#@m#0vx'[n%9];
+  label(g,mark,col,row,shine?'#fffbee':ink[shade])
+ };
+ const nodes=p.cloth;
+ if(!ghost&&nodes){
+  // Interpolate the width across the moving spine of the fabric. Only
+  // characters are painted, leaving genuine gaps on the trailing edge.
+  const height=pose.compression||1;
+  const positions=nodes.map(n=>[mix(n.ox,n.x,f)-x,mix(n.oy,n.y,f)-y+bob*.62]);
+  const used=new Set();
+  for(let i=count;i>0;i--){
+   const [x1,y1]=positions[i-1],[x2,y2]=positions[i];
+   const steps=Math.max(1,Math.round(Math.hypot(x2-x1,y2-y1)/2.84));
+   for(let k=0;k<steps;k++){
+    const v=1-k/steps,u=(i-1+v)/count;
+    const cx=mix(x1,x2,v),cy=mix(y1,y2,v);
+    const half=(17-u*9+Math.sin(u*Math.PI)*1.6)*height;
+    for(let j=-Math.floor(half/4);j<=Math.floor(half/4);j++){
+     const yy=cy+j*4.04,xx=cx+dir*j*1.05*(1-u);
+     const key=Math.round(xx/2.75)+','+Math.round(yy/3.96);
+     if(used.has(key)||yy>-7)continue;
+     used.add(key);
+     draw(xx,yy,j>0&&u<.38?'cloak':'cloakShade',i===count||Math.abs(j*4)+4>half,i*31+j*7+k);
+    }
+   }
+  }
+ }
+ for(const cell of rows){
+  const {x:cx,y:cy,shade,edge}=cell;
+  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-1)continue;
+  const upper=clamp((24-cy)/11,0,1);
+  draw((cx*2.84+lean*upper)*dir,(cy-24.45)*4.04+bob*upper,shade,edge,cx*13+cy*3);
+ }
+ g.restore()
+}
+return {init,step,render,select};
+})();
+
+ cursorV13.init(actor);
+ return t=>{
+  const next=Math.floor(t*60);
+  if(next!==frame){frame=clock=next;actor.face=Math.sin(t*1.9)<0?-1:1;cursorV13.step(actor)}
+  cursorV13.render(c,actor,1,false,.98)
+ }
+})();
+let inspect=false;
+function sheet(t){
+ const z=inspect?1:.625;
+ const open=Math.max(0,Math.min(1,(t-.06)/.84));
+ c.setTransform(2,0,0,2,0,0);
+ box(0,0,1440,900,0,base);
+ label('200',62,58,28,WHITE,'left',900,mono);
+ label('OK',121,58,28,'#82e5c4','left',900,mono);
+ label(' /  小怪图鉴',172,58,21,'#c9cddd','left',650);
+ label('新标签页   /   输入框劫持',1145,58,17,soft,'right',500);
+ box(1180,34,195,48,7,'#222837','#41475b');
+ label(inspect?'−  恢复缩小版':'+  放大查看细节',1277,58,16,'#9bf4db','center',600);
+ line(62,102,1378,102,faint);
+ for(let j=0;j<2;j++){
+  const x=64+j*688,color=j?'#ff8675':'#bb99ff';
+  label(j?'02':'01',x,153,22,color,'left',800,mono);
+  label(j?'尖刺广告小弹窗':'卡顿杂点小虫',x+50,153,28,'#f3f4fa','left',740);
+  label(j?'低空悬浮  /  一击破碎':'地面游荡  /  三刀清除',x+616,153,16,soft,'right',500);
+  if(open<1)pests.rise(j?'ad':'bug',x+308,181,x+308,270,2.75,open,true);
+  c.save();c.globalAlpha=Math.min(1,Math.max(0,(open-.75)*4));
+  if(!j){
+   pests.bug(x+310+Math.sin(t)*8,285+80*z,2.235*z,3,t,-1,false,0,true);
+   label('三节甲壳',x+87,242,15,color);
+   label('受击脱落',x+87,267,14,soft);
+   label(inspect?'---+':'----------+',x+(inspect?165:202),inspect?245:268,14,color,'center',600,mono);
+   label('错帧残影',x+535,313,15,color);
+   label('~ : .',x+532,340,14,soft,'center',500,mono)
+  }else{
+   pests.ad(x+305,278-62*z+Math.sin(t*3)*5,1.99*z,t,false,true);
+   label('青色顶沿',x+91,219,15,'#80f2d2');
+   label('下劈借力',x+91,243,14,soft);
+   label(inspect?'----->':'---------->',x+(inspect?177:199),inspect?219:256,14,'#80f2d2','center',600,mono);
+   label('红色尖刺',x+530,325,15,color);
+   label('接触受伤',x+530,351,14,soft);
+   label(inspect?'<-----':'<----------',x+(inspect?437:412),inspect?325:302,14,color,'center',600,mono)
+  }
+  c.restore();
+  const captions=j?['悬停诱导','下劈命中','碎片消散']:['三节满甲','受击掉甲','残血闪烁'];
+  for(let i=0;i<3;i++){
+   const dx=x+101+i*206;
+   if(i)line(dx-102,408,dx-102,519,faint);
+   if(!j)pests.bug(dx,445+38*z,1.11*z,3-i,t+(i===2?t:0),-1,false,i===1?.8:0,true);
+   else if(i===2)pests.debris(dx,459,.97*z,.28+.45*((t*.7)%1),'ad',true);
+   else {
+    pests.ad(dx,445-29*z,.94*z,t,i===1,true);
+    if(i===1)pests.debris(dx,445-15*z,.72*z,.28,'ad',true);
+   }
+   label(captions[i],dx,515,16,soft,'center',520)
+  }
+  line(x,554,x+616,554,faint);
+  label(j?'空中 S + 攻击':'J  /  鼠标左键',x,596,18,color,'left',700);
+  label(j?'避开侧刺，从上方击碎弹窗。':'每刀击落一节甲壳，填入一格缓存。',x+(j?146:166),596,17,'#e6e8ef','left',500)
+ }
+ line(720,135,720,620,faint);
+ box(58,655,1324,185,12,'#1a1d2b');
+ label('正义的群殴',92,711,25,'#f0efff','left',750);
+ label('六只包抄  /  一刀多中',92,753,16,soft,'left',500);
+ label('进入试玩   →',92,797,16,'#9ffae2','left',650);
+ for(const sign of [-1,1])for(let i=0;i<3;i++){
+  const x=854+sign*(85+110*i-29*Math.sin(1.9*t-i*.39)+220*(1-open));
+  pests.bug(x,787,1.34*z,3,t+i*.28,sign,false,0,true)
+ }
+ previewPlayer(t);
+ label('- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -',854,806,15,'#575374','center',400,mono)
+}
+let first=null;
+function animate(now){if(first===null)first=now;sheet((now-first)/1000);requestAnimationFrame(animate)}
+canvas.onclick=e=>{
+ if(e.offsetY/canvas.clientHeight<=.71){inspect=!inspect;return}
+ if(e.offsetY/canvas.clientHeight>.71)location.href='序章·输入框劫持.html#swarm'};
+canvas.onpointermove=e=>canvas.style.cursor='pointer';
+requestAnimationFrame(animate);
+
+</script>
+</body></html>
