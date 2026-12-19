@@ -95,7 +95,7 @@ function tickFx(){
 }
 function surfaces(){
  const {floor,width,searchTop}=layout,m=geometry(),L=level;
- if(L.feed)return L.feed.platforms;
+ if(L.feed)return feedSurfaces();
  const list=[{id:'floor',x:W/2,y:floor,w:W},{id:'search',x:W/2,y:searchTop,w:width-layout.searchHeight*.5}];
  if(L.assist&&L.stage==='combat')list.push({id:'assist',x:m.padX,y:m.padY,w:125*m.s});
  if(L.stage==='links')for(let i=0;i<3;i++)list.push({id:'link'+(i+1),x:W/2,y:m.base+i*m.rowH,w:width-24});
@@ -143,10 +143,10 @@ function strike(down=false){
  p.swing=12;p.hit=false;p.bladeFace=p.face;L.slashId++;
  tone(670,185,.088,0,.03);
 }
-function damage(from){
+function damage(from,amount=1){
  const p=player;
  if(p.inv||level.finished)return;
- p.hp=Math.max(level.feed?0:1,p.hp-1);p.inv=75;
+ p.hp=Math.max(level.feed?0:1,p.hp-amount);p.inv=75;
  p.push=Math.sign(p.x-from||-1)*2.4*layout.scale;
  if(!level.feed&&p.hp===1&&!level.protection){
   level.protection=true;hint('无痕保护已开启，保留最后一格血。',100);dispatch('protection');
@@ -260,7 +260,7 @@ function land(b){
  if(b.id==='link1'){L.tipTime=0;if(hammer)confirmLink()}
  if(b.id==='link2'){L.popup=155;clickSound()}
  if(b.id==='link3')hint('还有 8 个失控标签页待修复。');
- if(L.feed)feedLanding(b);
+ if(L.feed)feedLanding(b,hammer);
 }
 function tickPlayer(){
  const p=player,L=level,s=layout.scale;
@@ -277,6 +277,7 @@ function tickPlayer(){
   if(p.on==='floor'&&L.stage==='combat')L.attempt=true;
   const low=p.on==='search'||p.on?.startsWith('link');
   if(p.on==='search'&&L.stage==='links')p.drop='search';
+  feedTakeoff(p.on);
   lift(jumpHeight(),low?15:L.feed?22:29);
   tone(280,580,.09,0,.034);burst(p.x,p.y,'#7395a9',6)
  }
@@ -313,6 +314,12 @@ function tick(){
    if(L.age>=48)startFeed();
  }
  else if(L.stage==='airdrop')airdrop();
- else if(!L.finished)tickPlayer();
+ else if(!L.finished){
+  if(!L.feed)tickPlayer();
+  else if(updateFeedClock()){
+   if(lockedInTrain())tickFeed();
+   else tickPlayer()
+  }
+ }
  tabCursor.step()
 }

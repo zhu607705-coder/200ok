@@ -13,7 +13,9 @@ function openReport(){
  else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
 }
 function retryOrRead(){
- if(level.feed.lost)startFeed(true);else openReport();
+ if(level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
+ if(level.feed.finale!==undefined&&clock-level.feed.finale<16)return;
+ if(level.feed.lost)startFeed(true,level.feed.checkpoint);else openReport();
 }
 function replay(){
  if(level.feed){openReport();return;}
@@ -43,6 +45,7 @@ function action(key){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
  if(L.finished){retryOrRead();return}
+ if(lockedInTrain()){L.feed.event.warning=18;return}
  if(key==='confirm'){confirmLink();return}
  if(key==='down'&&p.on&&p.on!=='floor'){
   if(L.stage==='links'||L.feed||p.on==='assist')drop();
@@ -64,7 +67,8 @@ listen(window,'keydown',e=>{
  const key=bindings[e.code];
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  e.preventDefault();if(e.repeat)return;
- soundOn();buttons.add(key);action(key)
+ soundOn();if(lockedInTrain()){level.feed.event.warning=18;return}
+ buttons.add(key);action(key)
 });
 listen(window,'keyup',e=>buttons.delete(bindings[e.code]));
 function navAction(x,y){
@@ -96,6 +100,7 @@ listen(canvas,'pointerdown',e=>{
  if(navAction(x,y))return;
  if(level.stage==='approach'&&inRect(x,y,challengeButton())){swarmStart();return}
  if(level.finished){retryOrRead();return}
+ if(lockedInTrain()){level.feed.event.warning=18;return}
  if(layout.touch&&thumb.start(e)){canvas.setPointerCapture(e.pointerId);return}
  if(layout.touch&&y>layout.floor){action('jump');return}
  if(overLink(x,y)){
@@ -149,6 +154,8 @@ const describe=()=>JSON.stringify({
 if(!embedded){
  window.render_game_to_text=describe;
  resizeGame();
+ if(location.hash==='#waterfall')startFeed();
+ if(rivals.preview[location.hash])rivals.spawn(rivals.preview[location.hash]);
  if(location.hash==='#swarm')swarmStart();
  draw();requestAnimationFrame(loop);
 }

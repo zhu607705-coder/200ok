@@ -90,7 +90,7 @@ function instruction(){
   case 'typing':msg='正在恢复输入…';break;
   case 'links':msg=player.on==='link1'?(t?'[双击蓝色链接] 点击链接跳转':'[按 E / F 或双击确认] 点击链接跳转'):
    player.on==='search'?(t?'[下推摇杆] 落到蓝色链接':'[S / ↓] 落到第一条蓝色链接'):player.on==='link2'||player.on==='link3'?'[跳跃] 向上回到蓝色链接':'[跳跃] 跳上联想列表';break;
-  case 'feed':msg=L.feed.remain?'[攻击] 清除信息流里的杂点虫 · 还剩 '+L.feed.remain+' 只':'[跳跃] 登上置顶卡片，修复信息流';break
+  case 'feed':msg=feedHint();break
  }
  const y=layout.floor+(H-layout.floor)*.5;
  keyboardNote(msg,layout.touch?W/2+50:W/2,y,W-(layout.touch?118:26),player.on==='link1'?skyBlue:'#566b84');
@@ -320,6 +320,7 @@ function draw(){
  }
  if(L.stage!=='reflow'){
   if(L.stage!=='approach'||L.intro>.79)drawActor();
+  if(L.feed?.event)drawFeedEvent();
   arrival()
  }
  for(const q of L.fragments)pests.debris(q.x,q.y,layout.scale,q.age/48,q.kind);
@@ -335,6 +336,6 @@ function draw(){
  if(L.stage!=='reflow'&&L.stage!=='airdrop'){
   line(0,layout.floor+1,W,layout.floor+1,'#dce1eb');
   box(0,layout.floor+2,W,H-layout.floor-2,0,'#fafbfd');
-  instruction();if(layout.touch)drawTouch();if(L.finished)endCard()
+  instruction();if(layout.touch)drawTouch();if(L.finished&&!rivals.finishFrame())endCard()
  }
 }

@@ -194,7 +194,9 @@ function frame(now) {
 resize();
 if(location.hash==="#boss")startBoss();
 draw();
+if(lessonRun.preview[location.hash])lessonRun.start(true,location.hash);
 if(location.hash==='#tutorial')lessonRun.start(false);
+if(location.hash==='#waterfall')lessonRun.start(true,'waterfall');
 siteBridge.preview();
 networkControls.route();
 routePlay.preview();

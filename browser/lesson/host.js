@@ -22,7 +22,9 @@ const lessonRun=(()=>{
    configure();reset();
    if(fromLink){
      audio=hostSound();
-     if(quick&&unlocked)startFeed(true);
+     if(rivals.preview[quick])rivals.spawn(rivals.preview[quick]);
+     else if(quick==='waterfall')startFeed();
+     else if(quick&&unlocked)startFeed(true);
      else confirmLink(true);
    }
    draw();
@@ -32,9 +34,11 @@ const lessonRun=(()=>{
    if(lessonHost.active){
      clearInput();lessonHost.active=false;restoreHostCanvas();
    }
+   if(rivals.preview[location.hash])start(true,location.hash);
    if(location.hash==='#tutorial')start(false);
+   if(location.hash==='#waterfall')start(true,'waterfall');
  });
- return {start,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
+ return {start,preview:rivals.preview,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
 })();
 function restoreHostCanvas(){resize();draw()}
 function hostSound(){enableAudio();return audio}
