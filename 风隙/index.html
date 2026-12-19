@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>代号 200 OK · 风隙</title>
+<style>
+*{box-sizing:border-box}body{background:#05090f;color:#eef7ff;margin:0;font:14px "PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;user-select:none;touch-action:none}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100dvh}
+#field{width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative;container-type:inline-size}
+canvas{cursor:crosshair;width:100%;height:100%;display:block}
+header,footer{display:flex;align-items:center;position:absolute;left:0;width:100%;justify-content:center;gap:1.1cqw}
+header,footer{pointer-events:none}button,a{pointer-events:auto}header{top:2cqw}footer{bottom:1.75cqw;gap:1.55cqw;color:#bdcbd7;font-size:1.07cqw;letter-spacing:.04em}
+button,a{color:inherit;background:transparent;border:none;text-decoration:none;cursor:pointer;letter-spacing:.07em;font:inherit;padding:.55cqw .8cqw;line-height:1.25}
+header button,header a{color:#abbcca;font-size:1.06cqw}
+header b{font:700 1.3cqw Menlo,monospace;letter-spacing:.22em;color:#f8f3e7}
+header b i{color:#f4855c;font-style:normal}
+button.selected{color:white;border-bottom:.15cqw solid #ff8355}
+header button:hover,header a:hover,button:active{color:#ffac82}
+#demo{color:#ffd1a5}header span{height:1cqw;width:1px;background:#344459}
+footer[hidden]{display:none}footer span{display:flex;gap:.45cqw;align-items:center}
+kbd{font:1.05cqw Menlo,Consolas,monospace;min-width:1.64cqw;text-align:center;color:#e7eef5;border:1px solid #485563;padding:.23cqw .33cqw;border-radius:.3cqw;background:#101825}
+kbd.down{color:#08101b;background:#aeeafa}
+#touch{display:none;gap:1vw;align-items:center;justify-content:center;padding:.7vh}
+#touch small{font-size:clamp(10px,1.5vw,15px);max-width:29vw;color:#bdcbd7}#touch button{font-size:clamp(12px,1.6vw,22px);min-width:9vw;height:clamp(36px,9vh,72px);border:1px solid #435976;background:#172032;border-radius:1vw}
+#touch button.on{background:#7ab7ca;color:#061323}
+@media(pointer:coarse),(max-width:720px){
+ #touch{display:flex}#field{width:min(100vw,149dvh)}footer{display:none}header button,header a{font-size:1.5cqw}header{gap:.2cqw}header b{display:none}header button,header a{padding:.75cqw .5cqw}
+}
+
+#touch [data-action="sword"],#touch [data-action="wave"],#touch [data-action="fork"]{display:none}
+.duel #touch{display:flex}
+.duel #touch:before{content:"2P";color:#ff9565}
+.duel #touch button{display:block;min-width:7vw}
+.duel #touch small{display:none}
+.duel #field{width:min(100vw,149dvh)}
+header{gap:.65cqw}
+</style>
+</head>
+<body>
+<main>
+<section id="field">
+<canvas width="2560" height="1440" aria-label="风隙，月夜山谷的 ASCII 动作训练场"></canvas>
+<header>
+ <b>200<i>OK</i></b>
+ <button data-mode="solo" class="selected">练习</button>
+ <button data-mode="ai">对练</button>
+ <button data-mode="duel">双人</button><span></span>
+ <button id="demo">演示 ▷</button>
+ <button id="fork">音叉</button>
+ <button id="reset">重置</button>
+ <button id="audio">音效 开</button>
+ <button id="pause">暂停</button>
+ <button id="zoom" aria-pressed="false">角色特写</button>
+</header>
+<footer></footer>
+</section>
+<div id="touch"></div>
+</main>
+<script src="game/cursor-v13.js"></script>
+<script src="game/move.js"></script>
+<script src="game/stage.js"></script>
+<script src="game/wave.js"></script>
+<script src="game/render.js"></script>
+<script src="game/play.js"></script>
+</body>
+</html>

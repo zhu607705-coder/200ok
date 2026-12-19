@@ -1,0 +1,277 @@
+'use strict';
+
+// Page geometry is independent of the simulation. A shortcut is only an anchor
+// for artwork until the moving pulse intersects its circular icon.
+let W, H, pixel, layout;
+const glyphHeights=[70,45,45,66,67,45];
+function measurePage() {
+  W = canvas.clientWidth;
+  H = canvas.clientHeight;
+  pixel = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * pixel);
+  canvas.height = Math.round(H * pixel);
+  const narrow = W < 540, short = H < 500;
+  const shell = short ? 60 : narrow ? 76 : 88;
+  const available = H - shell;
+  const scale = Math.min(1, available / 530, W / 360);
+  const logoScale = Math.min(scale, W * .57 / 272);
+  const width = Math.min(W - 36, W >= 900 ? 746 : W >= 672 ? 561 : W >= 560 ? 449 : 337);
+  const searchHeight = Math.max(short ? 29 : 42, 48 * scale);
+  const logoY = shell + Math.min(148, available * (narrow ? .20 : .16));
+  const searchTop = logoY + 92 * logoScale + 38 * scale;
+  const tileSize = Math.min(112 * Math.max(scale,.68), (W-12) / (W < 590 ? 4 : 6));
+  const radius = Math.min(24, tileSize * .26, 24 * Math.max(scale,.66));
+  const iconY = searchTop + searchHeight + 32 * scale + radius;
+  const indices = W < 590 ? [0,1,2,5] : [0,1,2,3,4,5];
+  const anchors = indices.map((id,i) => ({
+    id, x:W / 2 + (i-(indices.length-1)/2) * tileSize, y:iconY
+  }));
+  const navY=shell+(short?16:28);
+  const mid=searchTop+searchHeight/2, unit=searchHeight/48;
+  for(const [i,l] of letters.entries()){
+    const height=glyphHeights[i];
+    anchors.push({id:6+i,x:W/2+(l.x+l.w/2-136)*logoScale,y:logoY+(l.y+height/2)*logoScale,
+      halfW:l.w*logoScale/2,halfH:height*logoScale/2});
+  }
+  anchors.push(
+    {id:12,x:(W-width)/2+26*unit,y:mid},
+    {id:13,x:(W+width)/2-66*unit,y:mid},
+    {id:14,x:(W+width)/2-26*unit,y:mid},
+    {id:15,x:W-82,y:navY},
+    {id:16,x:W-33,y:navY}
+  );
+  anchors.push(...shellControls({narrow,short,shell,refreshX:narrow?74:96,navY}));
+  return { shell, narrow, short, scale, logoY, logoScale, width, searchHeight,
+    searchTop, radius, tileSize, anchors, floor:H-3, refreshX: narrow?74:96 };
+}
+function profile(x,y,r) {
+  dot(x,y,r,'#d0e2ff');
+  dot(x,y-r*.27,r*.33,'#3567bc');
+  at(x,y,r/16,()=>path('M-10 8C-10-1 10-1 10 8Q0 17-10 8Z','#3567bc'));
+}
+// Each browser control owns its native bounds and painter. The same painter
+// travels with the detached control, including the title and favicon of a tab.
+function shellControls({narrow,short,shell,refreshX,navY}) {
+  const parts=[];
+  function add(id,name,x,y,w,h,paint){
+    parts.push({id,name,x,y,halfW:w/2,halfH:h/2,paint});
+  }
+  const th=short?28:narrow?36:41, mid=(th+shell)/2;
+  const ctrl=narrow?32:46;
+  const start=narrow?36:45, tw=Math.max(74,Math.min(240,W-start-ctrl*3-78)), ty=short?3:6;
+  const t=th-ty, button=narrow?26:th-9;
+  add(17,'新标签页',start+tw/2,ty+t/2,tw,t,()=>at(-tw/2,-t/2,1,()=>{
+    c.beginPath();
+    c.moveTo(-9,t);c.quadraticCurveTo(0,t,0,t-9);c.lineTo(0,11);
+    c.quadraticCurveTo(0,0,11,0);c.lineTo(tw-11,0);
+    c.quadraticCurveTo(tw,0,tw,11);c.lineTo(tw,t-9);
+    c.quadraticCurveTo(tw,t,tw+9,t);
+    c.fillStyle=WHITE;c.fill();
+    chrome(18,t/2,short?14:16);
+    label('新标签页',35,t/2+.5,13,INK,'left',400,sans,tw-65);
+    icon('close',tw-17,t/2,13,INK,2.2);
+  }));
+  add(18,'标签页菜单',5+button/2,th/2,button,button,()=>{
+    box(-button/2,-button/2,button,button,9,'#cfdaec');icon('down',0,0,17,INK,2.2);
+  });
+  add(19,'新建标签',start+tw+25,ty+t/2,26,24,()=>icon('plus',0,0,19,INK,2.2));
+  add(20,'最小化',W-ctrl*2.5,th/2,ctrl-4,th-6,()=>line(-5,0,5,0,INK,1.1));
+  add(21,'最大化',W-ctrl*1.5,th/2,ctrl-4,th-6,()=>box(-4.5,-4.5,9,9,0,null,INK,1.1));
+  add(22,'关闭',W-ctrl/2,th/2,ctrl-4,th-6,()=>icon('close',0,0,17,INK,1.55));
+  const spacing=narrow?29:38;
+  const ax=refreshX+spacing*.56, aw=W-ax-(narrow?69:127), ah=short?25:narrow?32:35;
+  add(26,'地址栏',ax+aw/2,mid,aw,ah,(loose)=>{
+    const w=loose?Math.min(aw,275):aw;
+    box(-w/2,-ah/2,w,ah,ah/2,'#edf2fa');
+    googleG(-w/2+18,0,short?13:16);
+    label('搜索 Google 或输入网址',-w/2+36,.5,narrow?12:14,MUTED,'left',400,sans,w-67);
+  });
+  add(27,'收藏',ax+aw-19,mid,24,24,()=>icon('star',0,0,short?15:18,INK,1.65));
+  if(!narrow)add(28,'扩展程序',W-103,mid,28,24,()=>icon('puzzle',0,0,19,INK,1.75));
+  add(29,'浏览器头像',W-(narrow?49:57),mid,24,24,()=>profile(0,0,short?10:12));
+  add(30,'浏览器菜单',W-18,mid,22,24,()=>{
+    for(let i=-1;i<=1;i++)dot(0,i*5,1.55,INK);
+  });
+  add(31,'Gmail 链接',W-179,navY,38,22,loose=>{label('Gmail',0,0,13,INK);if(!loose)line(-19,9,19,9,MUTED,.8);});
+  add(32,'图片',W-130,navY,29,22,loose=>{label('图片',0,0,13,INK);if(!loose)line(-14.5,9,14.5,9,MUTED,.8);});
+  const bw=narrow||short?34:140;
+  add(33,'自定义 Chrome',W-bw/2-16,H-32,bw,32,()=>{
+    shade(5,2,()=>box(-bw/2,-16,bw,32,16,'#d3e5fd'),'#27395338');
+    icon('pencil',-bw/2+(bw===34?17:21),0,16,'#123c6c');
+    if(bw>34)label('自定义 Chrome',-bw/2+38,.5,12,'#102944','left',500);
+  });
+  return parts;
+}
+function drawChrome() {
+  const {short,narrow,shell}=layout;
+  box(0,0,W,short?28:narrow?36:41,0,'#dfe7f5');
+  if(!narrow)line(W-80,(shell+41)/2-10,W-80,(shell+41)/2+10,'#dadce0');
+  box(0,shell-1,W,1,0,'#d5dae3');
+  drawNav();
+}
+function drawControl(t) {
+  const attached=t.phase==='attached';
+  const r=dropRadius();
+  at(t.x,t.y,1,()=>{
+    if(attached){t.paint(false);return;}
+    const hw=pieceHalf(t,r);
+    c.rotate(t.spin);
+    const wide=hw>r;
+    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,'#e1e9f5','#c2cede'));
+    const natural=t.id===26?Math.min(137.5,t.halfW):t.halfW;
+    const factor=Math.min(hw/(natural+(t.id===17?9:0)),r/t.halfH);
+    at(0,0,factor,()=>t.paint(true));
+  });
+}
+function drawNewTab() {
+  const {shell,short,narrow,logoY,logoScale,searchTop,width,searchHeight:h}=layout;
+  const x=(W-width)/2, mid=searchTop+h/2, scale=h/48;
+  const suggesting=typeof newsLevel!=='undefined'&&newsLevel.suggesting;
+  shade(6,1,()=>box(x,searchTop,width,h,suggesting?[h/2,h/2,0,0]:h/2,WHITE),'#20212447');
+  if(searchReached)box(x,searchTop,width,h,h/2,null,'#8ab4f8',1.5);
+  label(searchReached||suggesting?'toutiao.com':'搜索 Google 或输入网址',x+51*scale,mid+.5,Math.max(12,16*scale),
+    MUTED,'left',400,sans,width-139*scale);
+}
+const elementNames=[...shortcutNames,...Array.from('Google'), '放大镜','麦克风','相机','应用菜单','头像'];
+function drawElement(t) {
+  if(t.paint)return drawControl(t);
+  const {scale,tileSize,short}=layout;
+  const r=t.phase==='attached'?layout.radius:dropRadius();
+  const attached=t.phase==='attached';
+  if(t.id>=6){
+    at(t.x,t.y,1,()=>{
+      c.rotate(t.spin);
+      if(t.id<12) {
+        const l=letters[t.id-6];
+        const height=glyphHeights[t.id-6];
+        const size=attached?layout.logoScale:2*r/Math.max(l.w,height);
+        at(-l.w*size/2,-height*size/2,size,()=>path(l.shape,colors[l.color]));
+      } else {
+        const unit=attached?layout.searchHeight/48:r/12;
+        if(t.id===12)icon('search',0,0,20*unit,MUTED,2.1);
+        if(t.id===13)microphone(0,0,22*unit);
+        if(t.id===14)lens(0,0,22*unit);
+        if(t.id===15)at(0,0,attached?1:r/9,()=>{
+          for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)dot(6*i,6*j,1.65,'#434951');
+        });
+        if(t.id===16)profile(0,0,attached?(short?12:16):r);
+      }
+    });
+    return;
+  }
+  const yText=t.y+r+Math.max(15,22*scale);
+  if(attached && hover===t.id){
+    box(t.x-tileSize/2,t.y-r-12*scale,tileSize,2*r+52*scale,6,'#20212413');
+    if(t.id!==5)for(let i=-1;i<=1;i++)dot(t.x+tileSize/2-11,t.y-r+4+4*i,1.2,MUTED);
+  }
+  at(t.x,t.y,1,()=>{
+    c.rotate(t.spin);
+    dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
+    shortcut(t.id,0,0,r);
+  });
+  if(attached)label(shortcutNames[t.id],t.x,yText,short?10:13,INK,'center',400,sans,tileSize-8);
+}
+function drawSword(){
+  const a=bladePose(),s=actorScale(),charge=bladeFx.power();
+  const hot=charge===1,attack=player.cast>0||player.diving;
+  const shine=hot?'#bc4b09':'#087399';
+  if(charging!==null){
+    const target=aimPoint();
+    const caption=hot?'松开发波':inBattle()?'轻按横劈 · 按住发波':'按住蓄力 · 松开发波';
+    const hx=clamp(player.x,87,W-87),hy=clamp(player.y-124*s,layout.shell+28,H-34);
+    box(hx-77,hy-15,154,34,7,'#ffffffef','#bed4e0');
+    label(caption,hx,hy-1,12,shine,'center',600);
+    label('['+'='.repeat(Math.floor(12*charge))+'·'.repeat(12-Math.floor(12*charge))+']',hx,hy+11,9,shine,'center',700,mono);
+    const steps=Math.max(1,Math.floor(Math.hypot(target.x-a.x,target.y-a.y)/11));
+    for(let i=1;i<steps;i++){
+      const u=i/steps;
+      label('.',a.x+(target.x-a.x)*u,a.y+(target.y-a.y)*u,10,shine,'center',700,mono);
+    }
+    label(hot?'[*]':'[+]',target.x,target.y,14,shine,'center',700,mono);
+    at(a.x,a.y,s,()=>{
+      for(let i=0;i<28;i++){
+        const t=(i*.618+gameTime*1.9)%1;
+        const angle=i*2.4+gameTime*2;
+        const radius=5+(1-t)*(35+charge*24);
+        c.globalAlpha=Math.sin(t*Math.PI)*.92;
+        label('+*.:;/'[i%6],Math.cos(angle)*radius,Math.sin(angle)*radius,8+4*t,shine,'center',700,mono);
+      }
+    });
+  }
+  if(inBattle()&&charging===null&&gameTime<boss.tip)
+    label('距离太远，按住再松开发波',clamp(player.x,94,W-94),player.y-105*s,12,'#135c79','center',600);
+  for(let i=0;i<5;i++){
+    const w=i/4;
+    label('+=#@+'[i],player.x+(a.handX-player.x)*w,player.y-32*s+(a.handY-player.y+32*s)*w,
+      7*s,'#254156','center',700,mono);
+  }
+  at(a.handX,a.handY,s,()=>{
+    c.rotate(a.angle);
+    asciiSword(a.length/s,gameTime,{hot,attack});
+  });
+}
+function drawStory(){
+  if(!searchReached||boss)return;
+  const elapsed=gameTime-cutTime;
+  const mobile=navigator.maxTouchPoints>0;
+  const text=entered?'已确认  ·  toutiao.com':
+    elapsed<2.4?'「我只发了一次，怎么响了两声？」':
+    elapsed<5?'404 在模仿你的指针，连撤销都学会了。':
+    elapsed<7.5?'HUSH 割断了蓝线。远处的指针停了。':
+    mobile?'轻触跳起，再向下滑动':'空格跳起 · 对准网址按 S 下劈';
+  const y=layout.searchTop+layout.searchHeight+16;
+  const w=Math.min(W-24,text.length*14+32);
+  const h=Math.min(26,30*layout.scale);
+  box((W-w)/2,y-h/2,w,h,10,'#edf4ff');
+  label(text,W/2,y,Math.min(13,h*.63),'#194981','center',500,sans,w-16);
+  if(elapsed<6.2){
+    const x=W/2+layout.width*.23, top=layout.searchTop+12;
+    const startX=player.x+player.face*18*actorScale(), startY=player.y-23*actorScale();
+    const cut=clamp((elapsed-5)*1.9,0,1);
+    const midX=(x+startX)/2, midY=(top+startY)/2;
+    c.save();c.globalAlpha=.7*(1-cut);
+    line(startX,startY,midX+(startX-midX)*cut,midY+(startY-midY)*cut,'#4285f4',1.5);
+    line(x,top,midX+(x-midX)*cut,midY+(top-midY)*cut,'#4285f4',1.5);
+    c.restore();
+    if(elapsed>.27)arrow(x,top,19,0);
+    if(elapsed>5&&elapsed<5.32)line(midX-6,midY+8,midX+6,midY-8,'#1967d2',2.4);
+  }
+}
+
+function draw() {
+  c.setTransform(pixel,0,0,pixel,0,0);
+  c.lineCap='round';c.lineJoin='round';
+  c.fillStyle=WHITE;c.fillRect(0,0,W,H);
+
+  if(valley.active){desertView.draw();return;}
+  drawChrome();
+  drawNewTab();
+  for(const tile of tiles)if(tile.phase==='attached')drawElement(tile);
+  for(const tile of tiles)if(tile.phase!=='attached'){
+    if(loose(tile)&&tile.id>=6&&widthUnits(tile)===1){
+      dot(tile.x,tile.y,dropRadius(),'#edf3fc');
+    }
+    drawElement(tile);
+  }
+  networkControls.inletIcon();
+  drawBossWorld();
+  drawBossHUD();
+  for(const bit of sparks){
+    c.globalAlpha=clamp(bit.life*4,0,1);
+    box(bit.x,bit.y,bit.size,bit.size,0,bit.color);
+  }
+  c.globalAlpha=1;
+  const s=actorScale();
+  if(player.on!==null){
+    c.fillStyle='#12213b1f';c.beginPath();
+    c.ellipse(player.x,player.y,20*s,2.5*s,0,0,Math.PI*2);c.fill();
+  }
+  c.save();
+  if(boss&&boss.inv>0&&Math.floor(boss.inv*13)%2)c.globalAlpha=.4;
+  tabCursor.render(c,s);
+  drawSword();
+  c.restore();
+  bladeFx.draw(c);
+  drawStory();
+  moveStick.draw(c);
+}
