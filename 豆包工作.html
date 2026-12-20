@@ -11430,7 +11430,7 @@ function createFight(number, image, options={}){
       g.bullets.push({owner,x,y,vx,vy,damage,ink,r:owner==='p'?9:6,life:4.8});
     },
     get phase(){return phase}, get resultTime(){return resultTime},
-    orbit:stage.orbit ? dx=>{if(g.trial&&!g.trial.gallery)return;stage.orbit(dx);build()} : null,
+    orbit:stage.orbit ? dx=>{if(g.trial&&!g.trial.canOrbit)return;stage.orbit(dx);build()} : null,
     status:()=>({...stage.status?.(g),marshal:g.trial?.status()}),leave(){stage.leave?.(g)},
     get buffered(){return buffer.armed},
     aimWave(point){heldAim=point},
@@ -12003,7 +12003,6 @@ function createTestCourse(g,s){
   return {draw,build};
 }
 
-
 </script>
 <script>
 'use strict';
@@ -12033,12 +12032,16 @@ function createMarshalArt(g,s,moves){
     c.fillStyle=col;c.beginPath();c.moveTo(-len,0);c.lineTo(0,-w);c.lineTo(len*.74,0);c.lineTo(0,w);c.closePath();c.fill();
     c.restore();
   }
-  function tag(text,x,y,width,color){
+  function tag(text,x,y,width,color,charge){
     const k=s.ui||1;
     const tx=clamp(x,width*k/2+5,1275-width*k/2),ty=clamp(y,16*k,617-16*k);
     c.save();c.translate(tx,ty);c.scale(k,k);c.translate(-tx,-ty);
     box(tx-width/2,ty-14,width,28,7,'#0a1426f2',color,1.25);
     label(text,tx,ty,14,color,'center',700,sans,width-11);
+    if(charge!=null){
+      const left=tx-width/2+8;
+      line(left,ty+11,left+(width-16)*charge,ty+11,color,2.5);
+    }
     c.restore();
   }
   function boss(x=e.x,y=e.y,dir=e.face,ghost=false){
@@ -12133,7 +12136,7 @@ function createMarshalArt(g,s,moves){
     const start={x:a.x,y:a.y-37},end={x:s.end.x,y:s.end.y-37};
     if(['pass','return','echo'].includes(move)){
       if(t<.49)trace(start,end,color,4.8,t>=0);
-      if(move==='return'&&t>.34)trace(end,start,t>.64?gold:'#ff7356',5,t>=.81);
+      if(move==='return'&&t>.34)trace(end,start,t>.64?gold:'#ffa724',5,t>=.81);
     }
     if(move==='high'){
       trace(start,{x:b.x,y:b.y-36},color,4.8,t>=0);
@@ -12191,14 +12194,21 @@ function createMarshalArt(g,s,moves){
     if(tip){
       const x=clamp(e.x,100,1180),y=e.y<146?e.y+34:e.y-117;
       const direction=g.touch?'盾':'L';
-      const text=heavy()?moves[move].name+'　跳 / 闪':moves[move].name+'　'+direction+' 格挡';
-      tag(text,x,y,180,color);
-      const u=progress();
-      line(x-82,clamp(y,20,598)+11,x-82+164*u,clamp(y,20,598)+11,color,3);
+      const hint=heavy()?'跳 / 闪':direction+(s.cue?' 反击':' 格挡');
+      tag(moves[move].name+'　'+hint,x,y,180,color,progress());
       if(s.cue&&!calm.matches){
         const sw=(1-s.left/.23);
-        shard(e.x,e.y-52,-.38,44*sw+14,4,gold);
-        shard(e.x,e.y-52,1.16,18*sw+11,2.5,white);
+        if(heavy()){
+          // Keep the gold star exclusive to an attack that can be countered.
+          for(const side of [-1,1]){
+            const x=e.x+side*(43+sw*12),y=e.y-49;
+            line(x-side*9,y-12,x,y,red,4);
+            line(x,y,x-side*9,y+12,red,4);
+          }
+        }else{
+          shard(e.x,e.y-52,-.38,44*sw+14,4,gold);
+          shard(e.x,e.y-52,1.16,18*sw+11,2.5,white);
+        }
       }
     }
   }
@@ -12353,7 +12363,6 @@ function createMarshalArt(g,s,moves){
   }
   return {boss,before,after,hud,focus};
 }
-
 
 </script>
 <script>
@@ -12524,8 +12533,10 @@ function createRoadMarshal(g,options={}){
     if(s.used.has(id)||s.mode==='broken'||s.sequence||p.hp<=0)return;
     s.used.add(id);
     if(p.guard>0||p.inv>0)return;
+    // Hitting the guard a frame before the incoming blade must not
+    // consume the rest of the parry window. struck gates damage only.
     const cutting=p.slash>0&&p.attackAge>=.025&&p.attackAge<=.110&&
-      !p.dive&&!p.struck&&p.face===-direction;
+      !p.dive&&p.face===-direction;
     if(blockable&&p.stun<=0&&(cutting||s.guarding)){
       if(cutting||s.perfectUntil>=g.t){counter(cutting);return}
       s.blocks++;
@@ -12539,7 +12550,7 @@ function createRoadMarshal(g,options={}){
     }
   }
   function projectile(b){
-    danger(true,Math.sign(-b.vx)||p.face,b);
+    danger(true,Math.sign(b.vx)||-p.face,b);
   }
   function execute(){
     if(s.mode!=='broken'||s.sequence)return false;
@@ -12811,7 +12822,6 @@ function createRoadMarshal(g,options={}){
     drawBoss(){art.boss(e.x,e.y,e.face)}
   };
 }
-
 
 </script>
 <script>

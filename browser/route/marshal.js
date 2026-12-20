@@ -165,8 +165,10 @@ function createRoadMarshal(g,options={}){
     if(s.used.has(id)||s.mode==='broken'||s.sequence||p.hp<=0)return;
     s.used.add(id);
     if(p.guard>0||p.inv>0)return;
+    // Hitting the guard a frame before the incoming blade must not
+    // consume the rest of the parry window. struck gates damage only.
     const cutting=p.slash>0&&p.attackAge>=.025&&p.attackAge<=.110&&
-      !p.dive&&!p.struck&&p.face===-direction;
+      !p.dive&&p.face===-direction;
     if(blockable&&p.stun<=0&&(cutting||s.guarding)){
       if(cutting||s.perfectUntil>=g.t){counter(cutting);return}
       s.blocks++;
@@ -180,7 +182,7 @@ function createRoadMarshal(g,options={}){
     }
   }
   function projectile(b){
-    danger(true,Math.sign(-b.vx)||p.face,b);
+    danger(true,Math.sign(b.vx)||-p.face,b);
   }
   function execute(){
     if(s.mode!=='broken'||s.sequence)return false;
@@ -452,4 +454,3 @@ function createRoadMarshal(g,options={}){
     drawBoss(){art.boss(e.x,e.y,e.face)}
   };
 }
-

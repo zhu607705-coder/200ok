@@ -139,4 +139,3 @@ function createTestCourse(g,s){
   }
   return {draw,build};
 }
-

@@ -33,7 +33,7 @@ function createFight(number, image, options={}){
       g.bullets.push({owner,x,y,vx,vy,damage,ink,r:owner==='p'?9:6,life:4.8});
     },
     get phase(){return phase}, get resultTime(){return resultTime},
-    orbit:stage.orbit ? dx=>{if(g.trial&&!g.trial.gallery)return;stage.orbit(dx);build()} : null,
+    orbit:stage.orbit ? dx=>{if(g.trial&&!g.trial.canOrbit)return;stage.orbit(dx);build()} : null,
     status:()=>({...stage.status?.(g),marshal:g.trial?.status()}),leave(){stage.leave?.(g)},
     get buffered(){return buffer.armed},
     aimWave(point){heldAim=point},
