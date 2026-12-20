@@ -22,6 +22,7 @@ function createLive(image,prior=null) {
     button(id,x,y,w,h,handler){g.buttons.push({id,x,y,w,h,handler})},
     boss(){changeScene=true},
     belowPlayer(w,y){skin.belowPlayer(g,w,y)},
+    aimWave(point){aim=point},
     sendGift(i){return g.phase==='boss'&&scene.cast(g,i)},
     sound(f=560){tone(f,f*1.18,.085)},
     tip(text){g.notice=text;g.noticeTime=1.35},

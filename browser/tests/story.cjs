@@ -39,12 +39,14 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       const click=async id=>{
         const b=s.buttons.find(k=>k.id===id);
         assert(b,id);
-        await p.mouse.click(b.x+b.w/2,44+(b.y+b.h/2)*676/660);
+        const v=s.viewport;
+        await p.mouse.click(v.x+(b.x+b.w/2)*v.sx,v.y+(b.y+b.h/2)*v.sy);
         s=await step(0);
       };
       const drag=async dx=>{
-        await p.mouse.move(632,245);await p.mouse.down();
-        await p.mouse.move(632+dx,245,{steps:4});await p.mouse.up();
+        const v=s.viewport;
+        await p.mouse.move(v.x+632*v.sx,v.y+195*v.sy);await p.mouse.down();
+        await p.mouse.move(v.x+(632+dx)*v.sx,v.y+195*v.sy,{steps:4});await p.mouse.up();
         s=await step(0);
       };
       for(const paint of [1,2,0]){

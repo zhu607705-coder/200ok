@@ -3,10 +3,11 @@
 // Descend through the feed, then break into the Hot Rank arena at its bottom.
 // Zero unlocked skills at start (single jump + 4-way slash + Pogo + F5 cache heal).
 // Defeating Top 1 "[爆]" core unlocks Double Jump, letting the player leap to the pinned car link -> 懂车帝.
-function createToutiao(image) {
+function createToutiao(image, directRank=false) {
   const WHITE = '#ffffff', INK = '#222222', GREY = '#868b94', RED = '#f04142', BLUE = '#1a73e8', DANGER = '#ff1e56';
   const STORAGE_DJ = '200ok.plugin.double-jump.v1';
   const keys = new Set();
+  let waveAim=null;
 
   // The feed sets the initial spawn and owns each ten-floor checkpoint.
   const p = {
@@ -65,7 +66,8 @@ function createToutiao(image) {
     platform(id, x, y, w, h = 8, opts = {}) { if (w > 0) g.platforms.push({ id, x, y, w, h, ...opts }); },
     button(id, x, y, w, h, handler) { g.buttons.push({ id, x, y, w, h, handler }); },
     leave() { keys.clear(); },
-    release() { keys.clear(); jumpQueue = 0; lastTap = null; },
+    aimWave(point){waveAim=point},
+    release() { waveAim=null;keys.clear(); jumpQueue = 0; lastTap = null; },
     status() {
       return {
         phase: g.phase, descent: descent.status(), bridge1: bridgeCard.expanded, bridge2: bridge2Card.expanded,
@@ -307,11 +309,11 @@ function createToutiao(image) {
     fx(p.x, p.y - 24, BLUE, 22);
   }
 
-  function doSlash(aim) {
+  function doSlash(aim,plunge=false) {
     if (cooldown > 0 || p.stun > 0 || respawn > 0) return;
     const up = keys.has('up'), down = keys.has('down');
     spawnGhost(.15);
-    if (down && p.on === null) {
+    if ((plunge||down) && p.on === null) {
       // Down-slash Pogo!
       p.dive = true;
       cooldown = .28;
@@ -384,6 +386,16 @@ function createToutiao(image) {
   function act(key, on = true, aim) {
     if (!on) { keys.delete(key); return; }
     if (descent.frozen && descent.active) return;
+    if(key==='plunge'){
+      if(!p.on)doSlash(null,true);
+      else if(p.on!=='floor'&&!descent.active){p.on=null;p.drop=.18;p.vy=180}
+      return;
+    }
+    if(key==='dash'&&!p.evade&&!p.stun){
+      p.face=+keys.has('right')-keys.has('left')||p.face;
+      p.burst=.12;p.evade=g.dashCD;lastTap=null;
+      spawnGhost();tone(540,200,.08);return;
+    }
     const horizontal = key === 'left' || key === 'right';
     if (horizontal && !keys.has(key)) {
       if (lastTap?.key === key && g.t - lastTap.at < .24) {
@@ -411,7 +423,7 @@ function createToutiao(image) {
       if (keys.has('blade')) doSlash(aim);
     }
     if (key === 'blade') doSlash(aim);
-    if (key === 'wave') doWave(aim);
+    if (key === 'wave'){keys.add(key);waveAim=aim;doWave(aim)}
     if (key === 'heal') doHeal();
     if (key === 'use') tryExitLink();
   }
@@ -624,6 +636,7 @@ function createToutiao(image) {
     // Timers
     cooldown = Math.max(0, cooldown - dt);
     waveCD = Math.max(0, waveCD - dt);
+    if(keys.has('wave')&&g.cache>=18&&!descent.frozen)doWave(waveAim);
     comboTimer = Math.max(0, comboTimer - dt);
     for (const k of ['inv', 'hurt', 'stun', 'burst', 'evade', 'slash', 'castPose', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
     p.recoil = Math.max(0, p.recoil - dt * 50);
@@ -967,7 +980,7 @@ function createToutiao(image) {
     // 9. Safe page footer floor
     box(0, 624, 1280, 36, 0, '#eef1f5');
     line(0, 624, 1280, 624, '#cfd6e0', 2);
-    label('今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· K/右键 发波 · F5 缓存回血', 24, 642, 12, '#5a6372', 'left', 500);
+    label(g.touch?'摇杆移动 · 上箭头跳跃 · 空中点倒剑下劈 · 长按弧光拖动瞄准':'今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· K/右键 发波 · F5 缓存回血', 24, 642, 12, '#5a6372', 'left', 500);
 
     // 10. Player character (shared v13 cloth cursor rig + upgraded crescent slash + impact crosses/rings/ghosts)
     drawFighters(g);
@@ -982,6 +995,7 @@ function createToutiao(image) {
     }
   }
 
+  if(directRank)descent.enterRank();
   build();
   arenaRig.init(p);
   arenaRig.step(p, 0);

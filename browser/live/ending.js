@@ -9,20 +9,20 @@ function liveAddress(address,broken=false){
   for(let i=-1;i<=1;i++)dot(1260,21+i*5,1.4,'#5c6576');
 }
 function drawLiveTop(g){
-  if(g.phase!=='boss')liveAddress('https://www.douyin.com');
+  if(!g.domChrome&&g.phase!=='boss')liveAddress('https://www.douyin.com');
   const p=g.p;
   label('HP',888,70,11,'#c8cad7','left',600,mono);
   for(let i=0;i<p.max;i++)box(918+13*i,65,10,9,2,i<p.hp?'#fe3862':'#484b5c');
   label('缓存',888,90,11,'#c8cad7','left');
   box(918,87,127,6,3,'#474858');if(g.cache)box(918,87,1.27*g.cache,6,3,'#2be6da');
-  label('F5',1060,89,11,'#96f1ec','left',500,mono);
+  label(g.touch?'＋':'F5',1060,89,11,'#96f1ec','left',500,mono);
   if(g.combo)label('♥ 连击',1128,79,13,'#62ecad','center',550);
-  if(g.ultimate)label('Ctrl+V',1214,79,14,g.cache>=50?'#ff5374':'#8592a7','center',600,mono);
+  if(g.ultimate)label(g.touch?'穿透波':'Ctrl+V',1214,79,14,g.cache>=50?'#ff5374':'#8592a7','center',600,mono);
 }
 function drawLiveEnding(g){
   const t=g.transition;
   if(g.phase==='rest'){
-    box(0,0,1280,660,0,'#161823');liveAddress('https://www.douyin.com');
+    box(0,0,1280,660,0,'#161823');if(!g.domChrome)liveAddress('https://www.douyin.com');
     const halo=c.createRadialGradient(640,262,0,640,262,340);
     halo.addColorStop(0,'#314256');halo.addColorStop(1,'#16182300');dot(640,262,340,halo);
     if(t<1.35)for(let i=0;i<90;i++){
@@ -36,7 +36,7 @@ function drawLiveEnding(g){
     });
     label('休息一下吧，你已经刷太久了',640,343,32,'#fff','center',550);
     label('200 OK',640,389,16,'#83e6c8','center',600,mono);
-    for(const [i,text] of ['Ctrl+V  穿透弹幕波','点赞连击'].entries()){
+    for(const [i,text] of [g.touch?'闪电键  穿透弹幕波':'Ctrl+V  穿透弹幕波','点赞连击'].entries()){
       const x=i?680:451;
       box(x,439,i?151:212,46,12,'#ffffff0c','#ffffff24');
       dot(x+23,462,5,i?'#54eda3':'#fe3864');label(text,x+42,462,16,'#ebefff','left',500);
@@ -58,7 +58,7 @@ function drawLiveEnding(g){
   c.save();
   if(gray>0)c.filter='grayscale('+gray+')';
   box(0,0,1280,660,0,'#fff');
-  liveAddress(t>=3.1?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.cn',t>=3.1);
+  if(!g.domChrome)liveAddress(t>=3.1?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.cn',t>=3.1);
   const a=clamp((t-.3)/.5,0,1);
   if(t<3.1){
     box(0,42,1280*Math.min(.99,t*.45),3,1,'#3370ff');

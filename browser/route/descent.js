@@ -33,6 +33,9 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
   let floor=0,checkpoint=0,retries=0,active=true,failed=0,landTime=0;
   let jaw, running,buffer,broken,reason,swallowed;
   const aligned=r=>Math.abs(p.x-r.x)<=r.w/2+3;
+  function enterRank(){
+    active=false;reset();g.cameraY=0;finish();
+  }
   function press(){
     running=true;
     buffer=.17;
@@ -143,7 +146,7 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     }
     if(floor===bottom){
       landTime+=dt;
-      if(landTime>.58){active=false;reset();g.cameraY=0;finish()}
+      if(landTime>.58)enterRank();
       return false;
     }
     buffer=Math.max(0,buffer-dt);
@@ -387,7 +390,7 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     box(0,624,1280,36,0,'#fff');line(0,624,1280,624,'#d9e1eb',1);
     const hint=g.noticeTime>0?g.notice:!running?'劈穿青色裂口，甩开吞噬者':rows[floor].back!=null&&!rows[floor].cleared?'小心身后！跳过回刀或转身格挡':types[rows[floor].kind][1];
     label(hint,24,642,14,failed?red:teal,'left',700);
-    label(navigator.maxTouchPoints?'◀ ▶ 移动　按住下劈连续破层　实心处轻点跃过障碍':'← → 或 A / D 移动　 空格劈穿青色裂口 · 按住连劈　 其他位置按空格跃过障碍',1254,642,13,'#475668','right',550);
+    label(navigator.maxTouchPoints?'摇杆移动　按住跳跃连续破层　实心处轻点跃过障碍':'← → 或 A / D 移动　 空格劈穿青色裂口 · 按住连劈　 其他位置按空格跃过障碍',1254,642,13,'#475668','right',550);
   }
   function draw(){
     box(0,86,1280,538,0,'#f1f4f8');
@@ -408,5 +411,5 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     if(landTime>.25)box(0,86,1280,574,0,'rgba(255,255,255,'+clamp((landTime-.25)*3,0,1)+')');
   }
   return {get active(){return active},get frozen(){return failed>0||floor===bottom},
-    L,R,press,drive,before,after,build,attack,draw,status};
+    L,R,press,drive,before,after,build,attack,draw,status,enterRank};
 }

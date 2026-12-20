@@ -667,7 +667,7 @@
 }
 #run-hud .broadcast-address button{height:30px;width:30px;color:#353943;border-radius:50%}
 #run-hud .broadcast-address button:hover{background:#eff1f5}
-#run-hud.compact .broadcast-address{display:none}
+
 #run-hud .battle-room .sr-heat{
  display:flex;align-items:center;gap:4px;font-size:12px;
  background:#10111996;border-radius:18px;height:32px;padding:0 10px;white-space:nowrap
