@@ -134,9 +134,9 @@ function createClassicLive(image,prior=null) {
     if(p.struck||!p.slash||p.dive||p.stun)return;
     const age=p.slashDur-p.slash;
     if(age<.025||age>.133)return;
-    const up=p.slashStyle==='slashUp',x=p.x+(up?0:p.face*32),y=p.y-(up?80:30);
+    const up=p.slashStyle==='slashUp',x=p.x+(up?0:p.face*(32+20*iaido.bonus(p))),y=p.y-(up?80:30);
     const hit=g.buttons.filter(b=>!['restore','paste'].includes(b.id)&&
-      (up?distance(b,x,y)<49:distance(b,p.x,p.y-30)<82))
+      (up?distance(b,x,y)<49:distance(b,p.x,p.y-30)<82+48*iaido.bonus(p)))
       .sort((a,b)=>distance(a,x,y)-distance(b,x,y))[0];
     if(!hit)return;
     if(!up)p.face=hit.x+hit.w*.5<p.x?-1:1;

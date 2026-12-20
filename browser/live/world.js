@@ -2,6 +2,7 @@
 function createLive(image, prior = null) {
   const skin = makeLiveSkin();
   const keys = new Set();
+  const buffer = attackBuffer();
   const p = {
     id: 1, x: 620, y: 64, px: 620, py: 64, vx: 0, vy: 0, on: 'search', face: -1,
     hp: 10, max: 10, scale: .42,
@@ -28,8 +29,9 @@ function createLive(image, prior = null) {
     p, e: null, particles: [], trails: [], impacts: [], rings: [], ghosts: [],
     bullets: [], buttons: [], platforms: [], image, play: true,
     win, hit, fx, bounce, spawnImpact, spawnGhost, act, point, update,
-    leave() { keys.clear(); },
-    release() { keys.clear(); jumpQueue = 0; aim = null; },
+    leave() { g.release(); },
+    get buffered(){return buffer.armed},
+    release() { keys.clear(); jumpQueue = 0; aim = null; buffer.clear(); },
     get grace() { return grace; },
     status: () => scene.status(g),
     platform(id, x, y, w, h = 8, opts = {}) { if (w > 0) g.platforms.push({ id, x, y, w, h, ...opts }); },
@@ -137,6 +139,7 @@ function createLive(image, prior = null) {
 
   function hit(damage = 1, kx = 0, ky = -200) {
     if (respawn > 0 || p.inv > 0 || p.guard > 0 || p.hp <= 0) return false;
+    buffer.clear();p.slash=p.castPose=0;
     p.hp = Math.max(0, p.hp - damage); p.inv = 1.17; p.hurt = .14; p.stun = .09;
     p.on = null; p.vx = kx; p.vy = ky; p.dive = false; hitstop = .075; g.shake = .12;
     spawnImpact(p.x, p.y - 22, '#ff3f65', true);
@@ -165,7 +168,7 @@ function createLive(image, prior = null) {
       stun: 0, slash: 0, castPose: 0, vx: 0, vy: 0, dive: false,
       scale: boss ? .58 : .42,
     });
-    jumps = 2; dropId = '';
+    jumps = 2; dropId = ''; swingCount=0;
     arenaRig.init(p); arenaRig.step(p, g.time);
     airRecoil = 1;
     beat = grace = still = cooldown = hitstop = respawn = jumpQueue = releaseAfter = count = 0;
@@ -232,6 +235,7 @@ function createLive(image, prior = null) {
       count = comboTime > 0 ? count + 1 : 1; comboTime = .88;
       g.strength = g.combo && count % 3 === 0 ? 1.5 : 1;
     } else g.strength = 1;
+    if(source==='blade'&&iaido.bonus(p)===1)g.strength*=2;
     b.handler(g, source);
     if (g.heat < old || b.id.startsWith('patrol')) {
       g.cache = clamp(g.cache + 8 * g.strength, 0, 100);
@@ -252,25 +256,25 @@ function createLive(image, prior = null) {
     return false;
   }
 
-  function attack(wave, ultimate = false) {
+  function attack(wave, ultimate = false, target = aim, upHeld = keys.has('up'), downHeld = keys.has('down')) {
     if (cooldown > 0 || p.stun > 0) return;
     if (ultimate && (!g.ultimate || g.cache < 50)) {
       g.tip(!g.ultimate ? '插件未解锁' : '需要 50 点缓存'); return;
     }
     if (ultimate) g.cache -= 50;
-    const wy = aim ? aim.y + (g.worldH > 660 ? g.camY : 0) : null;
-    const goal = aim ? { x: aim.x, y: wy } : g.buttons.find(b => !b.fixed && (b.id.startsWith('patrol') || b.id === 'core')) || { x: p.x + p.face * 190, y: p.y - 22 };
+    const wy = target ? target.y + (g.worldH > 660 ? g.camY : 0) : null;
+    const goal = target ? { x: target.x, y: wy } : g.buttons.find(b => !b.fixed && (b.id.startsWith('patrol') || b.id === 'core')) || { x: p.x + p.face * 190, y: p.y - 22 };
     const tx = goal.x + (goal.w || 0) / 2, ty = goal.y + (goal.h || 0) / 2;
-    if (wave || aim) p.face = tx < p.x ? -1 : 1;
+    if (wave || target) p.face = tx < p.x ? -1 : 1;
     cooldown = wave ? .35 : .255;
     spawnGhost(.14);
     if (wave) {
       p.castPose = .20;
-      const shootDown = !aim && p.on === null && keys.has('down');
+      const shootDown = !target && p.on === null && downHeld;
       let a;
       if (shootDown) {
         a = Math.PI / 2;
-      } else if (aim) {
+      } else if (target) {
         a = Math.atan2(ty - (p.y - 18), tx - p.x);
       } else {
         a = p.face < 0 ? Math.PI : 0;
@@ -301,13 +305,14 @@ function createLive(image, prior = null) {
       }
       g.bullets.push({ x: p.x, y: p.y - 18, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, owner: 'p', ink: ultimate ? '#ffc934' : '#25f4ee', ultimate, hits: new Set() });
     } else {
-      const upHeld = keys.has('up');
+
       if (upHeld) {
         p.slashStyle = 'slashUp';
         p.slash = .21; p.slashDur = .21;
         tone(540, 860, .09);
       } else {
-        swingCount++;
+        if(g.time-(p.lastSlash??-1)>.6)swingCount=0;
+        p.lastSlash=g.time; swingCount++;
         p.slashStyle = swingCount % 2 === 1 ? 'slash1' : 'slash2';
         p.slash = .21; p.slashDur = .21;
         p.vx += p.face * 115;
@@ -316,7 +321,7 @@ function createLive(image, prior = null) {
       // Allow melee slash to cleave oncoming red comments in Boss phase!
       scene.slash?.(g);
       const micro = g.phase !== 'boss' && g.subPage !== 'feed';
-      const reach = micro ? 46 : 86;
+      const reach = (micro ? 46 : 86)*(1+.48*iaido.bonus(p));
       const hitY = micro ? p.y - 12 : p.y - 22;
       const hitBtn = g.buttons.filter(b => !b.fixed && distance(b, p.x, hitY) < reach)
         .sort((a, b) => distance(a, p.x + (micro ? 16 : 28) * p.face, hitY) - distance(b, p.x + (micro ? 16 : 28) * p.face, hitY))[0];
@@ -335,7 +340,11 @@ function createLive(image, prior = null) {
     if (['left', 'right', 'up', 'down'].includes(key)) keys.add(key);
     if (g.phase === 'transfer') return;
     if (key === 'switch') { scene.cycle?.(g, 1); finishChanges(); return; }
-    if (key === 'blade' || key === 'wave') { keys.add(key); aim = pt; attack(key === 'wave'); }
+    if (key === 'blade' || key === 'wave') {
+      keys.add(key); aim=pt;
+      const up=keys.has('up'),downward=keys.has('down');
+      buffer.press(Math.max(cooldown,p.stun),()=>attack(key==='wave',false,pt,up,downward));
+    }
     if (key === 'ultimate') attack(true, true);
     if (key === 'use') {
       if (scene.interact) { scene.interact(g); finishChanges(); }
@@ -500,8 +509,10 @@ function createLive(image, prior = null) {
       g.camY = 0;
     }
 
-    if (keys.has('blade')) attack(false);
-    else if (keys.has('wave')) attack(true);
+    if (!buffer.tick(dt,()=>cooldown<=0&&p.stun<=0)) {
+      if (keys.has('blade')) attack(false);
+      else if (keys.has('wave')) attack(true);
+    }
 
     const blocks = g.phase === 'boss' && g.theme === 'chat' && !g.frozen ? scene.status(g).chat.filter(m => !m.safe && !m.warning) : [];
     for (const b of g.bullets.slice()) {

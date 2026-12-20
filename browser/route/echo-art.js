@@ -72,7 +72,11 @@ function drawEcho(g,s,links){
     const color=g.e.hurt?'#fff':s.charging?'#ff9286':shield?'#ffbb77':'#58f2ff';
     const shell=c.createLinearGradient(-34,-46,34,48);
     shell.addColorStop(0,'#94b5ff');shell.addColorStop(.36,'#5262db');shell.addColorStop(1,'#212765');
-    c.save();c.rotate(s.opened?.21:Math.sin(t*2)*.058);
+    const flinch=clamp((g.e.hurt||0)/.11,0,1);
+    const charge=s.charging&&!combatMotion.matches?Math.sin(t*18)*.055:0;
+    c.save();c.translate(-Math.sign(g.p.x-x)*flinch*8,flinch*5);
+    c.rotate((s.opened?.21:Math.sin(t*2)*.058)-.17*flinch);
+    c.scale(1+flinch*.17-charge,1-flinch*.2+charge);
     const bubble='M-47 -4 Q-47 -43 -4 -43 Q47 -43 47 -4 Q47 33 6 33 L-14 47 Q-19 50 -17 42 L-16 31 Q-47 26 -47 -4Z';
     shade(12,7,()=>path(bubble,shell,'#fff',2.5),'#0d237940');
     path('M-40 -7 Q-40 -31 -5 -32 Q39 -33 39 -6 Q39 20 1 21 Q-40 21 -40 -7Z','#101942','#7d9ded',1.3);

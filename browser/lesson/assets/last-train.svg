@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="456" viewBox="0 0 240 114">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#152048"/><stop offset=".39" stop-color="#425890"/>
+      <stop offset=".68" stop-color="#df8c94"/><stop offset="1" stop-color="#ffcb91"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ffbf83" stop-opacity=".72"/><stop offset="1" stop-color="#ff9663" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="silver" x2=".15" y2="1">
+      <stop stop-color="#fffefa"/><stop offset=".46" stop-color="#d5e5f4"/>
+      <stop offset=".82" stop-color="#98b5d2"/><stop offset="1" stop-color="#637998"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".9" y2="1">
+      <stop stop-color="#5681a6"/><stop offset=".52" stop-color="#243e62"/><stop offset="1" stop-color="#101d39"/>
+    </linearGradient>
+    <linearGradient id="window" x2="0" y2="1">
+      <stop stop-color="#fff6cf"/><stop offset=".6" stop-color="#ffc879"/><stop offset="1" stop-color="#de7252"/>
+    </linearGradient>
+    <linearGradient id="beam">
+      <stop stop-color="#ffebae" stop-opacity=".68"/><stop offset="1" stop-color="#ffbf80" stop-opacity="0"/>
+    </linearGradient>
+    <g id="tower">
+      <path fill="#1a294d" d="M0 0h12v52H0z"/>
+      <path fill="#2c416b" d="M12 0l5 3v49h-5z"/>
+      <path stroke="#fdbc77" stroke-width="2" d="M2 5h4m1 5h3M2 20h8m-8 9h4m2 4h2"/>
+      <path stroke="#6375a1" stroke-width="2" d="M2 10h3m-3 5h8m-8 10h8m-8 13h7"/>
+    </g>
+    <g id="passenger">
+      <circle cy="-4" r="2.1"/><path d="M-4 1q1-7 8 0z"/>
+    </g>
+    <g id="bogie">
+      <rect x="-12" y="-3" width="24" height="5" fill="#0e142b"/>
+      <g fill="#28354e" stroke="#0e142b" stroke-width="2">
+        <circle cx="-7" r="4"/><circle cx="7" r="4"/>
+      </g>
+      <path stroke="#667691" stroke-width="1.5" d="M-8 0H8"/>
+    </g>
+  </defs>
+  <!-- The far viaduct and a strip of city lights frame the approach. -->
+  <rect width="240" height="114" fill="url(#sky)"/>
+  <circle cx="196" cy="23" r="47" fill="url(#halo)"/>
+  <circle cx="196" cy="23" r="15" fill="#ffdb97"/>
+  <path fill="#f0a293" opacity=".65" d="M171 25l30-1 19 2h-49zM198 18l31 1h-31zM84 20l32-2 19 2z"/>
+  <path fill="#fff6dc" d="M91 6l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM160 8h2v2h-2zM61 13h2v2h-2zM20 6h2v2h-2zM128 12h1.5v1.5H128zM224 7h2v2h-2z"/>
+  <path fill="#48547e" d="M0 44h20V25h11v13h20V26h9v-4h7v14h12v-6h13v9h14V25h14v7h20V15h6v-4h6v4h6v27h14V28h11v19h19V35h16V20h12v23h10v55H0z"/>
+  <path fill="#19284c" d="M9 31V14h6v-3h4v3h5v17zM16 13l1-11 1 11zM47 27l2-22 2 22zM222 42l1-22 2 22z"/>
+  <use xlink:href="#tower" x="0" y="20"/><use xlink:href="#tower" x="21" y="30"/>
+  <use xlink:href="#tower" x="40" y="19"/><use xlink:href="#tower" x="71" y="25"/>
+  <use xlink:href="#tower" x="208" y="41"/><use xlink:href="#tower" x="225" y="29"/>
+  <path fill="#101d3b" d="M0 68l240 27v19H0z"/>
+  <path fill="#4b5d83" d="M0 79l240 28v4L0 82z"/>
+  <path d="M0 74l240 27M0 66l240 22" stroke="#b1bfd5" stroke-width="2"/>
+  <path stroke="#ffd599" d="M162 92l78 9m-34-16 34 3"/>
+  <!-- Undercarriage, front skirt and roof ventilation -->
+  <path fill="#101931" d="M0 57h195v24l-8 8-32 5L0 70z"/>
+  <use xlink:href="#bogie" transform="translate(15 71) scale(.68)"/>
+  <use xlink:href="#bogie" transform="translate(52 75) scale(.78)"/>
+  <use xlink:href="#bogie" transform="translate(124 83)"/>
+  <path fill="#7086a7" d="M12 42l4-7 22-2 5 5zm63-7 4-8 31-3 14 4-1 5z"/>
+  <path stroke="#cfdaec" stroke-width="2" d="M79 27l31-3 12 4M15 35l21-2"/>
+  <!-- Side panels and warm saloon windows -->
+  <path fill="url(#silver)" d="M0 39l146-14 3 62L0 66z"/>
+  <path stroke="#f6f3ec" stroke-width="3" d="M0 39l146-14"/>
+  <path fill="#283957" d="M0 44l148-9v28L0 56z"/>
+  <path fill="#ee3443" d="M0 58l148 8v8L0 62z"/>
+  <path fill="#fff9e6" d="M0 57l148 7v2L0 58z"/>
+  <path fill="#32425e" d="M34 35l5-.4v37l-5-.8z"/>
+  <path fill="url(#window)" d="M0 46l11-.5v9L0 54zm25-1h6v10h-6zm18-1 10-1v13H43zm33-2 12-1v17l-12-.5zm15-1 13-.5V59l-13-.8zm39-2h10v21h-10z"/>
+  <g fill="#425069">
+    <use xlink:href="#passenger" x="81" y="57"/><use xlink:href="#passenger" x="98" y="58"/>
+    <use xlink:href="#passenger" x="49" y="56"/><use xlink:href="#passenger" x="135" y="59"/>
+  </g>
+  <path fill="#c4d4e3" stroke="#60738c" stroke-width="1" d="M13 43l10-.5v24l-10-1zM55 40l18-1v35l-18-2zM107 36l21-1v45l-21-3z"/>
+  <path fill="#e73948" d="M13 59h10v4H13zM55 61l18 1v5l-18-1zm52 3 21 1v7l-21-2z"/>
+  <path fill="url(#glass)" d="M15 45h6v10h-6zm42-2h6v13h-6zm8 0 6-.5v14h-6zm44-4h7v20h-7zm10 0 7-.5V60h-7z"/>
+  <path stroke="#536684" d="M18 43v23m46-26v33m53.5-37v43"/>
+  <!-- Wraparound cab glass, route panel, lamps and reflected rail light -->
+  <path fill="#f4f6fa" d="M139 26q4-5 17-5l24 1q14 1 18 14l6 32q2 13-9 18l-37 5q-15 1-16-11l-2-43z"/>
+  <path fill="#101d37" d="M143 38q0-12 12-12h25q11 0 14 12l6 26q2 7-4 10l-41 4q-11 0-11-10z"/>
+  <path fill="url(#glass)" d="M149 45q0-4 4-4h35q3 0 4 4l4 16-46 3z"/>
+  <path fill="#9ed5ef" opacity=".36" d="M158 41h11l-14 22h-5v-9zm16 0h4l-14 22h-4z"/>
+  <path stroke="#121f3a" stroke-width="2" d="M172 41l1 22m-20-3 14-4m10 3 13-4"/>
+  <rect x="155" y="29" width="31" height="9" rx="2" fill="#070f24"/>
+  <path fill="#ffb85e" d="M166 31h7v2h-7zm0 3h7v2h-7zm9-3h8v2h-8zm0 3h8v2h-8z"/>
+  <rect x="157" y="31" width="6" height="5" rx="1" fill="#f54146"/>
+  <path fill="#e73040" d="M141 64l3 1q1 11 12 11l38-4q7-1 9-10l1 10q-2 6-10 7l-38 4q-13 0-15-10z"/>
+  <path fill="#566885" d="M149 86l48-5-6 8-33 5z"/>
+  <path fill="#151c33" d="M166 86l16-2-2 6-12 2z"/>
+  <path fill="url(#beam)" d="M191 66l49 5v20l-49-21z"/>
+  <circle cx="193" cy="68" r="14" fill="url(#halo)"/><circle cx="155" cy="70" r="13" fill="url(#halo)"/>
+  <path stroke="#fff8cf" stroke-linecap="round" stroke-width="4" d="M151 69l8 2m30-2 7-2"/>
+</svg>

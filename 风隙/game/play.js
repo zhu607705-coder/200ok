@@ -2,6 +2,7 @@
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const keyboard={left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',jump:'Space'};
 const screenKeys=Object.fromEntries(Object.keys(keyboard).map(key=>[key,'touch:'+key]));
+iaido.mount(document.querySelector('#field header'));
 const keys=new Set(),press=new Set(),release=new Set();
 let lastTime=0,accum=0,demo=false;
 const clicks=new Map(),hold=new Map(),tapTime=new Map(),dashQueue=new Map();
@@ -19,6 +20,7 @@ document.getElementById('zoom').onclick=detail;
 const DOUBLE_TAP=15,TOUCH_HOLD=16,HEAVY=.66;
 function bindings(id){return id===2?screenKeys:keyboard}
 function clearKeys(){
+ players?.forEach(iaido.cancel);
  keys.clear();press.clear();release.clear();tapTime.clear();dashQueue.clear();
  clicks.clear();hold.clear();hover=null;lastTime=accum=0;
  document.querySelectorAll('.on,.down').forEach(e=>e.classList.remove('on','down'))
@@ -56,6 +58,7 @@ function fireFrom(h){
 }
 function updatePress(h,e){
  h.point=pointerPoint(e);h.pos={clientX:e.clientX,clientY:e.clientY};
+ if(h.action==='iaido')return;
  if(h.touch&&e.pressure>=HEAVY&&h.action!=='wave'){
   h.action='wave';fireFrom(h)
  }
@@ -81,7 +84,10 @@ canvas.addEventListener('pointerdown',e=>{
  const touch=e.pointerType==='touch'||e.pointerType==='pen';
  const h={id,touch,point:pointerPoint(e),pos:{clientX:e.clientX,clientY:e.clientY},start:clock,action:null};
  canvas.setPointerCapture(e.pointerId);hold.set(e.pointerId,h);
- if(!touch){h.action=e.button===2?'wave':'sword';fireFrom(h)}
+ const p=players[id-1],a=aimAt(p,h.point);
+ if(iaido.single&&e.button===0&&Math.abs(a.y)<.64&&!keys.has(bindings(id).down)&&!keys.has(bindings(id).up)){
+  h.action='iaido';iaido.begin(p,Math.sign(a.x)||p.face)
+ }else if(!touch){h.action=e.button===2?'wave':'sword';fireFrom(h)}
  else updatePress(h,e);
  hover=h;
 });
@@ -93,6 +99,10 @@ canvas.addEventListener('pointermove',e=>{
 });
 canvas.addEventListener('pointerup',e=>{
  const h=hold.get(e.pointerId);if(!h)return;
+ if(h.action==='iaido'){
+  const p=players[h.id-1],dir=p.iai?.face;
+  if(iaido.release(p,()=>{}))attack(h.id,'sword',{x:dir,y:0})
+ }
  if(h.touch&&!h.action){
   h.action=clock-h.start>=TOUCH_HOLD?'wave':'sword';h.point=pointerPoint(e);fireFrom(h)
  }
@@ -100,7 +110,7 @@ canvas.addEventListener('pointerup',e=>{
  if(h.touch)hover=null;
 });
 for(const event of ['pointercancel','lostpointercapture']){
- canvas.addEventListener(event,e=>{if(hold.delete(e.pointerId))hover=null})
+ canvas.addEventListener(event,e=>{const h=hold.get(e.pointerId);if(h?.action==='iaido')iaido.cancel(players[h.id-1]);if(hold.delete(e.pointerId))hover=null})
 }
 canvas.addEventListener('pointerleave',e=>{if(!hold.has(e.pointerId))hover=null});
 function drawAim(g){

@@ -25,7 +25,7 @@ const valley=(()=>{
   function notice(str,life=2){state.tip=str;state.tipUntil=state.t+life;}
   function stage(name){
     clearBuffer();
-    state.stage=name;state.age=0;state.tip='';state.tipUntil=0;
+    iaido.cancel(state.hero);state.stage=name;state.age=0;state.tip='';state.tipUntil=0;
     canvas.dispatchEvent(new CustomEvent('offline-stage',{detail:{stage:name}}));
   }
   function place(x,h=0,on='floor'){
@@ -61,7 +61,7 @@ const valley=(()=>{
   }
   function sync(){
     const q=state.hero;
-    Object.assign(player,{x:X(q.x),y:Y(q.h),face:q.face,vx:q.vx*ux(),vy:-q.v*scale(),
+    Object.assign(player,{iai:q.iai,x:X(q.x),y:Y(q.h),face:q.face,vx:q.vx*ux(),vy:-q.v*scale(),
       on:q.on,diving:q.dive,cast:q.cast,lastAim:null,winding:state.charge||0,castDuration:q.heavy?.42:.32,
       slashStyle:q.heavy&&(isBattle()||state.stage==='feishu')?'castWave':q.upper?'slashUp':q.backhand?'slash2':'slash1'});
   }
@@ -444,7 +444,7 @@ const valley=(()=>{
   function injure(pushDir=0){
     const a=state,q=a.hero;
     if(a.inv>0||a.lagFreeze>0||!isBattle())return;
-    a.inv=1.46;a.shake=.15;a.life--;
+    iaido.cancel(q);a.inv=1.46;a.shake=.15;a.life--;tabCursor.flinch();
     if(pushDir){q.vx=pushDir*330;q.v=Math.max(q.v,260);q.on=null;}
     bladeFx.emit('hurt',X(q.x),Y(q.h+30),-q.face);
     scatter(q.x,q.h+30,'red',20);
@@ -707,16 +707,16 @@ const valley=(()=>{
     const fallingOntoTop=q.v<0&&dx<bodyHW+8&&(q.prevH??q.h)>=top-22&&q.h<=top+6;
     if(q.dive&&q.v<0&&dx<bodyHW+10&&q.h<=top+12&&q.h>=top-26){
       bounce(top+4,740);stagger(4,'pogo');
-    }else if(bladeActive()&&q.airSlash&&!a.swingHit&&(d.x-q.x)*q.facing>=-32&&dx<bodyHW+94&&q.h>=d.h-8&&q.h<=top+76){
+    }else if(bladeActive()&&q.airSlash&&!a.swingHit&&(d.x-q.x)*q.facing>=-32&&dx<bodyHW+94+43*iaido.bonus(q)&&q.h>=d.h-8&&q.h<=top+76){
       a.swingHit=true;
       q.v=Math.max(q.v,540);q.airJump=1;q.airHangs=2;q.on=null;
       a.rings.push({x:q.x,h:q.h+4,age:0,max:.24,color:'teal',r0:10,r1:42});
-      stagger(q.comboStep===3?3:2,'melee');
+      stagger(iaido.bonus(q)===1?4:q.comboStep===3?3:2,'melee');
     }else if(fallingOntoTop){
       q.h=top+4;q.v=440;q.vx=side*230;q.on=null;q.airJump=1;q.airHangs=2;
       sound(260,420,.07,'triangle',.05);scatter(q.x,top,'gray',6);
-    }else if(bladeActive()&&!q.airSlash&&!a.swingHit&&(d.x-q.x)*q.facing>=-8&&dx<bodyHW+98&&q.h<top+28&&q.h+70>d.h-10){
-      a.swingHit=true;stagger(q.comboStep===3?3:2,'melee');
+    }else if(bladeActive()&&!q.airSlash&&!a.swingHit&&(d.x-q.x)*q.facing>=-8&&dx<bodyHW+98+43*iaido.bonus(q)&&q.h<top+28&&q.h+70>d.h-10){
+      a.swingHit=true;stagger(iaido.bonus(q)===1?4:q.comboStep===3?3:2,'melee');
     }
     if(!isBattle())return;
 
@@ -813,6 +813,7 @@ const valley=(()=>{
     if(a.impactPause>0){a.impactPause--;return}
     a.t+=dt;a.age+=dt;gameTime+=dt;
     a.shake=Math.max(0,a.shake-dt);a.inv=Math.max(0,a.inv-dt);
+    iaido.tick(q,tone);
     q.cast=Math.max(0,q.cast-dt);q.recover=Math.max(0,q.recover-dt);player.cast=q.cast;
     buffer.tick(dt,()=>!q.dive&&Math.max(q.cast,q.recover)<=1e-6);
     if(jumpBuffer>0){

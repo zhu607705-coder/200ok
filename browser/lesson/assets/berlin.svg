@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="960" viewBox="0 0 240 240">
+  <title>柏林 · 勃兰登堡门与电视塔</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#775399"/><stop offset=".37" stop-color="#e57c85"/><stop offset=".72" stop-color="#ffb270"/><stop offset="1" stop-color="#ffde91"/>
+    </linearGradient>
+    <linearGradient id="globe" x2="1" y2=".4">
+      <stop stop-color="#ffedb3"/><stop offset=".45" stop-color="#f5a575"/><stop offset=".5" stop-color="#985678"/><stop offset="1" stop-color="#382951"/>
+    </linearGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#dfa273"/><stop offset="1" stop-color="#9d5666"/>
+    </linearGradient>
+    <g id="pillar">
+      <path fill="#603955" d="M-8 0H9L8 7H6L8 64H10V71H-9v-8h2L-5 7z"/>
+      <path fill="#eca75f" d="M-6 7h8l2 57H-8z"/>
+      <path fill="#ffe0a0" d="M-6 8h3l-1 55h-4z"/>
+      <path fill="#ffc878" d="M-11 1h18v4H-9v3h-2zm3 61H5v4H-8zM-10 67H7v4H-10z"/>
+      <path fill="#894549" d="M-9 6H6v3H-7z"/>
+    </g>
+    <g id="horse" fill="#302344">
+      <path d="M-3 0l1-6q-4-4-2-10l-2-3 2-3 1-4 2 2 2-1 2 3 1 5 2 6-2 6L4 0H2l-2-8L-1 0z"/>
+      <path d="M-3-12l-5 3 1 6h2l-1-5 4-1z"/>
+    </g>
+    <g id="tree">
+      <path fill="#312543" d="M-2 0v-24h4V0z"/>
+      <path fill="#3c305d" d="M0-15q-19 1-16-15q-3-10 6-14q9-15 18-3q12 3 9 14q9 17-17 18z"/>
+      <path fill="#55365f" d="M-14-32q3-16 11-11q5-10 11-3q-10 2-8 9q-8-2-14 5z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h240v204H0z"/>
+  <circle cx="172" cy="68" r="40" fill="#ffdf98"/>
+  <path fill="#ffb47f" d="M240 55h-33l-24 3h57zm-71 31-53 1-23 4h84l13-2zm71-11h-17l-15 3h32z"/>
+  <path fill="#ffd3a3" d="M0 47h18q3-8 18-5q9-12 23 0q9-3 16 4l26 3H0Zm0 23h62l-37-5H0zM132 25l-21 3H76l16-2z"/>
+  <path fill="none" stroke="#553254" stroke-width="2.5" stroke-linecap="round" d="M60 22q6 0 10 5q2-6 8-8M41 32q6 0 8 3q2-4 6-5"/>
+  <path fill="#9e5267" d="M0 137h15v-25h16v-10h6v34h33v-22h17v4h12v-10h14v20h22v-21h9v6h6v27h48v-25h13V90h9v-8h4v8h6v26h10v71H0z"/>
+  <!-- Fernsehturm. The striped aerial and observation ring read at icon size. -->
+  <path fill="#3d3154" d="M179 153l6-84h6l5 84zM183 56l3-25h4l3 25z"/>
+  <path fill="#ffdc92" d="M182 147l4-76h2l-1 76z"/>
+  <path stroke="#ffdfc1" stroke-width="4" d="M188 8v31"/>
+  <path stroke="#bb3e51" stroke-width="4" stroke-dasharray="6 5" d="M188 8v31"/>
+  <path stroke="#362b49" stroke-width="2" d="M188 2v8"/>
+  <circle cx="188" cy="58" r="14" fill="url(#globe)" stroke="#503054" stroke-width="1.6"/>
+  <path fill="#312743" d="M174 55q14-3 28 0v6q-14 3-28 0zm7-14h14v4h-14zm-1 29h16v4h-16z"/>
+  <path stroke="#ffe7ba" stroke-width="2" d="M175 57h6m1 0h4m1 0h4"/>
+  <path fill="#663758" d="M0 151h49v-6h25v14h32v-6h30v-21h6v19h21v-6h45v-14h21v6h11v63H0z"/>
+  <path fill="#ffce76" d="M58 171h123v27H58z"/>
+  <use xlink:href="#tree" x="9" y="197"/><use xlink:href="#tree" x="224" y="194"/>
+  <use xlink:href="#tree" transform="translate(240 198) scale(1.45)"/>
+  <path fill="url(#ground)" d="M0 191h240v49H0z"/>
+  <path fill="#ffcd89" d="M31 204h148l31 3H49zm54 36 16-29h34l-1 29zm-68 0 51-30h11l-36 30zm180 0-39-30h12l59 30z"/>
+  <path fill="#713b56" d="M0 208h47l-47 23zm202 0h38v22zM44 220h124l4 2H39zm43 13h87l7 3H76z"/>
+  <!-- Brandenburg Gate, five passages with a wider middle architrave bay. -->
+  <path fill="#452849" d="M0 127h47v69H0zm177 0h47v69h-47z"/>
+  <path fill="#d47d4e" d="M0 130h44v10H0zm184 0h40v10h-40zM8 146h8v43H8zm14 0h8v43h-8zm174 0h8v43h-8zm14 0h8v43h-8z"/>
+  <path fill="#ffe09d" d="M0 127h43v4H0zm181 0h45v4h-45zM7 145h4v44H7zm14 0h4v44h-4zm174 0h4v44h-4zm14 0h4v44h-4z"/>
+  <path fill="#3b2846" d="M27 98h170l-8 17v10H34v-10z"/>
+  <path fill="#ce7044" d="M31 93h161v17H31z"/>
+  <path fill="#f9bd71" d="M30 99h162v5H30zM34 110h155v9H34z"/>
+  <path stroke="#98424a" stroke-width="5" stroke-dasharray="3 7" d="M40 114h146"/>
+  <path fill="#fee2a1" d="M24 92h173v5H24zm4 14h165v4H28zm7 12h153v3H35z"/>
+  <path fill="#f9b766" stroke="#562b46" stroke-width="2" d="M71 78h80v15H71z"/>
+  <path fill="#fce0a1" d="M67 77h88v4H67z"/>
+  <path fill="#ac5941" d="M79 85h62v5H79z"/>
+  <path fill="#3b2846" d="M40 123h16v69H40zm25 0h15v69H65zm25 0h15v69H90zm39 0h15v69h-15zm26 0h15v69h-15zm25 0h14v69h-14z"/>
+  <use xlink:href="#pillar" x="42" y="122"/><use xlink:href="#pillar" x="67" y="122"/>
+  <use xlink:href="#pillar" x="92" y="122"/><use xlink:href="#pillar" x="130" y="122"/>
+  <use xlink:href="#pillar" x="155" y="122"/><use xlink:href="#pillar" x="180" y="122"/>
+  <path fill="#4a2845" d="M0 193h223v8H0zM0 203h230v4H0z"/>
+  <path stroke="#ffcf80" stroke-width="2" d="M0 194h219M0 201h226"/>
+  <!-- Quadriga silhouette -->
+  <g fill="#302344">
+    <path d="M78 74h65v4H78zM105 74l3-18h6l3 18zm6-18Q99 54 95 41q10 3 16 10q6-7 16-10q-3 13-16 15z"/>
+    <circle cx="111" cy="48" r="3.3"/>
+    <path stroke="#302344" stroke-width="2" d="M119 57V35"/>
+    <path d="M119 39l-8-7 7 1 1-4 2 4 6-1z"/>
+    <use xlink:href="#horse" x="90" y="75"/><use xlink:href="#horse" x="102" y="74"/>
+    <use xlink:href="#horse" transform="translate(120 74) scale(-1 1)"/><use xlink:href="#horse" transform="translate(132 75) scale(-1 1)"/>
+  </g>
+</svg>

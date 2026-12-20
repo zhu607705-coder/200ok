@@ -29,7 +29,7 @@ const tabCursor=(()=>{
     a.ground=p.on===null?-1:0;
     a.face=p.face;a.vx=p.vx;a.vy=p.vy*verticalUnits;
     a.stun=p.stun||0;a.flash=p.hitFlash||0;
-    a.winding=p.winding||0;
+    a.winding=p.winding||0;a.iai=p.iai;
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
@@ -74,7 +74,9 @@ const tabCursor=(()=>{
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }
-  return {init,step,render,pose:()=>actor.attackPose||cursorV13.select(actor).name,
+  return {init,step,render,sword:cursorV13.sword,
+    flinch(){if(actor){actor.hitFrames=12;actor.pursuit=0}},
+    pose:()=>actor.attackPose||cursorV13.select(actor).name,
     get attack(){return actor.attackPose},
     get progress(){return actor.attackProgress||0},
     get frame(){const clip=cursorV13.select(actor);return {pose:clip.name,frame:clip.index}}};

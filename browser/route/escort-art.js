@@ -46,7 +46,8 @@ function drawEscort(g){
   const accent=stun?'#60e3f5':rage||wind||dash?'#ff3644':guard?gold:'#ff6740';
   const run=mode==='approach',stride=run?Math.sin(17*t):0;
   const lift=stun?10:wind?4*u:dash?7:run?-3*Math.abs(stride):Math.sin(t*4);
-  const lean=stun?-.32:dash?.31:wind?-.09*u:run?.19:.04;
+  const recoil=clamp((e.hurt||0)/.11,0,1);
+  const lean=(stun?-.32:dash?.31:wind?-.09*u:run?.19:.04)-recoil*.24;
   const pulse=.5+.5*Math.sin(14*t);
   const stroke=(d,col=night,w=2)=>path(d,null,col,w);
   const plate=(d,col)=>path(d,col,night,1.7);
@@ -140,7 +141,7 @@ function drawEscort(g){
       dot(knee,-16-up*.5,4,night);line(foot-3,-10-up,foot+3,-10-up,accent,2);
       at(foot,-up,1,()=>{plate('M-6 -8H4L10 -4V-1H-7Z',night);line(-5,-2,8,-2,'#93a3bc',1.4)});
     }
-    at(0,-29+lift,1,()=>{
+    at(-recoil*7,-29+lift+recoil*5,1,()=>{
       c.rotate(lean);
       // Scrolling strips of censored text instead of a cloth cape.
       for(let j=0;j<3;j++){
@@ -180,21 +181,14 @@ function drawEscort(g){
           flare(39*Math.cos(angle),39*Math.sin(angle),25+pulse*11,hot);
           c.save();c.strokeStyle='#e43e32';c.lineWidth=2;c.beginPath();c.arc(0,0,48,-1.9,-1.9+u*2.3);c.stroke();c.restore();
         }
-        if(swing&&!still){
-          for(let j=0;j<5;j++){
-            c.save();c.globalAlpha=.12+.14*j;c.lineWidth=2+j;
-            c.strokeStyle=j<3?'#ff5a31':'#ffc632';c.beginPath();
-            c.arc(0,0,49-j*3,-1.48,angle);c.stroke();c.restore();
-          }
-        }
-        c.rotate(angle);
-        line(-7,0,38,0,night,8);line(7,-1,33,-1,'#98a6b9',2);
-        for(let i=0;i<3;i++)line(12+4*i,-3,12+4*i,3,night,2);
-        // Heavy delete key, red rubber printing face and brass locking band.
-        plate('M25 -14H50L55 -10V11L50 15H25L21 10V-10Z','#30384b');
-        box(24,-10,27,20,2,night);box(51,-15,6,30,2,hot,night,1.6);
-        line(26,-12,47,-12,gold,2);
-        type('DEL',37,0,11,white);
+        const style=e.slashStyle||'slash1';
+        if(swing&&!still)drawBladeArc(c,style,swing,hot,night,false,0,false,53);
+        c.rotate(swing?bladeTrack(style,swing).sweep:angle);
+        asciiSword(39,t,{back:style==='slash2',attack:!!swing});
+        // Keep the delete-key silhouette and original reach on the stamp.
+        for(const side of [-1,1])type('######',39,side*9,8,hot);
+        type('[DEL]',39,0,11,night);
+        type(']',54,0,18,hot);
         dot(1,0,6,night);dot(1,0,3,accent);
       });
     });

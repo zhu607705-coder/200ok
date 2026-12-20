@@ -88,7 +88,7 @@ function grit(x,y,n,color,force=1){
 }
 function hurt(){
   if(boss.inv>0||fightOver())return;
-  boss.life--;boss.inv=1.25;boss.shake=.13;
+  iaido.cancel(player);boss.life--;boss.inv=1.25;tabCursor.flinch();boss.shake=.13;
   charging=null;heavy=false;
   bladeFx.emit('hurt',player.x,player.y-26*actorScale());
   grit(player.x,player.y-25*arenaScale(),15,alarm);
@@ -288,9 +288,9 @@ function tickBoss(oldY){
     p.impactPose='slashDown';bladeFx.emit('bounce',p.x,p.y,p.face,Math.PI/2);b.hitstop=4;damageBoss(4);
   }else if(b.slash<=.25&&b.slash>.15&&!b.hit&&(b.rising?
       gap<44*s&&p.y>=head&&p.y-b.y<102*actorScale():
-      (b.x-p.x)*b.direction>=-5*s&&gap<90*actorScale()+21*s&&p.y>head-10*s&&p.y-50*actorScale()<b.y)){
+      (b.x-p.x)*b.direction>=-5*s&&gap<(90+58*iaido.bonus(p))*actorScale()+21*s&&p.y>head-10*s&&p.y-50*actorScale()<b.y)){
     b.hit=true;
-    bladeFx.emit('hit',b.x,b.y-38*s,b.direction,b.rising?-Math.PI/2:-.3);b.hitstop=3;damageBoss(2);
+    bladeFx.emit('hit',b.x,b.y-38*s,b.direction,b.rising?-Math.PI/2:-.3);b.hitstop=3;damageBoss(iaido.bonus(p)===1?4:2);
   }
   if(p.on==='floor')p.diving=false;
   if(!bounce&&gap<43*s&&p.y>head+7*s&&p.y-46*actorScale()<b.y &&
@@ -304,7 +304,9 @@ function dinoSprite(x,y,s,dir,state,age){
     c.imageSmoothingEnabled=false;
     c.scale(dir,1);
     if(state==='dashTell'||state==='jumpTell')c.scale(1.04,.9);
-    if(running)c.rotate(.085);
+    if(state==='hurt'){c.rotate(-.20);c.scale(1.06,.83)}
+    else if(running){c.rotate(.14);c.scale(1.1,.9)}
+    else if(air)c.rotate(-.09);
     c.drawImage(dinoMask,0,0,80,70,-40,-86,80,70);
     for(const [side,cut] of [20,34].entries()){
       const tucked=air||stride===side;
@@ -359,7 +361,7 @@ function drawBossWorld(){
     dinoSprite(t.x,t.y,s,t.face,'dash',b.age);
   }
   c.globalAlpha=b.flash>0?.36:1;
-  if(b.phase!=='won')dinoSprite(b.x,b.y,s,b.face,b.phase,b.age);
+  if(b.phase!=='won')dinoSprite(b.x,b.y,s,b.face,b.flash>0?'hurt':b.phase,b.age);
   if(b.hp>0&&b.hp<=MAX_BOSS_HP/2){
     dot(b.x+12*b.face*s,b.y-77*s,2.7*s,alarm);
   }

@@ -73,7 +73,7 @@ function showCouponSelection(hud,{model},ask){
   };
 }
 
-function createCouponDesk(hud,model,next){
+function createCouponDesk(hud,model,next,interval,practice=false){
   const {port,page,openConversation,restore}=siteUI.borrowWorkbench(true);
   port.classList.add('coupon-guest');
   const get=sel=>page.querySelector(sel);
@@ -104,6 +104,7 @@ function createCouponDesk(hud,model,next){
       <div>
         <canvas class="coupon-arrival" width="78" height="84" aria-label="角色恢复原来的大小"></canvas>
         <div class="coupon-answer" aria-live="polite"></div>
+        <button type="button" data-deals>抖省省 · 查看试驾团购 ↗</button>
         <button type="button" data-next>追踪第二次点击 →</button>
       </div>
     </article>`;
@@ -130,6 +131,11 @@ function createCouponDesk(hud,model,next){
             <canvas width="328" height="328"></canvas>
             <img width="50" height="50" src="${siteUI.asset('douyin.ico')}" alt="">
           </button>
+          <div class="maze-modes" role="group" aria-label="迷宫变体">
+            <button type="button" data-variant="classic" aria-pressed="true">经典</button>
+            <button type="button" data-variant="mirror" aria-pressed="false">镜像</button>
+            <button type="button" data-variant="spring" aria-pressed="false">弹力</button>
+          </div>
           <div class="coupon-scan-tip">游戏内模拟，无需手机扫码</div>
           <button type="button" data-scan>进入扫码区</button>
         </div>
@@ -142,13 +148,22 @@ function createCouponDesk(hud,model,next){
     <section class="coupon-maze" data-screen="maze" aria-label="扫码迷宫" hidden>
       <canvas class="coupon-field" tabindex="-1" aria-label="从入口出发，探索迷宫，跳到顶部确认处"></canvas>
       <div class="coupon-maze-bar">
-        <strong>扫码验证</strong><span>A / D 移动 · 空格二段跳 · 贴墙再跳 · S 下穿</span>
+        <strong>经典迷宫</strong>
+        <span class="maze-height" aria-label="最高攀爬进度"></span>
+        <span class="maze-count" aria-label="噪点收集进度"></span>
+
+        <button type="button" data-guide aria-pressed="false" title="引路 G">引路</button>
+        <button type="button" data-map aria-pressed="false" title="地图 M">地图</button>
+        <button type="button" data-switch-maze hidden>换图</button>
         <button type="button" data-reset>回入口</button>
       </div>
+      <button type="button" data-rescue hidden>↥ 回上个落点</button>
+
       <div class="coupon-touch" role="group" aria-label="迷宫触屏操作">
         <button type="button" data-maze-key="left" aria-label="向左">←</button>
         <button type="button" data-maze-key="right" aria-label="向右">→</button>
         <button type="button" data-maze-key="down" aria-label="下穿">↓</button>
+        <button type="button" data-maze-key="blade" aria-label="双刀连斩"><svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 1l5 2 13 14-3 3L3 6zm20 0-1 5-6 6-3-3 5-6zM8 12l3 3-4 5-3-3z"/><path d="M3 14l7 7m4 0 7-7M2 22l4-4m12 0 4 4" stroke="currentColor" stroke-width="2"/></svg></button>
         <button type="button" data-maze-key="jump" aria-label="跳跃">↑</button>
       </div>
     </section>`;
@@ -157,7 +172,22 @@ function createCouponDesk(hud,model,next){
   const auth=$('.coupon-auth'),login=$('.coupon-modal'),mazePanel=$('.coupon-maze');
 
   const answer=reply.querySelector('.coupon-answer');
-  const response='你刚才试驾的是'+model+'。我手里没有这款车的优惠券，没法直接发给你。\n\n要不问问试驾门店：「这款车现在有什么优惠？能和置换补贴一起用吗？」让他们把条件和落地价一起写清楚，比较起来更方便。';
+  const response='你刚试驾的'+model+'有一张到店体验券。去抖省省下单后，在「订单」里找到「待使用」，向门店出示团购券。';
+  let deals,dialog;
+  const dealEntry=reply.querySelector('[data-deals]');
+  dealEntry.addEventListener('click',()=>{
+    if(dialog?.open)return;
+    if(!dialog){
+      dialog=document.createElement('dialog');
+      dialog.className='game-deal-dialog';
+      dialog.setAttribute('aria-label','抖省省游戏内团购');
+      const phone=document.createElement('div');
+      dialog.append(phone);document.body.append(dialog);
+      deals=mountDeals(phone,{model,interval,asset:siteUI.asset,close:()=>dialog.close(),next});
+      dialog.addEventListener('cancel',ev=>{ev.preventDefault();deals.back()});
+    }
+    dialog.showModal();
+  });
   let closeConversation=null;
   function endGuest(){
     events.abort();conversation.remove();guestHistory.replaceWith(history);
@@ -191,8 +221,19 @@ function createCouponDesk(hud,model,next){
     port.inert=false;login.hidden=true;resume.hidden=false;resume.focus();
   });
   port.inert=true;
+  for(const option of sheet.querySelectorAll('[data-variant]')){
+    option.addEventListener('click',()=>{
+      if(phase!=='login'||option.getAttribute('aria-pressed')==='true')return;
+      for(const b of option.parentElement.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===option));
+      const pick=$('[data-variant][aria-pressed=true]');
+      maze=createScanMaze($('.coupon-field'),pick.dataset.variant);
+      maze.preview($('.coupon-code canvas'));
+      $('.coupon-maze-bar strong').textContent=pick.textContent+'迷宫';
+    });
+  }
   function scan(){
     if(phase!=='login')return;
+    enableAudio();
     const panel=sheet.getBoundingClientRect(),code=$('.coupon-code canvas').getBoundingClientRect();
     scanEdges=[code.top-panel.top,panel.right-code.right,panel.bottom-code.bottom,code.left-panel.left];
     mazePanel.hidden=false;
@@ -213,6 +254,39 @@ function createCouponDesk(hud,model,next){
     maze.reset();
     $('.coupon-field').focus({preventScroll:true});
   });
+  const mapButton=$('[data-map]'),guideButton=$('[data-guide]'),controls=$('.coupon-touch');
+  const badge=$('.maze-count'),heightLabel=$('.maze-height');
+  const field=$('.coupon-field'),rescue=$('[data-rescue]');
+  rescue.addEventListener('click',()=>{act('rescue');field.focus({preventScroll:true})});
+  let lastHud='';
+  function syncMaze(){
+    const e=maze.explorer;
+    const help=maze.canRescue()&&!e.map&&phase==='maze';
+    const key=[iaido.single,e.count,e.best,e.guide,e.map,phase,help].join('|');
+    if(key===lastHud)return;
+    lastHud=key;
+    const blade=$('[data-maze-key=blade]');
+    blade.setAttribute('aria-label',iaido.single?'单刀居合':'双刀连斩');
+    blade.classList.toggle('one-blade',iaido.single);
+    heightLabel.textContent='↑ '+e.best+'%';
+    badge.textContent='◆ '+e.count+'/3';
+    badge.classList.toggle('complete',e.count===3);
+    mapButton.setAttribute('aria-pressed',String(e.map));
+    mapButton.textContent=e.map?'返回':'地图';
+    guideButton.setAttribute('aria-pressed',String(e.guide));
+    controls.hidden=e.map;rescue.hidden=!help;
+    mazePanel.classList.toggle('is-map',e.map);
+  }
+  for(const [button,key] of [[mapButton,'map'],[guideButton,'guide']]){
+    button.addEventListener('click',()=>{act(key);field.focus({preventScroll:true})});
+  }
+  field.addEventListener('pointerdown',ev=>{
+    if(ev.button!==0||phase!=='maze')return;
+    ev.preventDefault();field.setPointerCapture(ev.pointerId);
+    field.focus({preventScroll:true});act('blade')
+  });
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])
+    field.addEventListener(event,()=>act('blade',false));
   for(const button of sheet.querySelectorAll('[data-maze-key]')){
     const key=button.dataset.mazeKey;
     button.addEventListener('pointerdown',ev=>{
@@ -252,20 +326,39 @@ function createCouponDesk(hud,model,next){
         endGuest();
         closeConversation=openConversation(model+' 优惠咨询',conversation);
         maze.drawArrival(reply.querySelector('.coupon-arrival'));
-        answer.textContent=response;
+        answer.textContent=response+(maze.explorer.count===3?'\n\n噪点已还原。第二次点击只晚了 '+(interval??83)+' 毫秒。':'');
         messages.scrollTop=0;
       }
     }
   }
-  function render(){
-    if(!mazePanel.hidden)maze.draw(reveal);
+  function render(alpha){
+    if(!mazePanel.hidden){
+      syncMaze();
+      maze.draw(reveal,phase==='maze'?alpha:1);
+    }
   }
   hud.append(sheet);
-  return {model,layout(top){sheet.style.top=port.style.top=top+'px'},act,tick,render,
+  if(practice){
+    auth.hidden=true;question.textContent=couponQuestion;thinking.hidden=true;
+    const change=$('[data-switch-maze]');
+    change.hidden=false;
+    change.addEventListener('click',()=>{
+      if(phase!=='maze')return;
+      maze.release();mazePanel.hidden=true;
+      checkpoint=false;$('[data-reset]').textContent='回入口';
+      maze=createScanMaze($('.coupon-field'),maze.status().variant);
+      showLogin();
+    });
+    showLogin();
+  }
+  return {model,practice,layout(top){sheet.style.top=port.style.top=top+'px'},act,tick,render,
     get phase(){return phase},
+    get mapOpen(){return maze.explorer.map},
+    get dealsOpen(){return !!dialog?.open},
     release(){maze.release()},
-    status(){return {phase,model,question:question.textContent||null,reveal,maze:maze.status()}},
+    status(){return {phase,model,deals:deals?.status(),question:question.textContent||null,reveal,maze:maze.status()}},
     destroy(){
+      deals?.dispose();dialog?.close();dialog?.remove();
       maze.release();sheet.remove();
       if(closeConversation)closeConversation();
       else endGuest();

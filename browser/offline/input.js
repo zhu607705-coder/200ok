@@ -6,7 +6,7 @@ const networkControls=(()=>{
   const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',ArrowDown:'dive',KeyW:'jump',ArrowUp:'jump',Space:'jump',KeyJ:'attack',KeyK:'strong'};
   function clear(){
     stick.clear();pointers.clear();pressed.clear();drag=0;
-    if(valley.active){valley.data.charge=null;valley.clearBuffer()}
+    if(valley.active){iaido.cancel(valley.data.hero);valley.data.charge=null;valley.clearBuffer()}
   }
   function enter(key='offline'){
     clear();canvas.style.cursor='';valley.start(key);draw();
@@ -29,13 +29,15 @@ const networkControls=(()=>{
     if(e.code==='KeyR'){enter(document.body.dataset.story==='offline-boss'?'offline-boss':valley.data.stage==='rage'?'offline-rage':'offline');return;}
     enableAudio();
     if(name==='left'||name==='right')pressed.add(name);
-    else if(name==='dive'){pressed.add('down');valley.act('dive');}
-    else if(name==='strong')valley.act('attack',true);
+    else if(name==='dive'){iaido.cancel(valley.data.hero);pressed.add('down');valley.act('dive');}
+    else if(name==='attack'&&iaido.single&&!pressed.has('down'))iaido.begin(valley.data.hero);
+    else if(name==='strong'){iaido.cancel(valley.data.hero);valley.act('attack',true)}
     else valley.act(name);
   }
   function up(e){
     if(!active())return;
     const name=actions[e.code];
+    if(e.code==='KeyJ'&&iaido.release(valley.data.hero,tone))valley.act('attack');
     pressed.delete(name);
     if(name==='dive')pressed.delete('down');
   }
@@ -64,6 +66,9 @@ const networkControls=(()=>{
       a.hazards.some(o=>close(o.x,o.h+o.height/2,65,58)) ||
       ['story','defeat'].includes(a.stage);
     const key=e.pointerType==='mouse'||focus?'attack':'jump';
+    if(iaido.single&&valley.isBattle()&&key==='attack'&&e.button===0&&!pressed.has('down')){
+      iaido.begin(q,u<q.x?-1:1);pointers.set(e.pointerId,{key:'iaido',x,y});return
+    }
     pointers.set(e.pointerId,{key,start:gameTime,x,y,hard:e.button===2||e.pressure>=.67});
   }
   function charge(){
@@ -104,6 +109,12 @@ const networkControls=(()=>{
     const f=pointers.get(e.pointerId);
     if(!f)return;
     pointers.delete(e.pointerId);
+    if(f.key==='iaido'){
+      const q=valley.data.hero,dir=q.iai?.face;
+      if(e.type!=='pointerup')iaido.cancel(q);
+      else if(iaido.release(q,tone))valley.act('attack',false,q.x+dir*120);
+      return
+    }
     if(f.key==='attack')valley.data.charge=null;
     if(f.key==='attack'&&e.type==='pointerup'){
       valley.act('attack',f.hard||gameTime-f.start>=.30);

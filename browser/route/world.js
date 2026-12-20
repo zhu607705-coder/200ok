@@ -209,7 +209,7 @@ function createFight(number, image, options={}){
     let landing;
     if(a.vy>=0){
       for(const b of g.platforms){
-        if(a.drop>0&&b.id!=='floor')continue;
+        if(a.drop>0&&b.id!=='floor'&&b.id!=='typed')continue;
         if(a.x<b.x-10||a.x>b.x+b.w+10)continue;
         if((y0>b.y+.5&&b.id!=='floor')||a.y<b.y)continue;
         if(!landing||b.y<landing.y)landing=b;
@@ -226,10 +226,10 @@ function createFight(number, image, options={}){
     const up=p.slashStyle==='slashUp';
     const active=p.slash>0&&!p.struck&&!p.dive&&p.attackAge>=.025&&p.attackAge<=.135;
     const facing=(e.x-p.x)*p.face>=-15;
-    const inReach=up?dist<54&&dy>=-109&&dy<=15:align&&dist<109&&facing;
+    const inReach=up?dist<54&&dy>=-109&&dy<=15:align&&dist<109+40*iaido.bonus(p)&&facing;
     if(active&&inReach){
       p.struck=true;
-      if(hit(e,2*g.power,p.face*(up?82:240),up?-345:-188,'blade')&&!p.on&&p.vy>0)
+      if(hit(e,(iaido.bonus(p)===1?4:2)*g.power,p.face*(up?82:240),up?-345:-188,'blade')&&!p.on&&p.vy>0)
         p.vy*=.57;
     }
     if(p.dive&&p.vy>0&&dist<47&&dy<=64&&dy>=-5&&hit(e,3*g.power,p.face*177,-140,'plunge')){

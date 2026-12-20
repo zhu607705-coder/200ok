@@ -166,7 +166,7 @@ function surfaces(x=player.x) {
     {id:'search',x:W/2,y:layout.searchTop,w:layout.width-layout.searchHeight*.55}
   ];
   for(const t of tiles){
-    if(t.phase==='returning'||t.phase==='docking')continue;
+    if(t.phase==='returning'||t.phase==='docking'||(t.phase==='attached'&&tabFrame.hidden(t.id)))continue;
     if(t.phase==='docked'){
       result.push(dockedSurface(t.id));
       continue;
@@ -413,20 +413,22 @@ function sweepTiles(){
   }
   if(player.cast>.208)return;
   const s=actorScale(),{dir,up,hit}=tileCut;
-  const cx=player.x+(up?0:dir*47*s),cy=player.y-(up?76:35)*s;
+  const extension=iaido.bonus(player)*27;
+  const cx=player.x+(up?0:dir*(47+extension)*s),cy=player.y-(up?76:35)*s;
   let hitAny=false;
   for(const tile of tiles){
-    if(hit.has(tile.id)||tile.phase!=='attached'&&!loose(tile))continue;
+    if((tile.phase==='attached'&&tabFrame.hidden(tile.id))||hit.has(tile.id)||tile.phase!=='attached'&&!loose(tile))continue;
     const r=tile.phase==='attached'?(tile.halfW??(tile.id<6?layout.radius:16)):dropRadius();
     const rh=tile.phase==='attached'?(tile.halfH??(tile.id<6?layout.radius:16)):dropRadius();
     const dx=Math.max(0,Math.abs(tile.x-cx)-r),dy=Math.max(0,Math.abs(tile.y-cy)-rh);
-    if(Math.hypot(dx/(up?38:44),dy/(up?40:36))>s)continue;
+    if(Math.hypot(dx/(up?38:44+extension),dy/(up?40:36))>s)continue;
     if(tile.phase==='attached'&&!tileCut.saved){checkpoint();tileCut.saved=true}
     hit.add(tile.id);
     if(!hitAny)bladeFx.emit('hit',clamp(cx,tile.x-r,tile.x+r),clamp(cy,tile.y-rh,tile.y+rh),dir,up?-Math.PI/2:-.28);
     if(tile.phase==='attached'){
       hitAny=true;
-      detachTile(tile,(Math.sign(tile.x-player.x)||player.face)*110*s,-95*s);
+      if(tile.id===17)tabFrame.strike(tile,cx);
+      else detachTile(tile,(Math.sign(tile.x-player.x)||player.face)*110*s,-95*s);
     }else if(loose(tile)){
       const b=bodies.get(tile.id);
       if(b){
@@ -524,6 +526,7 @@ function flyHome(t){
   t.spin*=.85;
   if(k<1)return;
   const i=tiles.indexOf(t);
+  if(t.strip)delete player.frameDamage;
   if(home)tiles[i]={...home,phase:'attached',vx:0,vy:0,spin:0};
   else tiles.splice(i,1);
   tone(470,880,.13);
@@ -581,12 +584,18 @@ function updateWaves(){
         return false;
       }
     }else if(!w.undo){
-      const tile=tiles.find(t=>t.phase==='attached' &&
+      if(w.aim===17&&w.y<=tabFrame.height()+2){
+        const title=tiles.find(t=>t.id===17);
+        if(title)tabFrame.strike(title,clamp(w.x,0,W));
+        bladeFx.end(w);return false;
+      }
+      const tile=tiles.find(t=>t.phase==='attached' && !tabFrame.hidden(t.id) &&
         (w.aim===null||w.aim===t.id) &&
         Math.abs(w.x-t.x)<(t.halfW??(t.id<6?layout.radius:12))+10 &&
         Math.abs(w.y-t.y)<(t.halfH??(t.id<6?layout.radius:12))+10);
       if(tile){
-        detachTile(tile,w.vx*(w.power>.5?.17:.028),-Math.min(115,Math.abs(w.vy)*.15));
+        if(tile.id===17)tabFrame.strike(tile,w.x);
+        else detachTile(tile,w.vx*(w.power>.5?.17:.028),-Math.min(115,Math.abs(w.vy)*.15));
         bladeFx.end(w);
         return false;
       }
@@ -601,7 +610,7 @@ function updateWaves(){
 }
 function tick(){
   if(boss?.hitstop>0){boss.hitstop--;return}
-  gameTime+=dt;
+  gameTime+=dt;iaido.tick(player,tone);
   updateTouch();
   bladeFx.step();
   player.winding=bladeFx.power();

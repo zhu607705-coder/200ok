@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const url=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../prologue.html')).href;
-async function finishCoupon(p,side='left',expectedModel='大米 R71'){
+async function finishCoupon(p,side='left',expectedModel='大米 R71',variant='classic'){
  const errors=[];p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
  const state=frames=>p.evaluate(n=>{advanceTime(n*1000/60);return JSON.parse(render_game_to_text())},frames??0);
  let s=await state(180);
@@ -50,9 +50,15 @@ async function finishCoupon(p,side='left',expectedModel='大米 R71'){
  assert.equal((await state()).coupon.phase,'login');
  assert(await p.getByText('走到顶部确认，不读取账号信息').isVisible());
  if(process.env.SHOTS&&side==='left')await p.screenshot({path:path.join(process.env.SHOTS,'coupon-login-preview.png')});
+ await p.locator('[data-variant="'+variant+'"]').click();
  await p.getByRole('button',{name:'进入扫码区'}).click();
  let m=(await state(47)).coupon.maze;
+ const mirrored=variant==='mirror';
  const kb=p.keyboard;
+ assert.equal(m.variant,variant);
+ assert.equal(m.x,(mirrored?29:12)*44);
+ const horizontal=key=>mirrored?(key==='a'?'d':'a'):key;
+ const column=x=>mirrored?41-x:x;
  let held='';
  async function steer(key){
   if(key===held)return;
@@ -70,13 +76,13 @@ async function finishCoupon(p,side='left',expectedModel='大米 R71'){
  }
  const left=side==='left',unit=44;
  async function climb(x,row){
-  await atX(x*unit);
+  await atX(column(x)*unit);
   const goal=row*unit;
   for(let i=0;i<18&&!m.done&&m.y>goal;i++){
    if(!m.ground)throw Error('air '+JSON.stringify(m));
    const wallRoute=m.y-goal>4*unit;
    await kb.press('Space');await step(14);
-   if(wallRoute)await steer('d');
+   if(wallRoute)await steer(horizontal('d'));
    for(let j=0;j<180&&!m.done&&!m.ground;j++){
     if(m.y<=goal){await steer('');}
     else if(wallRoute&&m.wall&&m.wall!==m.lastWall){
@@ -90,30 +96,38 @@ async function finishCoupon(p,side='left',expectedModel='大米 R71'){
   }
   if(!m.done&&m.y!==goal)throw Error('climb '+x+','+row+' '+JSON.stringify(m));
  }
- await climb(12,38);
+ const collect=async count=>{
+   if(!process.env.MAZE_COLLECT)return;
+   await atX(column([12,left?9:18,left?11:25][count-1])*unit);
+   await kb.down('j');await step(30);await kb.up('j');
+   assert.equal(m.exploration.collected,count,'fragment '+count);
+ };
+ await climb(12,38);await collect(1);
  if(left){
-  await climb(9,29);await climb(9,25);await climb(15,21);
+  await climb(9,29);await collect(2);await climb(9,25);await climb(15,21);
  }else{
-  await climb(18,32);await climb(26,27);await climb(20,21);
+  await climb(18,32);await collect(2);await climb(26,27);await climb(20,21);
  }
- await atX(20*unit);
+ await atX(column(20)*unit);
  assert(m.saved&&m.visited>10);
  if(process.env.SHOTS&&left)await p.screenshot({path:path.join(process.env.SHOTS,'coupon-maze-preview.png')});
  await kb.press('s');await step(12);assert(m.y>21*unit);
  await p.locator('[data-reset]').click();await step(3);
  assert.equal(m.y,21*unit);
  if(left){
-  await climb(11,17);await climb(11,12);await climb(20,6);
+  await climb(11,17);await collect(3);await climb(11,12);await climb(20,6);
  }else{
-  await climb(25,16);await climb(25,13);await climb(29,6);
+  await climb(25,16);await collect(3);await climb(25,13);await climb(29,6);
  }
  await climb(29,1);
  console.log(side,m);
- assert(m.done&&m.doubleJumps&&m.wallJumps&&m.branches.includes(side));
+ if(variant==='spring')assert(m.bounces>0);
+ assert(m.done&&m.doubleJumps&&m.wallJumps&&m.branches.includes(mirrored?(left?'right':'left'):side));
  await steer('');
  assert.equal((await state(85)).coupon.phase,'done');
  const answer=desk.locator('.coupon-answer');
  assert((await answer.innerText()).includes(expectedModel));
+ if(process.env.MAZE_COLLECT)assert.match(await answer.innerText(),/噪点已还原/);
  assert(await desk.locator('[data-next]').evaluate(b=>{
   const panel=b.closest('.db-messages').getBoundingClientRect();
   const rect=b.getBoundingClientRect();
@@ -152,12 +166,12 @@ async function checkTouch(browser){
 if(require.main===module)(async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{
-  for(const side of ['left','right']){
+  for(const variant of ['classic','mirror','spring'])for(const side of ['left','right']){
    const p=await browser.newPage({viewport:{width:1280,height:720},offline:url.startsWith('file:')});
    await p.clock.install();
    await p.clock.pauseAt(new Date(Date.now()+500));
    await p.goto(url+'#coupon');
-   await finishCoupon(p,side);
+   await finishCoupon(p,side,undefined,variant);
    await p.close();
   }
   await checkTouch(browser);

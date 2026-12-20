@@ -44,7 +44,10 @@ function createMarshalArt(g,s,moves){
     const second=s.phase===2;
     const ink=second?'#25203c':'#202839',edge=second?'#b496fb':'#ff8755';
     const lit=e.hurt>0&&!ghost?'#fff4de':edge;
-    const lean=down?10:striking?11:charge*5;
+    const chase=s.mode==='approach'&&!down;
+    const recoil=clamp((e.hurt||0)/.11,0,1);
+    const stride=chase?Math.sin(t*19):0;
+    const lean=down?10:(striking?11:chase?8:-charge*6)-recoil*10;
     const dip=down?18:striking?9:charge*5+1.6*Math.sin(t*3.2);
     c.save();c.translate(x,y);c.scale(dir,1);
     if(!ghost){
@@ -53,14 +56,14 @@ function createMarshalArt(g,s,moves){
     }
     // Two different knee lines keep a broken guard visibly lower.
     for(const k of [-1,1]){
-      const knee=k*(down?18:11)+lean*.37,foot=k*(striking?24:17);
+      const knee=k*(down?18:11)+lean*.37,foot=k*(striking?24:17)+k*stride*11;
       line(k*6,-32+dip,knee,-17+dip*.43,'#0d1424',10);
       line(knee,-17+dip*.43,foot,-3,ink,9);
       line(foot-3,-3,foot+8,-3,navy,6);
       line(knee+2,-17+dip*.43,foot+3,-6,k===1?lit:'#7b8190',2);
     }
     c.translate(lean,-39+dip);
-    c.rotate(down?.35:striking?.23:-.04);
+    c.rotate((down?.35:striking?.23:chase?.18:-.04)-recoil*.19);
     // Chequered pennant flutters from the back of the racing suit.
     for(let i=0;i<9;i++){
       const dy=Math.sin(t*8-.8*i)*2.1+(down?1.6:-.24)*i;
@@ -91,9 +94,7 @@ function createMarshalArt(g,s,moves){
     const length=striking?82:charge?64:47;
     line(0,-1,17,6,navy,9);line(15,5,21,3,lit,6);
     c.translate(21,3);c.rotate(angle);
-    line(-9,0,length,0,navy,8);line(0,-2,length,-2,lit,3.8);
-    line(4,-8,4,7,'#e8ceb1',3);
-    line(length-16,0,length,0,white,1.6);
+    asciiSword(length,t,{attack:striking,night:g.dark,back:second});
     if(charge)glow(length,0,9+charge*10,guardColor()+'ca');
     c.restore();
     if(!ghost&&s.move==='riposte'&&(s.mode==='approach'||s.mode==='tell')){

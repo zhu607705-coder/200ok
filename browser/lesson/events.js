@@ -23,6 +23,14 @@ const feedStories=[
  ['置顶','击碎封印，修复置顶信息','pin',1,2,9, 'finalhit'],
 ].map(([category,title,key,goal,art,seconds,preview],i)=>({category,title,key,goal,art,seconds,preview,index:i+1}));
 // Main story and the timed archive share physics, not checkpoint or timer rules.
+// Telegraph, crossing and optional false start, in frames at 60 Hz.
+const cheeseRuns=[
+ {name:'慢刀',wait:38,roll:72},
+ {name:'快刀',wait:28,roll:34},
+ {name:'虚晃',wait:53,roll:40,fake:true},
+ {name:'慢刀',wait:24,roll:82},
+ {name:'快刀',wait:27,roll:30}
+];
 const mainFeedStories=[
  ['交通','末班地铁二次开门，晚到乘客赶上列车','train',144,1],
  ['交通','鸵鸟闯上高速，交警护送它过街','signal',1,5],
@@ -32,12 +40,13 @@ const mainFeedStories=[
  ['文化','图书馆收到逾期一百五十年的还书','dive',1,6],
  ['城市','雕像头顶的路锥，今天又回来了','relay',1,3],
  ['科技','双城重新连线，哪一边才是真画面','bug',1,4,12],
- ['体育','追着一块奶酪滚下山坡','hurdle',1,1],
+ ['体育','追着一块奶酪滚下山坡','hurdle',cheeseRuns.length,1],
  ['直播','演练音频误播，空间站紧急澄清','repeat',1,5],
  ['出行','无人出租车深夜鸣笛，车库响成一片','pulse',2,1],
- ['置顶','年度词汇揭晓，谁让大脑刷到宕机','bug',3,4,20]
+ ['置顶','年度热词揭晓，谁让大脑刷到宕机','bug',3,4,20]
 ].map(([category,title,key,goal,art,rival],i)=>({category,title,key,goal,art,rival,index:i+1}));
-const catMemes=[['先闻一下','=^.^='],['等一下','=o.o='],['不对劲','=O.O='],['愣住了','=0_0='],['谁的脚','=?!?=']];
+// Caption and pose time (seconds) for each falling snapshot.
+const catMemes=[['先闻一下',0],['舔一口',.22],['等一下',1.36],['愣住了',1.98],['谁的脚',2.98]];
 const catLanes=[-.29,.27,-.21,.32,0];
 const mainFeedSave='200ok.toutiao.checkpoint.v1';
 function storiesFor(main){return main?mainFeedStories:feedStories}
@@ -128,6 +137,7 @@ function feedLanding(card,hammer){
   f.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
   level.tipTime=0;dispatch('feed-event',{card:card.index,key});
   if(key==='express'||key==='duelist')crossings.prepare(f.event,card);
+  if(f.main&&key==='hurdle')startCheese(f.event,card,0);
   if(key==='relay')f.event.lane=f.main?1:deliveryOrder[0];
   if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-Math.floor(f.cleared/chapterSize)*.014});
   if(key==='catch')Object.assign(f.event,{target:f.main?catLanes[0]:-.31,fall:0});
@@ -154,6 +164,7 @@ function feedLanding(card,hammer){
  e.jumped=false
 }
 function feedHint(){
+ if(iaido.shown(player.iai)&&player.iai.phase!=='cut')return player.iai.phase==='ready'?'[居合] 已蓄满 · 松开拔刀':'[居合] 蓄力中 · 松开拔刀';
  const f=level.feed,e=f.event,story=currentStory(f);
  if(f.depart)return '二段跳 · 跳起后在空中再按一次空格，落到试驾链接';
  if(f.main&&!e&&story?.rival===20&&player.on==='card12')return '[下劈] 跳起后按 S + J，打开置顶封印';
@@ -182,7 +193,7 @@ function feedHint(){
   case 'pin':return layout.touch?'[最后一击] 上推跳起，再下推砸碎置顶':'[最后一击] 跳起后 S + 攻击，砸碎置顶';
   case 'pulse':return e.retry?'[补刀] 现在再挥一刀'+tally:'[节拍] 指针进入绿色区时挥剑'+tally;
   case 'express':case 'duelist':return crossings.hint(e);
-  case 'hurdle':return '[跳跃] 红线扫过时保持腾空'+tally;
+  case 'hurdle':return (f.main?'[跳跃] 跳过滚来的奶酪，留心变速':'[跳跃] 红线扫过时保持腾空')+tally;
  }
 }
 function updateFeedClock(){
@@ -237,6 +248,36 @@ function crossingStep(e,on,here){
  if(passed||inside)e.target*=-1;
  if(passed)credit(e);
  if(level.feed.event)tone(680,960,.12);
+}
+function startCheese(e,card,pass){
+ const direction=pass%2?-1:1;
+ Object.assign(e,{pass,direction,sweep:-direction*.59,run:0,checked:false,good:false,
+  previousX:(player.x-card.x)/card.w});
+}
+function rollCheese(e,card,here){
+ const plan=cheeseRuns[e.pass%cheeseRuns.length],d=e.direction;
+ const before=e.sweep,previous=e.previousX;
+ e.previousX=here;
+ const elapsed=++e.run-plan.wait;
+ if(elapsed<=0){
+  // A short wind-up rocks the wheel without entering the playable lane.
+  e.sweep=d*(-.59+(plan.fake ? .105 : .024)*Math.sin(Math.PI*e.run/plan.wait)**2);
+  if(elapsed===-12)tone(440,plan.roll<45?1140:620,.09);
+  return
+ }
+ const u=elapsed/plan.roll;
+ e.sweep=d*(1.18*u-.59);
+ if(elapsed===1)tone(650,120,plan.roll/230,.01,.04,'triangle');
+ // Meet the moving player once, including when both cross between frames.
+ if(!e.checked&&(previous-before)*d>=0&&(here-e.sweep)*d<=0&&Math.abs(here)<=.54){
+  e.checked=true;
+  e.good=e.jumped&&player.y<card.y-21*layout.scale;
+  if(!e.good){e.warning=24;tone(270,80,.15)}
+ }
+ if(u>=1){
+  if(e.good)credit(e);
+  if(level.feed.event===e)startCheese(e,card,e.pass+1)
+ }
 }
 function tickEvent(){
  const f=level.feed,e=f.event;
@@ -333,6 +374,7 @@ function tickEvent(){
   }
   case 'express':case 'duelist':crossings.step(e,card,on,here);break;
   case 'hurdle':{
+   if(f.main){rollCheese(e,card,here);break}
    const period=132-tier*9;
    const elapsed=e.age%period;
    const sign=Math.floor(e.age/period)%2?-1:1;

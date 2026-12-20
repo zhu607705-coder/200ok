@@ -7,7 +7,7 @@ routeStage(3,()=>{
     answer:'有个回声在模仿你的落点。选一个追问，我来铺路。',
     tint:'#4e62d8',stageLabel:'复写落点',caption:'',target:null,
     remaining:0,opened:0,charging:false,interrupts:0,casts:0,won:false};
-  let ui,links,fire=1,warning='',until=0,flash=false;
+  let draft,ui,links,fire=1,warning='',until=0,flash=false;
   const touch=()=>navigator.maxTouchPoints>0||W<650;
   const linked=()=>links.filter(l=>l.linked);
   const nearStop=p=>Math.hypot(p.x-1145,p.y-605)<=123;
@@ -110,7 +110,7 @@ routeStage(3,()=>{
     const dy=s.opened?455:324+Math.sin(g.t*1.76)*40;
     e.x+=(dx-e.x)*dt*6;e.y+=(dy-e.y)*dt*6;
     if(s.route===-1)return;
-    if(!s.traced&&s.platforms.some(b=>b.id===p.on)){
+    if(!s.traced&&(p.on==='typed'||s.platforms.some(b=>b.id===p.on))){
       s.traced=true;g.fx(p.x,p.y,'#148b9e');g.sound(755);
       note(g,touch()?'已定位回声。点「波」远攻，或靠近后点「斩」。':'已定位回声。按 K 发波，或靠近后按 J 攻击。',2);
     }
@@ -142,6 +142,7 @@ routeStage(3,()=>{
     if(s.won)return touch()?'点现场录像前往抖音':'点击现场录像或按 Enter 前往抖音';
     if(until>g.t)return warning;
     if(s.route===-1)return '选一个技能或输入问题，追踪第二次点击';
+    if(!s.traced&&draft.has())return touch()?'点 ↓ 落到你写的字上':'按 S 落到字块上，按 E 编辑，退格拆字';
     if(touch()){
       if(!s.traced)return '点 ↓ 穿过回复，落在刚生成的平台上';
       if(s.charging)return nearStop(g.p)?'点红色方块停止生成':'移动到输入框右下角，点红色方块打断回声';
@@ -158,7 +159,8 @@ routeStage(3,()=>{
     workspace:true,spawn:{x:640,y:200,on:'reply'},
     init(g){
       Object.assign(g.e,{x:1000,y:324,radius:42,on:null});
-      ui=g.echo=mountEchoWorkspace(g,{state:s,prompts,ask:(text,i)=>ask(g,text,i),next:()=>{if(s.won)g.nextStation=4}});
+      draft=createTypeBridge(g,s);
+      ui=g.echo=mountEchoWorkspace(g,{state:s,draft,prompts,ask:(text,i)=>ask(g,text,i),next:()=>{if(s.won)g.nextStation=4}});
       links=ui.links;
       g.askEcho=(text,route)=>ask(g,text,route);
       g.takeLog=({first,interval,paint,car})=>{
@@ -168,7 +170,7 @@ routeStage(3,()=>{
     },
     leave(){ui.destroy()},
     build(g){
-      stream();
+      stream();draft.build();
       if(s.route===-1)g.platform('landing',337,200,440,8);
       g.platform('question',856,103,324,41);
       g.platform('reply',337,200,Math.max(s.width,340),34);
@@ -219,7 +221,7 @@ routeStage(3,()=>{
       if(s.won){s.stageLabel='已清除';s.tint='#078875';s.opened=0;g.bullets=[]}
     },
     draw(g){
-      s.caption=caption(g);ui.render(s);if(!ui.home)drawEcho(g,s,links);
+      s.caption=caption(g);ui.render(s);draft.draw();if(!ui.home)drawEcho(g,s,links);
     },
     status(){
       return {...s,links:linked().map(l=>l.id),broken:links.filter(l=>l.broken).map(l=>l.id),editing:ui.editing()};

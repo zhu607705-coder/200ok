@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="960" viewBox="0 0 240 240">
+  <title>都柏林 · 利菲河上的半便士桥与四法院</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#208299"/><stop offset=".54" stop-color="#85d6c8"/><stop offset="1" stop-color="#ffe4a5"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#145766"/><stop offset=".45" stop-color="#259c99"/><stop offset="1" stop-color="#09556e"/>
+    </linearGradient>
+    <linearGradient id="copper">
+      <stop stop-color="#177873"/><stop offset=".47" stop-color="#0b5b60"/><stop offset="1" stop-color="#123a4a"/>
+    </linearGradient>
+    <g id="house">
+      <path fill="currentColor" d="M0 0h27v59H0z"/>
+      <path fill="#223f50" d="M-1 2l4-9h3v-7h5v7h11l6 9zM0 43h27v16H0z"/>
+      <path stroke="#f9d59e" stroke-width="4" stroke-dasharray="7 5" d="M6 8v31M14 8v31M22 8v31"/>
+      <path stroke="#ffd88e" stroke-width="5" d="M6 48v8m14-8v8"/>
+    </g>
+    <g id="light" stroke-linejoin="round">
+      <path fill="#133b49" d="M-4 1v-5h2v-17l-3-3v-5h-3l7-5 1-5 1 5 7 5H5v5l-3 3v17h2v5z"/>
+      <path fill="#ffefab" d="M-3-28h6l-1 5h-4z"/>
+    </g>
+    <g id="bird" fill="none" stroke="#16495b" stroke-width="2.5" stroke-linecap="round">
+      <path d="M0 0q6-1 10 4q3-6 10-7"/>
+    </g>
+    <pattern id="railing" width="10" height="12" patternUnits="userSpaceOnUse">
+      <path stroke="#fff5dc" stroke-width="2" d="M2 0v12M7 0v12"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h240v166H0z"/>
+  <circle cx="54" cy="58" r="33" fill="#ffedb0"/>
+  <path fill="#fff9d7" d="M0 60h18q5-11 16-6q5-4 14 3l23 4H0zM160 43h18q10-11 20-6q12-17 27-3q6-4 15-1v10zM107 72l39-4q8-7 15-1q17-10 24 1l40 4z"/>
+  <use xlink:href="#bird" x="112" y="28"/><use xlink:href="#bird" transform="translate(141 40) scale(.68)"/>
+  <path fill="#448788" d="M0 91h22V77h14v16h12v-7h8v24h68V86h13v7h14V72h5l4-21 4 21h4v18h20V80h8v25h18V88h26v51H0Z"/>
+  <!-- Oxidised copper dome, drum and portico of the Four Courts. -->
+  <path fill="#203f4c" d="M75 55l3-9 2-14 2 14 3 9z"/>
+  <path fill="#eed5a4" d="M48 88h64v51H48z"/>
+  <path fill="#234854" d="M53 91h54v28H53z"/>
+  <path fill="url(#copper)" d="M46 85h4q2-29 30-32q27 2 30 32h4v6H46z"/>
+  <path fill="none" stroke="#62bc9f" stroke-width="2" d="M57 83q4-24 21-29M70 83q0-19 9-29M89 83q0-19-8-29"/>
+  <path fill="#fff1c6" d="M45 87h70v4H45zm7 6h5v16h-5zm10 0h5v16h-5zm11 0h5v16h-5zm11 0h5v16h-5zm11 0h5v16h-5zm10 0h4v16h-4z"/>
+  <path fill="#c6b694" d="M28 116h108v34H28z"/>
+  <path fill="#31525c" d="M26 112h109v6H26zM50 119h60v21H50z"/>
+  <path fill="#fff0c8" d="M43 119l37-16 36 16zM51 120h5v19h-5zm11 0h5v19h-5zm10 0h5v19h-5zm11 0h5v19h-5zm11 0h5v19h-5zm10 0h5v19h-5z"/>
+  <path fill="#947756" d="M62 115l18-8 18 8z"/>
+  <use xlink:href="#house" x="-9" y="93" color="#ad5742"/>
+  <use xlink:href="#house" x="18" y="103" color="#e9ac53"/>
+  <use xlink:href="#house" x="113" y="99" color="#bd5537"/>
+  <use xlink:href="#house" x="140" y="106" color="#c18146"/>
+  <use xlink:href="#house" x="167" y="92" color="#a84231"/>
+  <use xlink:href="#house" x="194" y="98" color="#eb9943"/>
+  <use xlink:href="#house" x="221" y="86" color="#a9432e"/>
+  <path fill="#0d434d" d="M0 139h240v32H0z"/>
+  <path fill="url(#water)" d="M0 157h240v83H0z"/>
+  <path fill="#73d7bb" d="M14 166h134l-68 4H22zm61 9h56l-9 3H68zm39 13h106l-18 3h-98zM0 217l67-3 26 3-93 3zm138-13h49l-4 3h-58zm39 25 63-4v5z"/>
+  <path fill="#ffcb78" d="M50 171h34l-4 3H43zm-8 11h52l-15 4H35zm12 10h20l-2 3H48zm105-22h34l-6 4h-24zm-8 9h22v3h-28zM52 213l37-3-7 4z"/>
+  <path fill="#0a4557" d="M0 180l45 8-21 2 24 10-33-1 20 9-35-3zm240-5-44 8 21 3-23 8 19 3-37 4 32 3-10 5 42-7z"/>
+  <!-- Single-span cast iron bridge. -->
+  <path fill="#103b4c" d="M0 155Q120 87 240 155v45Q120 99 0 200z"/>
+  <path fill="url(#railing)" d="M0 151Q120 82 240 151v16Q120 94 0 167z"/>
+  <path fill="none" stroke="#fff7dc" d="M-3 153Q120 80 243 153" stroke-width="3.5"/>
+  <path fill="none" stroke="#fff6da" stroke-width="6" d="M-4 168Q120 89 244 168M-4 193Q120 92 244 193"/>
+  <path fill="none" stroke="#c0dbcf" stroke-width="3.5" d="M0 189.8 10 159.6 20 175.3 30 149.3 40 163.5 50 141.1 60 154.3 70 134.9 80 147.8 90 130.8 100 143.8 110 128.8 120 142.5 130 128.8 140 143.8 150 130.8 160 147.8 170 134.9 180 154.3 190 141.1 200 163.5 210 149.3 220 175.3 230 159.6 240 189.8"/>
+  <use xlink:href="#light" x="40" y="132"/><use xlink:href="#light" x="120" y="117"/><use xlink:href="#light" x="200" y="132"/>
+  <path fill="#fff6d6" d="M92 200q18 2 26 8q7 0 4-9q-2-11 6-10l4 4h-6q-1 2 1 8q3 11-11 12q-17-1-24-13z"/>
+  <path stroke="#9cdbca" stroke-width="2" stroke-linecap="round" d="M82 215h50m-31 5h19m25-4h17m-138 9h20"/>
+</svg>

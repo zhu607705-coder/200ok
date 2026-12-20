@@ -389,7 +389,7 @@ function drawFx(g){
       for(let i=0;i<(calm.matches?2:7);i++){
         const th=a+(rand()-.5)*1.15;
         spray(x/z+dir*21*Math.cos(th),y/z+21*Math.sin(th),
-          dir*6*Math.cos(th),6*Math.sin(th),5+i*.7,cool,0,'+/-·',9);
+          dir*6*Math.cos(th),6*Math.sin(th),5+i*.7,['#401529','#f51a32','#f09915'],0,'+#/=x',9);
       }
       return;
     }

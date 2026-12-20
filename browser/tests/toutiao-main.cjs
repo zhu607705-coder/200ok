@@ -48,6 +48,16 @@ async function climbMain(p,width,height,verifyResume=true){
   }
   assert(f.event,JSON.stringify({card:i,cleared:f.cleared,on:a.on,frame:s.frame}));
   const kind=f.event.key;
+  if(i===9){
+   assert.equal(kind,'hurdle');
+   assert.equal(f.event.goal,5);
+   // First let one pass without jumping.
+   await step(30);
+   await shot('cheese');
+   while(f.event?.pass===0&&f.event.age<150)await step(2);
+   assert.equal(f.event.pass,1);assert.equal(f.event.count,0);
+  }
+  const directions=[],speeds=new Set();
   if(i===5){
    assert.equal(kind,'catch');
    assert.equal(f.event.goal,5);
@@ -57,6 +67,8 @@ async function climbMain(p,width,height,verifyResume=true){
   }
   for(let guard=0;f.cleared<i&&!f.lost&&guard<240;guard++){
    const e=f.event;
+   if(i===8&&guard===0)await shot('cities');
+   if(i===12&&guard===2)await shot('ranking');
    if(kind==='raccoon'){
     await kb.press('e');await step(180);
    }else if(kind==='train')await step(160);
@@ -70,7 +82,17 @@ async function climbMain(p,width,height,verifyResume=true){
     if(Math.abs(e.zone-e.marker)<.053&&!e.glow)await slash(card.x+35);
     else await step(4)
    }else if(kind==='hurdle'){
-    if(Math.abs(e.sweep)<.31&&!e.checked&&a.on){await kb.press('Space');await step(45)}
+    if(directions.length<e.pass)directions.push(e.direction);
+    if(e.pass===2){
+     assert.equal(e.count,1);
+     await step(4);continue
+    }
+    if(e.pass===3)assert.equal(e.count,1,'miss keeps earlier clears');
+    if(Math.abs(e.sweep)<.31&&!e.checked&&a.on){
+     const start=e.sweep;await kb.press('Space');await step(2);
+     speeds.add(Math.round(100*Math.abs(f.event.sweep-start)));
+     await step(43)
+    }
     else await step(4)
    }else if(kind==='bug'){
     const b=f.bugs.find(b=>b.index===i);
@@ -81,6 +103,10 @@ async function climbMain(p,width,height,verifyResume=true){
     else if(b.phase==='leap'&&b.frames-b.age<=6){await kb.press('Space');await step(27)}
     else await step(3)
    }else throw Error(kind);
+  }
+  if(i===9){
+   assert.deepEqual(directions,[-1,1,-1,1,-1,1]);
+   assert(speeds.size>=2,'fast and slow crossings');
   }
   console.log(width,'card',i,kind,'cleared',f.cleared,'hp',a.hp);
   assert.equal(f.cleared,i,JSON.stringify({event:f.event,x:a.x,on:a.on,boss:f.bugs.find(b=>b.index===i)}));
@@ -107,8 +133,8 @@ if(require.main===module)(async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{
   const url=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../prologue.html')).href;
-  for(const [width,height] of [[1280,720],[390,844]]){
-   const page=await browser.newPage({viewport:{width,height},hasTouch:width<600,isMobile:width<600,offline:url.startsWith('file:')});
+  for(const [width,height] of [[1280,720],[390,844],[844,390]]){
+   const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,isMobile:width<1000,offline:url.startsWith('file:')});
    await page.goto(url+'#level1');
    await climbMain(page,width,height);
    await page.close();

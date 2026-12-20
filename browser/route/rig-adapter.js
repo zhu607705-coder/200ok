@@ -34,10 +34,10 @@ const arenaRig=(()=>{
     else a.hitPose=null;
     cursorV13.step(a);
   }
-  function drawOn(ctx,a,dark){
+  function drawOn(ctx,a,dark,alpha=1){
     lightInk=dark;
     const sc=a.scale??(a.y<85?.62:.8);
-    cursorV13.render(ctx,a,1,false,sc);
+    cursorV13.render(ctx,a,alpha,false,sc);
   }
   function draw(a,dark){drawOn(c,a,dark)}
   function drawGhost(a,dark,alpha=.35){
