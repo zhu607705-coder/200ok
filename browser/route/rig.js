@@ -181,6 +181,7 @@ function cloakOutline({ lean, compression, spread, lift, running }) {
   return corners.map(([x,y]) => [x - y / 13 * lean, y * compression]);
 }
 
+const cellKey=(x,y)=>(x+64)*131072+Math.round((y+64)*1024);
 function drawSegment(a, b, radius, shade, grid) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
@@ -188,7 +189,7 @@ function drawSegment(a, b, radius, shade, grid) {
   for (let y = Math.floor(Math.min(a[1], b[1]) - radius); y <= Math.ceil(Math.max(a[1], b[1]) + radius); y++) {
     for (let x = Math.floor(Math.min(a[0], b[0]) - radius); x <= Math.ceil(Math.max(a[0], b[0]) + radius); x++) {
       const t = lengthSquared ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / lengthSquared)) : 0;
-      if (Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) <= radius) grid.set(x + "," + y, {x,y,shade});
+      if (Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) <= radius) grid.set(cellKey(x, y), {x,y,shade});
     }
   }
 }
@@ -263,13 +264,17 @@ function makeGlyphFrame(pose) {
       }
       if (!shade) continue;
       const row = y + pose.base;
-      grid.set(x + "," + row, {x, y:row, shade});
+      grid.set(cellKey(x, row), {x, y:row, shade});
     }
   }
-  return [...grid.values()].map(cell => ({
-    ...cell,
-    edge: [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => !grid.has((cell.x + dx) + "," + (cell.y + dy)))
-  }));
+  const out = [];
+  for (const cell of grid.values()) {
+    const cx = cell.x, cy = cell.y;
+    const edge = !grid.has(cellKey(cx + 1, cy)) || !grid.has(cellKey(cx - 1, cy)) ||
+      !grid.has(cellKey(cx, cy + 1)) || !grid.has(cellKey(cx, cy - 1));
+    out.push({ x:cx, y:cy, shade:cell.shade, edge });
+  }
+  return out;
 }
 
 const shapes=Object.fromEntries(Object.keys(poses).map(name=>[name,[]]));
@@ -378,6 +383,10 @@ function step(p){
    spray(tail.x,tail.y,-p.face*(.3+run*.8),-.3-rand()*.4,28+rand()*18,p.id===1?mist:warm,-.005,'~:;.+',10);
  }
 }
+const usedCloth=new Set();
+const clothPos=new Float64Array(18);
+const swordGuardPath=new Path2D('M-12 -2H-9V2H-12ZM1 -7L6 -10L8 -8L6 -4V4L8 8L6 10L1 7Z');
+const swordEdgePath=new Path2D('M4 -7L6 -6V6L4 7L2 0Z');
 function render(g,p,f,ghost=false,zoom=1){
  const {name,index,pose}=select(p);
  const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
@@ -416,21 +425,28 @@ function render(g,p,f,ghost=false,zoom=1){
  if(!ghost&&nodes){
   // Interpolate the width across the moving spine of the fabric. Only
   // characters are painted, leaving genuine gaps on the trailing edge.
-  const height=pose.compression||1;
-  const positions=nodes.map(n=>[mix(n.ox,n.x,f)-x,mix(n.oy,n.y,f)-y+bob*.62]);
-  const used=new Set();
+  const height=pose.compression||1,yOff=bob*.62;
+  for(let idx=0;idx<=count;idx++){
+   const nd=nodes[idx];
+   clothPos[idx*2]=mix(nd.ox,nd.x,f)-x;
+   clothPos[idx*2+1]=mix(nd.oy,nd.y,f)-y+yOff;
+  }
+  usedCloth.clear();
   for(let i=count;i>0;i--){
-   const [x1,y1]=positions[i-1],[x2,y2]=positions[i];
+   const x1=clothPos[(i-1)*2],y1=clothPos[(i-1)*2+1],x2=clothPos[i*2],y2=clothPos[i*2+1];
    const steps=Math.max(1,Math.round(Math.hypot(x2-x1,y2-y1)/2.84));
    for(let k=0;k<steps;k++){
     const v=1-k/steps,u=(i-1+v)/count;
     const cx=mix(x1,x2,v),cy=mix(y1,y2,v);
     const half=(17-u*9+Math.sin(u*Math.PI)*1.6)*height;
-    for(let j=-Math.floor(half/4);j<=Math.floor(half/4);j++){
-     const yy=cy+j*4.04,xx=cx+dir*j*1.05*(1-u);
-     const key=Math.round(xx/2.75)+','+Math.round(yy/3.96);
-     if(used.has(key)||yy>-7)continue;
-     used.add(key);
+    const lim=Math.floor(half/4);
+    for(let j=-lim;j<=lim;j++){
+     const yy=cy+j*4.04;
+     if(yy>-7)continue;
+     const xx=cx+dir*j*1.05*(1-u);
+     const key=((Math.round(xx/2.75)+512)<<12)|((Math.round(yy/3.96)+512)&0xfff);
+     if(usedCloth.has(key))continue;
+     usedCloth.add(key);
      draw(xx,yy,j>0&&u<.38?'cloak':'cloakShade',i===count||Math.abs(j*4)+4>half,i*31+j*7+k);
     }
    }
@@ -457,8 +473,8 @@ function asciiSword(len,time,{hot=false,attack=false,night=false,ctx,back=false,
   for(let j=-9;j<=0;j+=3.5){
     ctx.beginPath();ctx.moveTo(j,-1.7);ctx.lineTo(j+2,1.7);ctx.stroke();
   }
-  ctx.fillStyle=ink;ctx.fill(new Path2D('M-12 -2H-9V2H-12ZM1 -7L6 -10L8 -8L6 -4V4L8 8L6 10L1 7Z'));
-  ctx.fillStyle=edge;ctx.fill(new Path2D('M4 -7L6 -6V6L4 7L2 0Z'));
+  ctx.fillStyle=ink;ctx.fill(swordGuardPath);
+  ctx.fillStyle=edge;ctx.fill(swordEdgePath);
   ctx.translate(6,0);
   ctx.beginPath();ctx.moveTo(0,-3.7);ctx.quadraticCurveTo(l*.76,-2.5,l+1,-7);
   ctx.lineTo(l-4,-1);ctx.quadraticCurveTo(l*.65,3.4,0,3.4);ctx.closePath();
