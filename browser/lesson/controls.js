@@ -150,7 +150,7 @@ listen(canvas,'pointermove',e=>{
  shots.point(e);
  if(thumb.move(e)||shots.move(e))return;
  const x=e.offsetX,y=e.offsetY,{tx,tw,step,h,dy,x:address,aw}=toolbar();
-
+ if(level.feed?.main)canvas.title=feedPhotoCredit(x,y);
  const nav=Math.round((x-layout.refreshX)/step)+2;
  const action=y<h?((level.feed&&x>=tx&&x<tx+tw)||(unlocked&&x>=tx+tw&&x<tx+2*tw)):
    y<layout.shell?(incognito.allowed()&&inRect(x,y,incognito.button())||Math.abs(y-dy)<19&&

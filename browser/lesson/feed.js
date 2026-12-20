@@ -5,6 +5,20 @@ const photos=feedPhotos.map(url=>{
  if(!url)return null;
  const img=new Image();img.src=url;return img
 });
+const todayBadgeSrc=/* @lesson-today-badge */"";
+const todayBadge=new Image();
+if(todayBadgeSrc)todayBadge.src=todayBadgeSrc;
+const embeddedReports=/* @lesson-reports */{};
+const reportPhotos=new Map();
+function loadReportPhotos(){
+ for(const src of [...mainFeedStories.map(story=>story.photo),...catMemes.map(([,src])=>src)]){
+  if(reportPhotos.has(src))continue;
+  const img=new Image();
+  img.decoding='async';
+  img.src=embeddedReports[src]||src;
+  reportPhotos.set(src,img);
+ }
+}
 function feedHead(){return layout.shell+(layout.short?40:layout.narrow?54:68)}
 function columns(){
  const outer=Math.min(W-32,1320);
@@ -31,6 +45,7 @@ const feedSwingFrames=18;
 function swordLive(p){return p.swing<=feedSwingFrames-2&&p.swing>=feedSwingFrames-7}
 function startFeed(skip=false,checkpoint=0,main=level.feed?.main||false){
  clearInput();level.fragments=[];level.particles=[];level.tipTime=0;level.finished=false;
+ if(main)loadReportPhotos();
  const platforms=feedGeometry(main),base=platforms[checkpoint];
  // Reserve enough horizontal reach for the first jump on wide screens.
  const edge=platforms[1].x+platforms[1].w/2;
@@ -262,6 +277,11 @@ function cover(card,x,y,w,h){
 }
 const redNews='#ea3338';
 const okInk='#00836b',feedRed='#dc293e';
+function mainCover(story,x,y,w,h){
+ const report=reportPhotos.get(story.photo);
+ if(report?.naturalWidth)photo(report,x,y,w,h);
+ else cover(level.feed.platforms[story.index],x,y,w,h);
+}
 function mainNewspaper(card){
  const f=level.feed,story=mainFeedStories[card.index-1];
  const {w,h,index}=card,x=card.x-w/2,y=card.y,pad=9;
@@ -272,23 +292,25 @@ function mainNewspaper(card){
  c.save();
  if(!player.on&&Math.abs(player.x-card.x)<w/2+9&&player.y>y+3&&player.y-69*layout.scale<y+h)c.globalAlpha*=.35;
  if(!done&&!ready)c.globalAlpha*=.86;
- box(x,y,w,h,7,WHITE,'#dbe0e7');
- line(x+5,y,x+w-5,y,accent,2);
+ box(x,y,w,h,0,WHITE);
+ line(x,y,x+w,y,'#c9cdd3',1);
  if(ready)line(x,y,x+Math.min(w*.23,78),y,accent,2.5);
  if(done)label('✓',x-6,y+8,10,okInk,'right',800,sans);
- const fs=w<310?12:15,tx=x+pad;
- const title=story.title,cap=Math.max(8,Math.floor(textW/fs));
+ const title=story.title,tx=x+pad;
+ const fs=featured?clamp(Math.floor(textW/title.length),11,15):w<310?12:15;
+ const badgeW=Math.min(62,h*.94,textW*.55);
+ if(featured&&todayBadge.naturalWidth){
+  c.drawImage(todayBadge,tx,y+1,badgeW,badgeW*todayBadge.naturalHeight/todayBadge.naturalWidth);
+ }
+ const cap=featured&&h<54?title.length:Math.max(8,Math.floor(textW/fs));
  const comma=title.indexOf('，')+1;
  const split=comma>=cap*.68&&comma<=cap&&title.length-comma<=cap?comma:Math.min(cap,Math.ceil(title.length/2));
  const lines=title.length>cap?[title.slice(0,split),title.slice(split)]:[title];
- const titleY=y+(lines.length===1?.40:.26)*h;
+ const titleY=featured?y+h*(lines.length===1?.70:.53):y+(lines.length===1?.40:.26)*h;
  lines.forEach((part,i)=>label(part,tx,titleY+i*(fs+1),fs,'#1c2027','left',750,sans,textW));
- const by=y+h-7;
- label((done?'✓ ':ready?'▶ ':'')+String(index).padStart(2,'0')+'  ·  '+story.category,tx,by-2,11,accent,'left',700,sans,textW);
- if(featured){
-  box(x+w-thumbW-5,y+5,thumbW,h-10,5,'#fff1da');
-  label(catMemes[Math.floor(clock/48)%catMemes.length][1],x+w-thumbW/2-5,y+h/2,16,'#8b4d28','center',800,mono,thumbW-6)
- }else cover(card,x+w-thumbW-5,y+5,thumbW,h-10);
+ const sourceOffset=featured?badgeW+6:0;
+ label(story.source,tx+sourceOffset,featured?y+badgeW*.22:y+h-7,10,'#656a72','left',510,sans,textW-sourceOffset);
+ mainCover(story,x+w-thumbW-3,y+3,thumbW,h-6);
  if(ready&&story.rival===20&&!f.event)label('▾',card.x,y-12,16,accent,'center',800);
  c.restore();
 }
@@ -300,6 +322,15 @@ function feedFeature(x,y){
  if(x!==undefined&&(Math.abs(x-card.x)>card.w/2||y<card.y+f.scroll-85||y>card.y+f.scroll+card.h))return false;
  if(!e.playing){e.playing=clock;clickSound()}
  return true
+}
+function feedPhotoCredit(x,y){
+ const f=level.feed;
+ if(!f?.main||y<feedHead()||y>=layout.floor)return '';
+ const card=f.platforms.find(card=>card.index>0&&mainFeedStories[card.index-1]&&
+  y>=card.y+f.scroll&&y<=card.y+f.scroll+card.h&&
+  x>card.x+card.w/2-Math.min(card.w*.33,(card.h-6)*1.95)-3&&x<card.x+card.w/2);
+ const story=card&&mainFeedStories[card.index-1];
+ return story&&reportPhotos.get(story.photo)?.naturalWidth?'图源 · '+story.credit:''
 }
 function newspaper(card,t){
  const {w,h,index:i}=card,x=card.x-w/2,y=card.y;
@@ -470,10 +501,12 @@ function drawFeedEvent(){
    const py=y-height+(height-10)*e.fall**1.4;
    line(cx,py-15,cx,py,'#4ec8ab',2);
    if(f.main){
-    const [caption,face]=catMemes[e.count];
+    const [caption,src]=catMemes[e.count];
+    const img=reportPhotos.get(src);
     const top=Math.max(feedHead()+5-f.scroll,py-44);
     box(cx-28,top,56,43,3,WHITE,'#91aca1');
-    label(face,cx,top+15,15,'#926248','center',800,mono,50);
+    if(img?.naturalWidth)photo(img,cx-25,top+3,50,26);
+    else label('=^.^=',cx,top+15,15,'#926248','center',800,mono,50);
     label(caption,cx,top+36,10,'#26262c','center',750,sans,50);
     hover(e.warning?'这张再接一次':'接住猫梗图  '+tally,other)
    }else{
