@@ -50,7 +50,7 @@ const root=process.env.GAME_URL||file('prologue');
     assert.equal(await cursor('.window-size'),'nwse-resize');
     assert.equal(await cursor('.is-front .window-layout'),link);
     assert.equal(await cursor('.db-compose textarea'),'text');
-    await open(file('豆包工作'));
+    await open(file('豆姐工作'));
     assert.equal(await cursor('.db-send'),link);
     assert.equal(await cursor('textarea'),'text');
     await open(file('小怪图鉴'));

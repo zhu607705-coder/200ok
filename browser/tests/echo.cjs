@@ -65,7 +65,7 @@ if(require.main===module)(async()=>{
     assert(await p.locator('.echo-port .db-hero img').isVisible());
     assert.equal(await p.locator('.echo-port .db-skills button:visible').count(),7);
     assert.equal(await p.locator('.echo-port .db-followups:visible').count(),0);
-    assert.equal(await p.locator('.ec-chrome .address span').textContent(),'doubao.com/work');
+    assert.equal(await p.locator('.ec-chrome .address span').textContent(),'doujie.example/work');
     const model=p.locator('.echo-port [data-tool=model]');
     await model.click();
     await p.locator('.echo-port .db-menu button').last().click();

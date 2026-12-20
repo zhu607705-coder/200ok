@@ -79,7 +79,10 @@ function createTestCourse(g,s){
     const snow=s.scene==='snow';
     const img=images[snow?'sliver-purple':'gold-black'];
     box(0,0,1280,624,0,'#181826');
-    if(img.naturalWidth)c.drawImage(img,0,-62,1280,720);
+    if(img.naturalWidth){
+      c.drawImage(img,0,-62,1280,720);
+      vehicleTrim.flagship(c,snow?'snow':'summit',0,-62,1280,720);
+    }
     box(0,0,1280,624,0,ramp(0,590,snow?'#1e1136bd':'#090f1cc7',
       snow?'#24173665':'#08112938',snow?'#21163966':'#17122628','#121523cd'));
     box(0,430,1280,194,0,ramp(430,624,'#080e1c00','#121526de','#0c1020'));
@@ -117,7 +120,7 @@ function createTestCourse(g,s){
     const circuitView=s.scene==='track'||s.scene==='gallery';
     if(circuitView)circuit(s.clock+s.idleTime);
     else mountain(s.clock+s.idleTime);
-    const car=circuitView?'小米 SU7':'尊界 S800';
+    const car=circuitView?'大米 R71':'尊戒 L86';
     const location={track:'雨夜试车场',summit:'星夜雪山',snow:'破晓冰原'}[s.scene];
     box(0,0,1280,85,0,ramp(0,85,'#0509139c','#05091300'));
     box(38,24,5,31,2,tint());
@@ -132,6 +135,7 @@ function createTestCourse(g,s){
       for(let j=0;j<4;j++)line(-65,-17-j*13,-263,-17-j*13,'#ff514991',3-j*.5);
       if(s.phase===2&&img.naturalWidth){
         c.scale(-1,1);c.drawImage(img,-189,-149,388,218);
+        vehicleTrim.flagship(c,'rear',-189,-149,388,218,true);
       }
       else su7Studio.draw(0,g.status().paint,true);
       c.restore();

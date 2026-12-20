@@ -1,6 +1,6 @@
 'use strict';
 const colorRed='#db3048',teal='#008378',dark='#202332',skyBlue='#1967d2';
-const goURL='https://www.toutiao.com';
+const goURL='https://www.touteng.example';
 function toolbar(){
  const {short,narrow,shell,refreshX}=layout;
  const h=short?28:narrow?36:41,w=narrow?29:38;
@@ -31,17 +31,17 @@ function chromeFrame(){
   const w=hasTab?tw:Math.min(237,W-tx-(narrow?128:185));
   const y=short?3:6,mid=(h+y)/2;
   if(on){box(left,y,w,h-y,9,WHITE);box(left,h-9,w,9,0,WHITE)}
-  if(!i)chrome(left+16,mid,15);
-  else {box(left+7,mid-8,17,17,4,'#ec3039');label('头',left+15,mid,12,WHITE,'center',800)}
-  if(w>56)label(i?'今日头条':'新标签页',left+30,mid,narrow?11:13,INK,'left',450,sans,w-(w>134?63:36));
+  if(!i)pageMark(left+16,mid,15);
+  else {box(left+7,mid-8,17,17,4,'#ec3039');label('疼',left+15,mid,12,WHITE,'center',800)}
+  if(w>56)label(i?'今日头疼':'新标签页',left+30,mid,narrow?11:13,INK,'left',450,sans,w-(w>134?63:36));
   if(w>134)icon('close',left+w-16,mid,13,INK);
   if(i===Number(hasTab))icon('plus',left+w+17,mid,15);
  }
  const ah=short?25:narrow?32:35;
  box(x,dy-ah/2,aw,ah,ah/2,'#edf2fa');
- if(news){dot(x+16,dy,7,'#ea3946');label('头',x+16,dy,10,WHITE,'center',850)}
+ if(news){dot(x+16,dy,7,'#ea3946');label('疼',x+16,dy,10,WHITE,'center',850)}
  else googleG(x+17,dy,short?13:16);
- label(news?goURL:'chrome://newtab',x+33,dy+.5,narrow?12:14,INK,'left',400,sans,aw-56);
+ label(news?goURL:'kake://newtab',x+33,dy+.5,narrow?12:14,INK,'left',400,sans,aw-56);
  icon('star',x+aw-17,dy,short?14:17,INK,1.6);
  incognito.drawButton();
  if(opening)box(0,shell-2,W*easeOut(progress),3,0,'#2482ff');
@@ -110,8 +110,8 @@ function search(){
  shade(7,1,()=>box(x,y,w,h,h/2,err?'#fff4f4':WHITE,err||L.stage==='lock'?'#ef5666':null,1.5),'#20212436');
  icon('search',x+26*s,mid,21*s,err?colorRed:MUTED,2.1);
  if(L.stage==='lock')drawChain(x+26*s,mid,s);
- const before=L.stage==='approach',url='toutiao.com';
- const value=before?(clock>76?'怎么多了一次点击？'.slice(0,Math.floor((clock-76)/4)):'搜索 Google 或输入网址'):err?'[ERR_404: 输入框已被劫持]':L.stage==='lock'?'输入已锁定  /  '+L.lock+' 条数据链':url.slice(0,L.stage==='typing'?Math.floor(L.age/2.5):url.length);
+ const before=L.stage==='approach',url='touteng.example';
+ const value=before?(clock>76?'怎么多了一次点击？'.slice(0,Math.floor((clock-76)/4)):'搜索 Google 或输入网址'):err?'[ERR_404: 输入框已被劫持]':L.stage==='lock'?'输入已锁定  /  '+L.lock+' 条数据链':url.slice(0,L.stage==='typing'?Math.floor(L.age*url.length/30):url.length);
  const tx=x+52*s,room=w-139*s;
  const len=label(value,tx,mid,Math.max(12,16*s),err||L.stage==='lock'?colorRed:before?MUTED:INK,'left',err?700:450,err?mono:sans,room);
  if((!before||clock>76)&&!err&&L.stage!=='lock'&&clock%54<35)line(tx+len+3,mid-9*s,tx+len+3,mid+9*s,BLUE,1.6);
@@ -140,7 +140,7 @@ function drawPanel(){
   if(k===0)linkIcon(ix,y,col);
   if(k===1)icon('search',ix,y,18,col,2.1);
   if(k===2)at(ix,y,.85,()=>{path('M-6 0V-5a6 6 0 0 1 12 0V0',null,col,2);box(-9,-2,18,13,2,col);dot(0,3,1.7,WHITE)});
-  const lines=[['今日头条 toutiao.com','异常流量暴走 · 点击进入排查'],['怎么退出卡死的浏览器？'],['douyin.com / feishu.cn / trae.cn ...','剩余 8 个失控标签页待修复']][k];
+  const lines=[['今日头疼 touteng.example','异常流量暴走 · 点击进入排查'],['怎么退出卡死的浏览器？'],['douyin.com / feishu.example / trye.example ...','剩余 8 个失控标签页待修复']][k];
   const two=available<465&&lines.length===2&&r>37;
   const title=two?lines[0]:lines.join('  —  ');
   const size=Math.min(k===0?17:15,Math.max(11,r*.32),layout.narrow?13:19);

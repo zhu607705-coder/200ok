@@ -138,8 +138,8 @@ async function check(browser, file, width, height) {
     await check(browser, 'prologue.html', 1280, 720);
     await check(browser, 'prologue.html', 390, 844);
     for (const [file, key] of [
-      ['今日头条', 'level1'],
-      ['豆包工作', 'doubao'],
+      ['今日头疼', 'level1'],
+      ['豆姐工作', 'doubao'],
       ['抖音', 'douyin'],
     ]) {
       const p = await browser.newPage({ offline: true });

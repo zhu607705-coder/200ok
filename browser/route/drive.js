@@ -14,7 +14,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     img.src=siteUI.asset('zunjie-s800-car-paint.webp');
     return img;
   }
-  const avatar=new Image();avatar.src=siteUI.asset('work.png');
+  const avatar=new Image();avatar.src=siteUI.asset('moli.svg');
   const end=4.52,revealEnd=5.36,land=1.46,tau=2*Math.PI;
   const step=(t,a,b)=>clamp((t-a)/(b-a),0,1);
   const ease=u=>u*u*(3-2*u);
@@ -25,7 +25,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   // Five 60 Hz frames separate the player's input and the phantom copy.
   const echoDelay=5/60;
   const record={first:Math.round(g.t*1000),interval:Math.round(echoDelay*1000),paint,
-    car:luxury?'尊界 S800':'小米 SU7'};
+    car:luxury?'尊戒 L86':'大米 R71'};
   const rider={id:1,x:from.x,y:from.y,px:from.x,py:from.y,face:from.face,vx:0,vy:0,
     on:'takeoff',burst:0,hurt:0,land:0,brake:0,stun:0,slash:0,castPose:0};
   let time=0,carX=0,width=0,road=0,travel=0,lastLayout='',portrait=false;
@@ -40,8 +40,8 @@ function createDriveOutro(g,hud,actions,demo=false){
   const ui=document.createElement('div');
   ui.className='drive-actions';
   ui.setAttribute('role','group');
-  ui.setAttribute('aria-label','懂车帝试驾完成');
-  ui.innerHTML=`<span class="drive-sr" role="status">试驾完成，即将进入豆包工作。按空格或回车跳过。</span>
+  ui.setAttribute('aria-label','懂车王试驾完成');
+  ui.innerHTML=`<span class="drive-sr" role="status">试驾完成，即将进入豆姐工作。按空格或回车跳过。</span>
     <button type="button" data-drive="skip">跳过动画 <svg viewBox="0 0 20 20"><path d="M4 4l8 6-8 6ZM15 4v12"/></svg></button>`;
   hud.append(ui);
   ui.querySelector('[data-drive=skip]').addEventListener('click',e=>{
@@ -178,7 +178,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     }
   }
   function driveCar(){
-    if(luxury&&car.naturalWidth){drawS800();return}
+    if(luxury&&car.naturalWidth){drawL86();return}
     c.save();c.translate(carX,road);
     const k=width/890;
     c.save();c.scale(1,.1);dot(0,4,width*.51,'#060c1f71');c.restore();
@@ -209,13 +209,13 @@ function createDriveOutro(g,hud,actions,demo=false){
     c.restore();c.restore();
   }
 
-  function drawS800(){
+  function drawL86(){
     // Preserve the original facing and badge. The oblique wheel wells are
     // ellipses: rotate the rim in its local plane before projecting it.
     const k=width/1270;
     function body(){
       c.save();c.scale(k,k);c.translate(-937,-754);
-      c.drawImage(car,0,0);
+      c.drawImage(car,0,0);vehicleTrim.flagship(c,'rear');
       for(const [x,y,rx,ry] of [[393,637,45,68],[1063,651,61,78]]){
         c.save();c.translate(x,y);c.scale(rx,ry);
         c.beginPath();c.arc(0,0,1,0,tau);c.clip();
@@ -377,7 +377,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     c.save();c.translate(81,133);c.transform(1,0,-.34,1,0,0);
     for(let i=0;i<3;i++)box(i*9,-10,5,20,0,i===0?'#ffbb00':i===1?'#ffd464':'#ffeea8');
     c.restore();
-    label('懂车帝   /   试驾完成',119,133,portrait?24:19,'#ffe199','left',650);
+    label('懂车王   /   试驾完成',119,133,portrait?24:19,'#ffe199','left',650);
     label('多了一次点击',78,209,57,'#fff','left',800);
     label('你只点了一次，系统却收到了两条请求。',81,272,portrait?24:21,'#e9edff','left',450,sans,448);
     const q=fade(time,3.35,4.24);
@@ -398,7 +398,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     c.globalAlpha=u*fade(time,3.58,4.02)*(1-fade(time,end-.1,end+.16));
     dot(101,526,22,'#fff');
     if(avatar.naturalWidth)c.drawImage(avatar,79,504,44,44);
-    label('正在交给豆包工作',139,526,portrait?26:21,'#fff','left',600);
+    label('正在交给豆姐工作',139,526,portrait?26:21,'#fff','left',600);
     const a=step(time,3.63,end);
     line(82,564,407,564,'#f6fbff3d',3);
     line(82,564,82+325*ease(a),564,'#ffce55',3);

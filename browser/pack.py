@@ -39,6 +39,9 @@ def inline(match, included=None):
     if name == 'sites/shell.js':
         media = {}
         for path in sorted((assets/'sites/assets').iterdir()):
+            # Exclude the legacy reference logos from all playable bundles.
+            if path.name in {'work.png', 'toutiao.png', 'yuezhen.svg'}:
+                continue
             if included is not None and path.name not in included:
                 continue
             mime = mimetypes.guess_type(path.name)[0]
@@ -63,5 +66,5 @@ packed = tags.sub(inline, (root/'index.html').read_text())
 standalone = (assets/'sites/workbench.html').read_text()
 loaded = {m[0] for m in tags.finditer(standalone)}
 runtime = [inline(m) for m in tags.finditer((root/'index.html').read_text()) if m[0] not in loaded]
-template = '<template id="workbench-game"><canvas tabindex="0" aria-label="豆包回声战斗"></canvas>' + '\n'.join(runtime) + '</template>'
-(root/'豆包工作.html').write_text(tags.sub(inline, standalone).replace('<!-- @workbench-game -->', template))
+template = '<template id="workbench-game"><canvas tabindex="0" aria-label="豆姐回声战斗"></canvas>' + '\n'.join(runtime) + '</template>'
+(root/'豆姐工作.html').write_text(tags.sub(inline, standalone).replace('<!-- @workbench-game -->', template))

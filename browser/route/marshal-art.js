@@ -296,7 +296,9 @@ function createMarshalArt(g,s,moves){
       box(0,0,1280,660,0,'#071123');
       const next=seq.next,night=next==='summit';
       if(next==='summit'||next==='snow'){
-        g.image('zunjie-s800-'+(next==='summit'?'gold-black':'sliver-purple')+'.webp',0,-32,1280,720);
+        if(g.image('zunjie-s800-'+(next==='summit'?'gold-black':'sliver-purple')+'.webp',0,-32,1280,720)){
+          vehicleTrim.flagship(c,next,0,-32,1280,720);
+        }
         const fade=c.createLinearGradient(0,0,0,660);
         fade.addColorStop(0,'#03041298');fade.addColorStop(.41,'#10152a0f');fade.addColorStop(1,'#090a16ec');
         box(0,0,1280,660,0,fade);
@@ -306,7 +308,7 @@ function createMarshalArt(g,s,moves){
       }
       const col=night?gold:teal;
       line(70,468,70+250*u,468,col,4);
-      label(night?'第二阶段   /   尊界 S800':next==='snow'?'尊界 S800   /   冰原':'第一阶段   /   小米 SU7',69,502,20,col,'left',700);
+      label(night?'第二阶段   /   尊戒 L86':next==='snow'?'尊戒 L86   /   冰原':'第一阶段   /   大米 R71',69,502,20,col,'left',700);
       label(night?'星夜追击':next==='snow'?'破晓时分':'驶入雨夜试车场',66,556,48,white,'left',800);
       c.restore();return;
     }

@@ -192,7 +192,7 @@ function reachSearch(){
   tone(740,1100,.2);
   tone(740,1100,.2,.27);
   showGuideToast('已到达搜索栏上方！靠近蓝色链接按 E / F 或点击进入', 2.8);
-  canvas.dispatchEvent(new CustomEvent('search-reached',{detail:{url:'toutiao.com'}}));
+  canvas.dispatchEvent(new CustomEvent('search-reached',{detail:{url:'touteng.example'}}));
 }
 function isNearSearchLink(){
   if(!searchReached||inBattle())return false;
@@ -554,7 +554,7 @@ function confirmEntry(){
   openedLevels.unlock('toutiao');
   burst(player.x,layout.searchTop,'#4285f4');
   tone(480,1080,.18);
-  canvas.dispatchEvent(new CustomEvent('link-enter',{detail:{url:'toutiao.com'}}));
+  canvas.dispatchEvent(new CustomEvent('link-enter',{detail:{url:'touteng.example'}}));
 }
 function notify(name,tile) {
   canvas.dispatchEvent(new CustomEvent(name,{detail:{

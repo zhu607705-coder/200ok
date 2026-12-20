@@ -36,7 +36,7 @@ function openedTabRects(){
   const th=short?28:narrow?36:41, ty=short?3:6, h=th-ty;
   const ctrl=narrow?32:46, start=narrow?36:45;
   const mainW=Math.max(74,Math.min(240,W-start-ctrl*3-78));
-  const labels={toutiao:'今日头条',dongchedi:'懂车帝',doubao:'豆包',douyin:'抖音'};
+  const labels={toutiao:'今日头疼',dongchedi:'懂车王',doubao:'豆姐',douyin:'抖音'};
   const colorsMap={toutiao:'#ef3b42',dongchedi:'#ffc929',doubao:'#2563eb',douyin:'#161823'};
   let x=start+mainW+44;
   const tabW=narrow?76:104;

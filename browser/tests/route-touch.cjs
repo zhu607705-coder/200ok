@@ -17,7 +17,7 @@ async function check(browser,width,height,touch){
   let s=await step(1);
   assert.equal(s.station,1);
   assert.equal(await find('.run-tab').count(),4);
-  assert.match(await find('.site-url').innerText(),/toutiao.com/);
+  assert.match(await find('.site-url').innerText(),/touteng.example/);
   assert.equal(await find('.thumb-base').isVisible(),touch);
   assert.equal(await find('[data-move="left"]').count(),0);
   if(touch){

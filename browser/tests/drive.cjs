@@ -53,9 +53,9 @@ async function play(browser,width,height,touch=false,quiet=false){
     s=await step(104);assert.equal(s.station,3);assert(!s.outro);
     if(width===1280){
       await p.goto(root+'?luxury#s800drive');s=await step(113);
-      assert.equal(s.outro.car,'尊界 S800');assert.equal(s.outro.on,'roof');
+      assert.equal(s.outro.car,'尊戒 L86');assert.equal(s.outro.on,'roof');
       await shot('s800');
-      s=await step(225);assert.equal(s.station,3);assert.equal(s.scene.testDrive.car,'尊界 S800');
+      s=await step(225);assert.equal(s.station,3);assert.equal(s.scene.testDrive.car,'尊戒 L86');
     }
   }
   assert.deepEqual(errors,[]);await p.close();

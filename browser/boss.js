@@ -112,7 +112,7 @@ function damageBoss(amount){
     changePhase('won');boss.rails=[];charging=null;
     grit(boss.x,boss.y-18,42,graphite,1.35);
     tone(660,880,.17,.13);tone(880,1320,.23,.30);
-    canvas.dispatchEvent(new CustomEvent('boss-defeated',{detail:{url:'toutiao.com'}}));
+    canvas.dispatchEvent(new CustomEvent('boss-defeated',{detail:{url:'touteng.example'}}));
   }
 }
 // Read contact points from the same live bodies that support the player.

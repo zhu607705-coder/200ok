@@ -393,7 +393,7 @@
     display: none;
   }
   .db-tools [data-tool='model']:before {
-    content: '豆包 2.1';
+    content: '豆姐 3.0';
   }
   .db-tools {
     gap: 1px;
@@ -462,7 +462,7 @@
 }
 @container site (max-width: 340px) {
   .db-tools button[data-tool='model']:before {
-    content: '豆包';
+    content: '豆姐';
   }
   .db-tools .db-send {
     flex: none;
@@ -648,7 +648,7 @@
     display: none;
   }
   .db-tools button[data-tool='model']:before {
-    content: '豆包 2.1';
+    content: '豆姐 3.0';
   }
   .db-tools button[data-tool='machine'] {
     margin-left: 0;
@@ -666,7 +666,7 @@
 }
 @container (max-width:370px) {
   .db-tools button[data-tool='model']:before {
-    content: '豆包';
+    content: '豆姐';
   }
   .db-tools button[data-tool='model'] svg,
   .db-tools button[data-tool='skill'] svg {

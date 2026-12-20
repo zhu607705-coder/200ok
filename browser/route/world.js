@@ -1,8 +1,8 @@
 'use strict';
 const routeScenes=new Map();
 function routeStage(number,factory){routeScenes.set(number,factory)}
-const routeNames=['今日头条','懂车帝','豆包','抖音'];
-const routeDomains=['toutiao.com','dongchedi.com','doubao.com','douyin.com'];
+const routeNames=['今日头疼','懂车王','豆姐','抖音'];
+const routeDomains=['touteng.example','dongchewang.example','doujie.example','douyin.com'];
 const playerColor='#007e96',rivalColor='#d23a32';
 
 function createFight(number, image, options={}){

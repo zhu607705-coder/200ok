@@ -27,7 +27,7 @@ function mountEchoWorkspace(g, commands) {
   }
   const toolbar=root.querySelector('.toolbar').cloneNode(true);
   toolbar.classList.add('ec-chrome');
-  toolbar.querySelector('.address span').textContent='doubao.com/work';
+  toolbar.querySelector('.address span').textContent='doujie.example/work';
   toolbar.querySelectorAll('[data-action]').forEach(el=>{
     el.dataset.nav=el.dataset.action;delete el.dataset.action;
     el.disabled=el.dataset.nav==='next';
@@ -50,7 +50,7 @@ function mountEchoWorkspace(g, commands) {
   const board=document.createElement('section');
   board.className='ec-board';
   board.innerHTML=`<div class="ec-question"></div>
-    <div class="ec-intro"><img src="${siteUI.asset('work.png')}" alt=""><span></span></div>
+    <div class="ec-intro"><img src="${siteUI.asset('moli.svg')}" alt=""><span></span></div>
     <div class="ec-answer"></div>
     <div class="ec-steps"></div>
     <div class="ec-caption"></div>

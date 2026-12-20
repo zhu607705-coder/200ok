@@ -20,7 +20,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   await p.goto(url+'#level1');
   await climb(p,1280,720,true);
   await p.waitForSelector('#run-hud');
-  const names=['今日头条','懂车帝','豆包','抖音'];
+  const names=['今日头疼','懂车王','豆姐','抖音'];
   for(const [i,name] of names.entries()){
     let s=await step(1);
     console.log('entry',s.page,s.station,s.player.on);
@@ -41,7 +41,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     if(i===3)break;
     if(i===1)await runCars(p);
   }
-  // The alternate showroom still has the original orbit and S800 handoff.
+  // The alternate showroom still has the original orbit and L86 handoff.
   {
     await p.goto(url+'#marshal');
     let s=await step(1);
@@ -76,18 +76,18 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       assert.equal(frames.size,30);
       await click('rotate');assert(!s.scene.rotating);
       await drag(-119);assert.equal(s.scene.frame,0);
-      console.log('SU7',frames.size,'angles, all paints, drag and orbit OK');
+      console.log('R71',frames.size,'angles, all paints, drag and orbit OK');
     }
     s=await require('./marshal.cjs')(p);
     assert.equal(s.phase,'won');
     assert.equal(s.outro.preview,false);assert.equal(s.outro.paint,s.scene.paint);
-    assert.equal(s.outro.car,'尊界 S800');
+    assert.equal(s.outro.car,'尊戒 L86');
     const inFlight=await step(700);
     assert.equal(inFlight.outro.shot,'jump');
     assert.equal(await p.locator('.run-modal:visible').count(),0);
     const desk=await step(5100);
     assert.equal(desk.station,3);assert.equal(desk.scene.testDrive.interval,83);
-    assert.equal(desk.scene.testDrive.car,'尊界 S800');
+    assert.equal(desk.scene.testDrive.car,'尊戒 L86');
     assert.equal(desk.phase,'ready');assert(!desk.outro);
   }
   assert.deepEqual(errors,[]);

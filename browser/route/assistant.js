@@ -3,7 +3,7 @@
 routeStage(3,()=>{
   const prompts=echoPrompts;
   const s={time:0,phase:1,route:-1,age:0,printing:false,platforms:[],traced:false,
-    question:'我只点了一次，怎么有两条请求？',intro:'豆包工作',width:438,
+    question:'我只点了一次，怎么有两条请求？',intro:'豆姐工作',width:438,
     answer:'有个回声在模仿你的落点。选一个追问，我来铺路。',
     tint:'#4e62d8',stageLabel:'复写落点',caption:'',target:null,
     remaining:0,opened:0,charging:false,interrupts:0,casts:0,won:false};
@@ -57,14 +57,14 @@ routeStage(3,()=>{
         const l=group.find((v,i)=>i>0&&!v.broken)||group.find(v=>!v.broken)||group[0];
         l.broken=false;l.linked=true;
       }
-      s.intro='豆包工作 · 检测到两条强制引用';
+      s.intro='豆姐工作 · 检测到两条强制引用';
       s.tint='#db492c';s.stageLabel='强制引用';
     }else{
       charge();
     }
   }
   function charge(){
-    s.intro='豆包工作 · 回声接管了生成按钮';
+    s.intro='豆姐工作 · 回声接管了生成按钮';
     s.stageLabel='深度思考';s.tint='#db344e';
     s.charging=true;s.remaining=4;s.opened=0;
   }
@@ -74,7 +74,7 @@ routeStage(3,()=>{
       note(g,'离得太远了，先移动到右下角的红色方块附近。');return;
     }
     s.charging=false;s.remaining=0;s.opened=4.5;s.interrupts++;
-    s.stageLabel='生成中断';s.tint='#078875';s.intro='豆包工作 · 已停止生成';
+    s.stageLabel='生成中断';s.tint='#078875';s.intro='豆姐工作 · 已停止生成';
     until=0;g.clearShots();g.fx(1145,590,s.tint,18);g.sound(988);
   }
   function breakLink(g,l,source){
@@ -91,7 +91,7 @@ routeStage(3,()=>{
     if(!active)return;
     g.heal(g.p,1);s.target=null;fire=1.65;flash=true;
     if(!linked().length){
-      s.intro='豆包工作 · 引用已解除';s.tint='#7861cc';s.stageLabel='护盾解除';
+      s.intro='豆姐工作 · 引用已解除';s.tint='#7861cc';s.stageLabel='护盾解除';
       note(g,'两条引用都已断开，继续攻击回声。');
     }
   }
@@ -163,7 +163,7 @@ routeStage(3,()=>{
       g.askEcho=(text,route)=>ask(g,text,route);
       g.takeLog=({first,interval,paint,car})=>{
         s.testDrive={first,interval,paint,car};
-        s.intro='豆包工作 · '+car+' 的两次点击相隔 '+interval+' 毫秒';
+        s.intro='豆姐工作 · '+car+' 的两次点击相隔 '+interval+' 毫秒';
       };
     },
     leave(){ui.destroy()},

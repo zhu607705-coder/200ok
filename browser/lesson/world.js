@@ -287,7 +287,7 @@ function land(b){
  }
  if(b.id==='search'&&L.stage==='combat'&&L.adPogo){
   L.attempt=false;L.tipTime=0;L.ad.alive=false;
-  setStage('lock');chime();dispatch('search-reached',{url:'toutiao.com'});
+  setStage('lock');chime();dispatch('search-reached',{url:'touteng.example'});
  }
  if(b.id==='link1'){L.tipTime=0;if(hammer)confirmLink()}
  if(b.id==='link2'){L.popup=155;clickSound()}

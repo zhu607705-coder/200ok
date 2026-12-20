@@ -1,9 +1,9 @@
 'use strict';
 siteUI.register(
   'toutiao',
-  '今日头条',
-  'toutiao.com',
-  '<i class="tt-favicon">头</i>',
+  '今日头疼',
+  'touteng.example',
+  '<i class="tt-favicon">疼</i>',
   (page, { asset, ico, btn }) => {
     // Local editorial samples. No live news, account or recommendation requests.
     const stories = [
@@ -96,8 +96,8 @@ siteUI.register(
     page.innerHTML = `<header class="tt-hero">
       <video playsinline loop muted preload="none" poster="${asset('earth.jpg')}" src="${asset('earth.mp4')}"></video>
       <div class="tt-weather">北京<img src="${asset('weather.png')}" alt="">晴&nbsp; 1℃ <span>优</span></div>
-      <div class="tt-brand"><img src="${asset('toutiao.png')}" width="164" height="55" alt="今日头条">
-      <form role="search"><input type="search" aria-label="搜索头条" maxlength="70" autocomplete="off">
+      <div class="tt-brand"><img src="${asset('xuan.svg')}" width="164" height="55" alt="今日头疼">
+      <form role="search"><input type="search" aria-label="搜索头疼" maxlength="70" autocomplete="off">
         <button aria-label="搜索"><img src="${asset('find.svg')}" width="32" alt=""></button></form></div>
     </header>
     <main class="tt-wrap">
@@ -111,7 +111,7 @@ siteUI.register(
         <div class="tt-results" hidden><span></span><button data-cat="推荐">返回推荐</button></div>
         <div class="tt-feed"></div>
       </div>
-      <aside class="tt-rank"><h2>${ico('flame', 19, true)}头条热榜<button class="tt-swap">${ico('reload', 15)}换一换</button></h2><div></div></aside>
+      <aside class="tt-rank"><h2>${ico('flame', 19, true)}头疼热榜<button class="tt-swap">${ico('reload', 15)}换一换</button></h2><div></div></aside>
     </main>
     <div class="tt-float"><button class="tt-refresh">${ico('reload')}刷新</button><button class="tt-up" hidden>${ico('up')}顶部</button></div>
     <dialog class="tt-reader">${btn('dismiss', '关闭文章', 'x')}<article></article></dialog>`;

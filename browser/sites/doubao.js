@@ -7,9 +7,9 @@ const echoPrompts=[
 
 siteUI.register(
   'doubao',
-  '豆包工作',
-  'doubao.com/work',
-  `<img alt="" src="${siteUI.asset('work.png')}">`,
+  '豆姐工作',
+  'doujie.example/work',
+  `<img alt="" src="${siteUI.asset('moli.svg')}">`,
   (page, { asset, ico, btn }) => {
     const skills = [
       ['热点选题', '整理今日热点，给我 5 个适合做短视频的选题。'],
@@ -64,7 +64,7 @@ siteUI.register(
       machine: '本地电脑',
       project: '项目',
       access: '始终询问',
-      model: '豆包 2.1 Turbo',
+      model: '豆姐 3.0 Turbo',
       connectors: '连接器',
     };
     let persisted = true;
@@ -104,7 +104,7 @@ siteUI.register(
       project: ['我的工作', '创作素材'],
       access: ['始终询问', '仅查看'],
       skill: skills.map((s) => s[0]),
-      model: ['豆包 2.1 Turbo', '豆包 2.1 Pro'],
+      model: ['豆姐 3.0 Turbo', '豆姐 3.0 Pro'],
       connectors: ['云盘', '日历', '文档'],
       all: ['新工作任务', '自动任务', '插件 · 技能 · 工作台', '云盘', '更多'],
       auto: ['每周一整理资讯', '每天生成工作简报'],
@@ -116,7 +116,7 @@ siteUI.register(
     const chip = (id, label, icon) =>
       `<button data-tool="${id}">${icon ? ico(icon, 16) : ''}<span>${label}</span>${ico('right', 12)}</button>`;
     page.innerHTML = `<aside class="db-side">
-      <h2>豆包工作 ${ico('right', 16)} ${btn('find', '搜索任务', 'search')}</h2>
+      <h2>豆姐工作 ${ico('right', 16)} ${btn('find', '搜索任务', 'search')}</h2>
       <nav>${options.all.map((label, i) => `<button data-tool="${sideActions[i]}">${ico(sideIcon[i])}${label}${i === 4 ? ico('right', 16) : ''}</button>`).join('')}</nav>
       <h3>项目</h3>${chip('project', '我的工作', 'folder')}
       <h3>最近</h3>
@@ -129,7 +129,7 @@ siteUI.register(
         ${btn('more', '更多操作', 'more')}${btn('config', '任务设置', 'settings', 19)}${btn('new', '新工作任务', 'newtask', 18)}
       </header>
       <div class="db-body">
-        <div class="db-hero"><img src="${asset('work.png')}" alt="豆包工作" width="92" height="92"><h1>豆包工作，让 AI 帮你干活</h1></div>
+        <div class="db-hero"><img src="${asset('moli.svg')}" alt="豆姐工作" width="92" height="92"><h1>豆姐工作，把想法写成稿</h1></div>
         <div class="db-messages" hidden></div>
       </div>
       <div class="db-bottom">
@@ -145,7 +145,7 @@ siteUI.register(
             ${chip('access', '始终询问', 'settings')}
             ${chip('skill', '技能', 'stack')}
             ${chip('connectors', '连接器', 'grid')}
-            ${chip('model', '豆包 2.1 Turbo', '')}
+            ${chip('model', '豆姐 3.0 Turbo', '')}
             <button class="db-send" type="submit" aria-label="发送任务">${ico('voice', 20)}</button>
           </div>
         </form>
@@ -293,7 +293,7 @@ siteUI.register(
         }
         const reply = document.createElement('div');
         reply.className = 'db-reply';
-        reply.innerHTML = `<img src="${asset('work.png')}" width="32" alt=""><div><div class="db-result-label"></div>
+        reply.innerHTML = `<img src="${asset('moli.svg')}" width="32" alt=""><div><div class="db-result-label"></div>
           <button class="db-result" data-doc="edit">
             <i>${ico('newtask', 21)}</i><span><strong></strong><small></small></span>${ico('right', 16)}
           </button></div>`;

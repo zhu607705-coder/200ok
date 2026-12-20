@@ -2,7 +2,27 @@
 
 // A runaway answer, drawn in the same coordinates as the collision body.
 // The two quotation marks separate into linked shields in the citation phase.
+ function drawEchoLock(s){
+   if(!s.target||s.won)return;
+   const a=s.target,q=clamp(a.delay/.78,0,1),x=a.x,y=a.y;
+   c.save();
+   const r=combatMotion.matches?41:35+q*26;
+   const glow=c.createRadialGradient(x,y,20,x,y,r+11);
+   glow.addColorStop(0,'#ff536400');glow.addColorStop(1,'#ff42522c');dot(x,y,r+11,glow);
+
+   for(const sx of [-1,1])for(const sy of [-1,1]){
+     const xx=x+sx*r,yy=y+sy*r;
+     line(xx-12*sx,yy,xx,yy,'#df2648',2);
+     line(xx,yy,xx,yy-12*sy,'#df2648',2);
+   }
+   c.strokeStyle='#df2648';c.lineWidth=3;c.beginPath();c.arc(x,y,r-1,-Math.PI/2,-Math.PI/2+q*2*Math.PI);c.stroke();
+   const tx=x+(x>1030?-107:107),ty=Math.max(15,y-32);
+   box(tx-47,ty-12,94,24,6,'#b31e42');
+   label('锁定  '+a.delay.toFixed(1)+'s',tx,ty,13,'white','center',750);
+   c.restore();
+ }
 function drawEcho(g,s,links){
+  drawEchoLock(s);
   if(s.won)return;
   const x=g.e.x,y=g.e.y-30,t=s.time,turn=Math.PI*2,ink=s.tint;
   const shield=links.some(v=>v.linked);
@@ -17,7 +37,17 @@ function drawEcho(g,s,links){
     c.bezierCurveTo(316,sy,x-200,y+(sy<y?-85:94),x-36,y);
     c.strokeStyle='#ff563636';c.lineWidth=3;c.stroke();
     c.setLineDash([7,15]);c.lineDashOffset=-t*80;c.lineWidth=1.6;c.strokeStyle='#ee654c';c.stroke();
-    dot(222,sy,5,'#e75239');c.restore();
+    dot(222,sy,5,'#e75239');
+    if(!combatMotion.matches){
+      const bend=y+(sy<y?-85:94);
+      for(let j=0;j<3;j++){
+        const v=(t*.8+j/3)%1,u=1-v;
+        const px=222*u*u*u+948*u*u*v+3*(x-200)*u*v*v+(x-36)*v*v*v;
+        const py=sy*u*u*(u+3*v)+3*bend*u*v*v+y*v*v*v;
+        dot(px,py,6,'#fff');label('”',px,py+3,17,'#d22d42','center',900);
+      }
+    }
+    c.restore();
   }
   if(s.target){
     const a=s.target;

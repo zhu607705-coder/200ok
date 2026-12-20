@@ -474,7 +474,7 @@ function drawFeedRanking(f,t){
  c.save();c.globalAlpha=t;
  box(x,y,side,h,10,WHITE);
  at(x+25,y+27,.83,()=>path('M0 -13Q2 -5 -6 -4L-7 -8Q-15 5 -3 11Q-6 4 0 1Q6 6 3 11Q16 5 7 -8L5 -3Q4 -10 0 -13Z',feedRed));
- label('头条热榜',x+43,y+28,18,dark,'left',750);
+ label('头疼热榜',x+43,y+28,18,dark,'left',750);
  label(['末班车','追查信号','剧场现场'][start/chapterSize],right-17,y+28,13,'#80838a','right',500);
  line(x+16,y+52,right-16,y+52,'#ebecef');
  const row=Math.min(48,(h-95)/chapterSize);
@@ -527,7 +527,7 @@ function drawFeed(){
  if(f)rivals.render();
  box(0,layout.shell,W,head-layout.shell,0,WHITE);
  const y=(head+layout.shell)/2,small=W<610;
- label('今日头条',12,y,small?18:layout.short?19:27,'#ea303b','left',900);
+ label('今日头疼',12,y,small?18:layout.short?19:27,'#ea303b','left',900);
  if(f){
   const seconds=f.timeLeft/60, urgent=seconds<=5,critical=seconds<=3;
   const accent=critical?'#cf1835':urgent?'#ba6105':dark;

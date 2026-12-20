@@ -39,7 +39,7 @@ async function check(browser, url, width, height) {
   assert(await p.locator('.db-hero img').evaluate((img) => img.complete && img.naturalWidth > 0));
   assert.doesNotMatch(await p.innerText('body'), /下载|登录|扫码|推广/);
   await snap('home');
-  for (const [key,choice] of [['machine','云电脑'],['skill','图文排版'],['model','豆包 2.1 Turbo']]) {
+  for (const [key,choice] of [['machine','云电脑'],['skill','图文排版'],['model','豆姐 3.0 Turbo']]) {
     const chip=p.locator('.db-tools [data-tool="'+key+'"]');
     if(!await chip.isVisible())continue;
     await chip.click();
@@ -90,7 +90,7 @@ async function check(browser, url, width, height) {
     '# 第二次点击 · 视频分镜\n\n' + result + '\n',
   );
   await p.reload();
-  assert.equal(await p.textContent('[data-tool=model] span'), '豆包 2.1 Pro');
+  assert.equal(await p.textContent('[data-tool=model] span'), '豆姐 3.0 Pro');
   if (width <= 760) await sidebar();
   await p.click('[data-action=find]');
   await p.fill('.db-find', '第二个光标从右侧出现');
@@ -115,10 +115,10 @@ async function check(browser, url, width, height) {
 }
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doubao-local-'));
-  const target = path.join(dir, '豆包工作.html');
+  const target = path.join(dir, '豆姐工作.html');
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    fs.copyFileSync(path.resolve(__dirname, '../../豆包工作.html'), target);
+    fs.copyFileSync(path.resolve(__dirname, '../../豆姐工作.html'), target);
     for (const [width, height] of [
       [1440, 900],
       [1080, 720],

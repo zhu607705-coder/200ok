@@ -56,7 +56,7 @@ async function checkLayout(page,touch){
   assert.equal((await info()).bottom>0,touch);
   if(touch)return;
   assert(await address.isVisible());
-  assert.match(await address.textContent(),/www\.dongchedi\.com/);
+  assert.match(await address.textContent(),/www\.dongchewang\.example/);
   const original=page.viewportSize();
   await page.setViewportSize({width:610,height:785});
   await page.waitForFunction(()=>JSON.parse(render_game_to_text()).viewport.w===610);
@@ -279,6 +279,9 @@ if(require.main===module)(async()=>{
       const errors=[];
       const p=await b.newPage({viewport:{width,height},hasTouch:touch,offline:base.startsWith('file:')});
       p.setDefaultTimeout(4800);p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+      // Run all touch gestures starting at the same simulation frame.
+      await p.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+      await p.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
       await p.goto(base+'#level2');await p.waitForSelector('#run-hud');
       await checkLayout(p,touch);
       if(!touch)await checkCombat(p);

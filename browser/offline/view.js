@@ -2,7 +2,7 @@
 const desertView=(()=>{
   const {X,Y,scale,ground,ux}=valley;
   let a,s,night,ink,muted,soft,bg,teal,red,gold;
-  const faces=['Google','今日头条','豆包工作','抖音','断网诊断','飞书'];
+  const faces=['Google','今日头疼','豆姐工作','抖音','断网诊断','飞输'];
   const ptero=[
     '..##...................##..',
     '...####.............####...',
@@ -23,11 +23,11 @@ const desertView=(()=>{
   function brand(i,x,y,k){
     if(i===0)return googleG(x,y,k);
     at(x,y,k/16,()=>{
-      if(i===1){box(-8,-8,16,16,3,'#e74747');label('头',0,1,11,WHITE,'center',700);}
-      if(i===2){dot(0,0,8,'#87b8f0');dot(0,-1,5,WHITE);dot(2,-2,1.5,INK);}
+      if(i===1){box(-8,-8,16,16,3,'#e74747');label('疼',0,1,11,WHITE,'center',700);}
+      if(i===2){dot(0,0,8,'#544adb');dot(0,0,5,WHITE);dot(-2,0,1,INK);dot(2,0,1,INK);}
       if(i===3){box(-8,-8,16,16,4,'#111');label('♪',1,1,14,WHITE,'center',700);}
       if(i===4)wifi(0,0,16,0,'#425c76');
-      if(i===5){path('M-8-5L0-4 8-8 3 3-6 6Z','#126bf6');path('M-8-5L0-4 3 3-2 0Z','#00bf93');}
+      if(i===5){box(-8,-8,16,16,4,'#286cde');label('输',0,0,11,WHITE,'center',700);}
     });
   }
   function wifi(x,y,k,count,col){
@@ -73,7 +73,7 @@ const desertView=(()=>{
     const ax=layout.refreshX+spacing*.56,w=W-ax-85,h=layout.short?24:32;
     box(ax,mid-h/2,w,h,h/2,'#edf2fa');
     wifi(ax+18,mid-1,19,a.signal,'#138166');
-    label(online?'feishu.cn  /  消息':'feishu.cn',ax+36,mid+.5,13,MUTED,'left',400,sans,w-64);
+    label(online?'feishu.example  /  消息':'feishu.example',ax+36,mid+.5,13,MUTED,'left',400,sans,w-64);
     icon('star',ax+w-17,mid,17,INK);
     const mx=W-58;
     at(mx,mid,.78,()=>{
@@ -525,7 +525,7 @@ const desertView=(()=>{
     pixelGrid(heart,W/2,cy-72,6,'#ee4b57');
     label('离线内核  ·  T-Rex Heart',W/2,cy,clamp(22*s,18,28),INK,'center',700);
     label('移速与下劈弹跳高度 +15%   ·   免疫弱网减速',W/2,cy+37,14,MUTED,'center',500,sans,W-22);
-    label('第 6 站  /  飞书',W/2,cy+82,15,'#2465cd','center',600);
+    label('第 6 站  /  飞输',W/2,cy+82,15,'#2465cd','center',600);
     if(a.age>2.1){
       const dx=Math.pow((a.age-2.1)/1.1,2);
       for(let j=0;j<46;j++){
@@ -558,7 +558,7 @@ const desertView=(()=>{
       box(bar+15,top+15,side-30,30,6,'#e9edf2');
       icon('search',bar+30,top+30,15);label('搜索',bar+45,top+30,13,MUTED,'left');
       label('消息',bar+20,top+75,18,INK,'left',600);
-      ['离线守门人','飞书助手','收藏'].forEach((name,i)=>{
+      ['离线守门人','飞输助手','收藏'].forEach((name,i)=>{
         const y=top+126+65*i;
         if(!i)box(bar+9,y-29,side-18,58,7,'#dfebff');
         dot(bar+36,y,16,['#8a9fbc','#2a77ed','#f0ae36'][i]);
@@ -567,7 +567,7 @@ const desertView=(()=>{
       });
     }
     label('离线守门人',tx,top+30,17,INK,'left',600);
-    label('第 6 站 · 飞书',W-18,top+30,12,'#2963cb','right',500);
+    label('第 6 站 · 飞输',W-18,top+30,12,'#2963cb','right',500);
     line(start,top+58,W,top+58,'#e1e6ed');
     if(!layout.short){
       dot(tx+18,y,18,'#eff3f8');

@@ -114,6 +114,9 @@ const su7Studio=(()=>{
         ctx.drawImage(src,left-12,high-5,w,h,0,0,w,h);
       }
     }
+    ctx.save();ctx.globalCompositeOperation='source-atop';ctx.translate(12-left,5-high);
+    vehicleTrim.studio(ctx,'R71',id);
+    ctx.restore();
     if(textures.size>=34)textures.delete(textures.keys().next().value);
     textures.set(key,view);
     return view;
@@ -161,7 +164,7 @@ const su7Studio=(()=>{
   return {frame,platforms,draw,drawFrame,profiles,tracking,preload};
 })();
 
-// Autohome V800, spec 77785. Black has 36 views, other paints have just
+// Source photo set 77785. Black has 36 views, other paints have just
 // the catalogue angle. Use original colours.
 const v800Studio=(()=>{
   const profiles=[
@@ -218,10 +221,23 @@ const v800Studio=(()=>{
   }
   function preload(){photo(37);for(let i=-6;i<=12;i++)photo((36+i)%36)}
   const frame=(angle,paint)=>paint?35+paint:(Math.round(angle*18/Math.PI)%36+36)%36;
+  const panels=new Map();
   function draw(id,x,y,width){
     const [l,r,t,b]=profiles[id],k=width/(r-l),im=photo(id);
     const w=r-l+10,h=b-t+10;
-    if(im.naturalWidth)c.drawImage(im,l-5,t-5,w,h,x-w*k/2,y-(h-5)*k,w*k,h*k);
+    if(!im.naturalWidth)return;
+    if(!panels.has(id)){
+      // Clip nameplates to the vehicle silhouette even at grazing angles.
+      const panel=document.createElement('canvas');
+      panel.width=w;panel.height=h;
+      const ctx=panel.getContext('2d');
+      ctx.drawImage(im,l-5,t-5,w,h,0,0,w,h);
+      ctx.globalCompositeOperation='source-atop';
+      ctx.translate(5-l,5-t);vehicleTrim.studio(ctx,'M86',id);
+      if(panels.size>=12)panels.delete(panels.keys().next().value);
+      panels.set(id,panel);
+    }
+    c.drawImage(panels.get(id),x-w*k/2,y-(h-5)*k,w*k,h*k);
   }
   return {draw,colors,frame,profiles,preload};
 })();

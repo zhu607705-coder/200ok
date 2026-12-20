@@ -54,7 +54,8 @@
 .news-address div{display:flex;align-items:center;flex:1;gap:10px;background:#edf2fa;color:#202124;height:35px;border-radius:20px;padding:0 14px;font-size:14px}
 #run-hud header .newtab-link{display:none}
 #run-hud.with-address:not(.compact) header .newtab-link{display:flex;width:180px;margin:5px 0 0 30px;font-size:13px;justify-content:start;padding-left:12px;gap:10px}
-#run-hud .newtab-link i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#4285f4 31%,white 32% 40%,transparent 41%),conic-gradient(from -60deg,#ea4335 33%,#fbbc05 33% 66%,#34a853 66%)}
+#run-hud .newtab-link i{width:16px;height:16px;border-radius:4px;background:radial-gradient(circle at 72% 72%,#ff8550 1.5px,transparent 2px),#086e75;position:relative}
+#run-hud .newtab-link i::after{content:'';position:absolute;inset:4px 3px 4px 4px;border:solid white;border-width:3px 0 0 4px}
 #run-hud.with-address:not(.compact) nav{padding-left:0;max-width:none}
 #run-hud.with-address header>button:not(.newtab-link,.add-tab){display:none}
 #run-hud.with-address header{background:#dfe7f5}

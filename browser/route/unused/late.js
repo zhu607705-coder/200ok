@@ -32,13 +32,13 @@
   const loop='M12 7C7-1 2 7 2 12s5 13 10 5c5 8 10 0 10-5s-5-13-10-5Zm0 0L8 13m4 4 4-6';
   function avatar(g,x,y,s) {
     dot(x,y,s/2,'#e2ecfe');
-    g.image('work.png',x-s/2,y-s/2,s,s,s/2);
+    g.image('moli.svg',x-s/2,y-s/2,s,s,s/2);
   }
   function doubaoChrome(g) {
     box(0,0,1280,660,0,W);
     box(0,0,228,660,0,'#f7f8fa');
     line(227.5,0,227.5,660,'#efeff2');
-    avatar(g,34,32,34); txt('豆包',59,33,19,ink,650);
+    avatar(g,34,32,34); txt('豆姐',59,33,19,ink,650);
     icon('search',167,32,20,'#53565e');
     glyph(sidebar,202,32,20,'#53565e');
     box(13,68,202,41,12,W,'#e4e5ea');
@@ -223,7 +223,7 @@
   const fg='#dddfe3', dim='#92969e', edge='#303237', green='#60da98', red='#ff7479';
   function traeMark(x,y,size,color=mint) {
     at(x-size/2,y-size/2,size/24,()=>{
-      // TRAE's rectangular speech bubble and two diamond eyes.
+      // TRYE's rectangular speech bubble and two diamond eyes.
       path('M0 3.4H24V20.6H3.43V17.14H0Z M3.43 6.85V17.14H20.57V6.85Z',color);
       for(const x of [9.6,16.45])at(x,12,1,()=>path('M0-2.42L2.42 0 0 2.42-2.42 0Z',color));
     });
@@ -262,7 +262,7 @@
   function ideFrame(g){
     box(0,0,1280,660,0,'#191a1c');
     box(0,0,1280,38,0,'#161719');
-    traeMark(21,19,21);txt('TRAE',40,20,15,W,750);
+    traeMark(21,19,21);txt('TRYE',40,20,15,W,750);
     ['文件','编辑','选择','查看','转到','运行','终端','帮助'].forEach((s,i)=>txt(s,101+i*45,20,13,'#c0c3ca'));
     icon('back',497,19,16,dim);icon('forward',524,19,16,'#595b61');
     box(550,6,290,26,7,'#232528',edge);icon('search',634,19,14,dim);
@@ -289,14 +289,14 @@
     icon('down',61,90,14,dim);txt('SECOND-CLICK',74,91,12,fg,700);
     glyph(pencil,201,90,14,dim);glyph(folder,225,90,15,dim);
     const tree=[
-      [0,'.trae'],[0,'node_modules'],[0,'public'],[0,'src',1],[1,'components'],
+      [0,'.luno'],[0,'node_modules'],[0,'public'],[0,'src',1],[1,'components'],
       [1,'core',1],[2,'events.ts'],[2,'pointer.ts'],[2,'render.ts'],[1,'styles'],
       [1,'main.ts'],[1,'style.css'],[0,'index.html'],[0,'package.json'],
       [0,'README.md'],[0,'tsconfig.json'],[0,'vite.config.ts']
     ];
     line(67,206,67,397,edge);line(81,253,81,330,edge);
     tree.forEach(([depth,name,open],i)=>{
-      const x=62+depth*14,y=117+i*24,file=name.includes('.')&&name!=='.trae';
+      const x=62+depth*14,y=117+i*24,file=name.includes('.')&&name!=='.luno';
       if(i===7) box(47,y-12,198,24,0,'#263b32');
       if(!file){
         if(open)icon('down',x,y,14,dim);else glyph(right,x,y,14,dim);
@@ -332,7 +332,7 @@
     arc(169,642,6.4,1,dim,1.3);icon('close',169,642,9,fg);txt('1',181,643,13,fg);
     txt('△  0',201,643,13,fg);
     txt('行 12，列 24       空格: 2       UTF-8       LF        { }  TypeScript',788,643,12.5,fg);
-    traeMark(1192,642,16);txt('TRAE',1207,643,12,fg,650);
+    traeMark(1192,642,16);txt('TRYE',1207,643,12,fg,650);
     glyph('M3 18h18q-3-3-3-8a6 6 0 1 0-12 0q0 5-3 8M10 21h4',1258,642,16,dim);
   }
   function reviewPanel(choice,remaining){
@@ -549,7 +549,7 @@
       draw(g){
         box(0,0,1280,660,0,W);
         traeMark(557,222,48,'#12d67c');
-        txt('TRAE',593,224,40,'#101512',800);
+        txt('TRYE',593,224,40,'#101512',800);
         box(710,206,62,28,7,'#e4faee');label('轻量版',741,221,14,'#007842','center',600);
         box(331,282,618,92,19,W,'#e2e5e4',1.2);
         txt('描述你想实现的功能…',353,309,15,'#a4a9a6');

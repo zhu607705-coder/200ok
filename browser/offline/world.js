@@ -525,7 +525,7 @@ const valley=(()=>{
   function enterFeishu(){
     stage('feishu');place(128);state.life=7;state.signal=3;state.wave=[];
     bladeFx.clear();chime();
-    canvas.dispatchEvent(new CustomEvent('station-enter',{detail:{station:6,name:'飞书'}}));
+    canvas.dispatchEvent(new CustomEvent('station-enter',{detail:{station:6,name:'飞输'}}));
   }
   function step(){
     const a=state,q=a.hero;

@@ -180,7 +180,7 @@ const newsLevel=(()=>{
     data.article=i;save();screen='article';
     page.classList.add('reading-story');
     article=document.createElement('div');article.className='story-reader';article.tabIndex=0;
-    article.innerHTML='<div class="story-top"><button type="button">‹　返回推荐</button><span>今日头条</span></div>'+
+    article.innerHTML='<div class="story-top"><button type="button">‹　返回推荐</button><span>今日头疼</span></div>'+
       '<article><h1></h1><div class="story-by"></div><div class="story-text"><p></p><p class="story-line"></p><p></p></div>'+
       '<figure><img alt="江畔剧场现场"><figcaption></figcaption></figure></article>';
     article.querySelector('button').onclick=closeArticle;
@@ -297,12 +297,12 @@ const newsLevel=(()=>{
     }
     selected={range,ref:{title:r.title,text,article:r.id,clipId:theatre.clipId}};
     toolbar=document.createElement('div');toolbar.className='story-toolbar';toolbar.setAttribute('role','toolbar');
-    toolbar.innerHTML='<button data-ask><img alt="">问问豆包</button><button disabled>AI 搜索</button><button disabled>复制</button><button disabled>翻译</button>';
-    toolbar.querySelector('img').src=siteUI.asset('work.png');
+    toolbar.innerHTML='<button data-ask><img alt="">问问豆姐</button><button disabled>AI 搜索</button><button disabled>复制</button><button disabled>翻译</button>';
+    toolbar.querySelector('img').src=siteUI.asset('moli.svg');
     toolbar.addEventListener('pointerdown',e=>e.preventDefault());
     trigger(toolbar.querySelector('[data-ask]'),beginTransfer);
     document.body.append(toolbar);position(toolbar,first);
-    tone(490,620,.07);prompt(toolbar.firstChild,'问问豆包，带上这段原文');
+    tone(490,620,.07);prompt(toolbar.firstChild,'问问豆姐，带上这段原文');
   }
   window.addEventListener('pointerup',e=>{
     if(screen!=='article'||transfer||!article?.contains(e.target)||e.target.closest('button,video'))return;
@@ -330,8 +330,8 @@ const newsLevel=(()=>{
     const list=db.querySelector('.db-messages');
     list.hidden=false;
     list.innerHTML='<div class="ref-greeting"><img alt="" width="56" height="56"><h2>有什么想问的？</h2></div>';
-    list.querySelector('img').src=siteUI.asset('work.png');
-    db.querySelector('.db-work header strong').textContent='豆包';
+    list.querySelector('img').src=siteUI.asset('moli.svg');
+    db.querySelector('.db-work header strong').textContent='豆姐';
     db.querySelector('.db-compose textarea').value='';
     const dest=theatre.card(ref);dest.style.visibility='hidden';db.querySelector('.ref-slot').replaceChildren(dest);
     db.querySelector('.ref-key').hidden=false;db.querySelector('.ref-key').textContent='走近输入框按 E，或直接点按输入';
@@ -341,7 +341,7 @@ const newsLevel=(()=>{
     const quote=theatre.card(ref);quote.classList.add('quote-flight');
     Object.assign(quote.style,{width:to.width+'px',left:to.left+'px',top:to.top+'px'});
     const pen=document.createElement('pre');pen.textContent='|\\\n|#\\\n|##>\n|/\\';
-    const note=document.createElement('div');note.className='takeover-note';note.textContent='豆包正在阅读 · Esc 取回光标';
+    const note=document.createElement('div');note.className='takeover-note';note.textContent='豆姐正在阅读 · Esc 取回光标';
     flight.append(quote,pen,note);document.body.append(flight);
     const animations=[];
     const animate=(el,frames)=>{
@@ -545,9 +545,9 @@ const newsLevel=(()=>{
     if(!fromHash&&!searchReached)return;
     previewBypass=Boolean(fromHash);
     askOpen=true;suggestion=document.createElement('div');suggestion.className='story-search-menu';
-    suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头条　toutiao.com</span><small>按 E / F 或点击进入</small></button>
+    suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头疼　touteng.example</span><small>按 E / F 或点击进入</small></button>
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>怎么退出卡死的浏览器？</div>
-      <div class="story-locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>dongchedi.com / doubao.com / douyin.com …（未解锁）</div>`;
+      <div class="story-locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>dongchewang.example / doujie.example / douyin.com …（未解锁）</div>`;
     Object.assign(suggestion.style,{width:(layout.width-2)+'px',left:((W-layout.width)/2)+'px',top:(layout.searchTop+layout.searchHeight-2)+'px'});
     suggestion.querySelector('button').onclick=e=>{e.preventDefault();e.stopPropagation();tryFollowSearchLink();};
     suggestion.children[1].onclick=()=>{suggestion.children[1].textContent='别试了，Alt+F4 已经被 404 吃掉了！';};

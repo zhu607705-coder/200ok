@@ -25,7 +25,7 @@ const lessonRun=(()=>{
    configure();reset();
    if(fromLink){
      if(quick==='main'){
-       document.title='今日头条 · 200 OK';
+       document.title='今日头疼 · 200 OK';
        openedLevels.unlock('toutiao');
      }
      audio=hostSound();

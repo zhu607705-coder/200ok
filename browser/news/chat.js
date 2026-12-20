@@ -42,27 +42,27 @@ function bindNewsChat({page,input,messages,selectTask,resizeInput,current}){
     const clip=task?.clip;
     page.classList.toggle('db-quoted',!!clip);
     cardBox.replaceChildren();helper.hidden=true;
-    input.placeholder=clip?'给豆包发消息':normalLabel;
-    input.setAttribute('aria-label',clip?'给豆包发消息':normalAria);
+    input.placeholder=clip?'给豆姐发消息':normalLabel;
+    input.setAttribute('aria-label',clip?'给豆姐发消息':normalAria);
     const send=page.querySelector('.db-send');
     send.setAttribute('aria-label',clip?'发送':'发送任务');
     if(!clip){update();return;}
     const title=page.querySelector('.db-work header strong');
-    title.textContent='豆包';
+    title.textContent='豆姐';
     messages.hidden=false;
     messages.replaceChildren();
     if(!task.notes.length){
       cardBox.append(theatre.card(clip));
       helper.textContent='走近输入框按 E，或直接点按输入';
       messages.innerHTML='<div class="ref-greeting"><img alt="" width="56" height="56"><h2>有什么想问的？</h2></div>';
-      messages.querySelector('img').src=siteUI.asset('work.png');
+      messages.querySelector('img').src=siteUI.asset('moli.svg');
     }else{
       task.notes.forEach((text,index)=>{
         const msg=document.createElement('section');msg.className='ref-user';
         if(!index)msg.append(theatre.card(clip));
         const line=document.createElement('div');line.textContent=text;msg.append(line);messages.append(msg);
         const reply=document.createElement('div');reply.className='ref-reply';
-        const photo=document.createElement('img');photo.alt='豆包';photo.src=siteUI.asset('work.png');
+        const photo=document.createElement('img');photo.alt='豆姐';photo.src=siteUI.asset('moli.svg');
         const answer=document.createElement('div');
         answer.textContent=task.responses[index];
         if(index===0){

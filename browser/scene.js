@@ -67,7 +67,7 @@ function shellControls({narrow,short,shell,refreshX,navY}) {
     c.quadraticCurveTo(tw,0,tw,11);c.lineTo(tw,t-9);
     c.quadraticCurveTo(tw,t,tw+9,t);
     c.fillStyle=WHITE;c.fill();
-    chrome(18,t/2,short?14:16);
+    pageMark(18,t/2,short?14:16);
     label('新标签页',35,t/2+.5,13,INK,'left',400,sans,tw-65);
     icon('close',tw-17,t/2,13,INK,2.2);
   }));
@@ -84,7 +84,7 @@ function shellControls({narrow,short,shell,refreshX,navY}) {
     const w=loose?Math.min(aw,275):aw;
     box(-w/2,-ah/2,w,ah,ah/2,'#edf2fa');
     googleG(-w/2+18,0,short?13:16);
-    label('chrome://newtab',-w/2+36,.5,narrow?12:14,MUTED,'left',400,sans,w-67);
+    label('kake://newtab',-w/2+36,.5,narrow?12:14,MUTED,'left',400,sans,w-67);
   });
   add(27,'收藏',ax+aw-19,mid,24,24,()=>icon('star',0,0,short?15:18,INK,1.65));
   if(!narrow)add(28,'扩展程序',W-103,mid,28,24,()=>icon('puzzle',0,0,19,INK,1.75));
@@ -92,13 +92,13 @@ function shellControls({narrow,short,shell,refreshX,navY}) {
   add(30,'浏览器菜单',W-18,mid,22,24,()=>{
     for(let i=-1;i<=1;i++)dot(0,i*5,1.55,INK);
   });
-  add(31,'Gmail 链接',W-179,navY,38,22,loose=>{label('Gmail',0,0,13,INK);if(!loose)line(-19,9,19,9,MUTED,.8);});
+  add(31,'寄喵 链接',W-179,navY,38,22,loose=>{label('寄喵',0,0,13,INK);if(!loose)line(-19,9,19,9,MUTED,.8);});
   add(32,'图片',W-130,navY,29,22,loose=>{label('图片',0,0,13,INK);if(!loose)line(-14.5,9,14.5,9,MUTED,.8);});
   const bw=narrow||short?34:140;
-  add(33,'自定义 Chrome',W-bw/2-16,H-32,bw,32,()=>{
+  add(33,'自定义卡壳',W-bw/2-16,H-32,bw,32,()=>{
     shade(5,2,()=>box(-bw/2,-16,bw,32,16,'#d3e5fd'),'#27395338');
     icon('pencil',-bw/2+(bw===34?17:21),0,16,'#123c6c');
-    if(bw>34)label('自定义 Chrome',-bw/2+38,.5,12,'#102944','left',500);
+    if(bw>34)label('自定义卡壳',-bw/2+38,.5,12,'#102944','left',500);
   });
   return parts;
 }
@@ -137,7 +137,7 @@ function drawNewTab() {
   const suggesting=typeof newsLevel!=='undefined'&&newsLevel.suggesting;
   shade(6,1,()=>box(x,searchTop,width,h,suggesting?[h/2,h/2,0,0]:h/2,WHITE),'#20212447');
   if(searchReached)box(x,searchTop,width,h,h/2,null,'#8ab4f8',1.5);
-  label(searchReached||suggesting?'toutiao.com':'搜索 Google 或输入网址',x+51*scale,mid+.5,Math.max(12,16*scale),
+  label(searchReached||suggesting?'touteng.example':'搜索 Google 或输入网址',x+51*scale,mid+.5,Math.max(12,16*scale),
     MUTED,'left',400,sans,width-139*scale);
 }
 const elementNames=[...shortcutNames,...Array.from('Google'), '放大镜','麦克风','相机','应用菜单','头像'];
@@ -213,7 +213,7 @@ function drawStory(){
   const near=searchReached&&isNearSearchLink();
   const y=layout.logoY-(layout.short?17:22);
   if(entered||searchReached){
-    const msg=entered?'正在打开今日头条…':near?'[E / F] 打开今日头条':'[空格] 跳回搜索栏';
+    const msg=entered?'正在打开今日头疼…':near?'[E / F] 打开今日头疼':'[空格] 跳回搜索栏';
     keyboardNote(msg,W/2,y,Math.min(510,W-30),near?'#1766d6':'#425c7c');
   }else if(!undoStack.length){
     keyboardNote(mobile?'[点按] 击落网页元素':'[K / 左键] 击落网页元素',W/2,y,Math.min(510,W-30),'#69737f');

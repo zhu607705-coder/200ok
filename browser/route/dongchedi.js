@@ -741,7 +741,7 @@ routeStage(2,()=>{
     if(s.phase==='wreck'&&s.age>.6&&e.hp<=18)startFinal();
     if(s.phase==='final'&&e.hp<=1)finishFight();
     // Complete the fight normally so the route controller owns the drive
-    // and forwards its record to the workbench. It uses the selected SU7.
+    // and forwards its record to the workbench. It uses the selected R71.
     if(s.phase==='exit'&&s.age>.42&&p.x>1152&&p.y>456){
       s.paint=s.suPaint;e.hp=0;return;
     }

@@ -6,7 +6,7 @@ const routePlay=(()=>{
   const names=routeNames;
   const descriptions=[
     '点击「展开全文」搭桥。点两次红框上的 × 减少推荐，或用剑破墙。按住右键可连续发波，移动鼠标瞄准。红虚线预告横幅，跳过或迎面挥刀击碎。击破榜首后用二段跳抵达置顶汽车链接。',
-    '试车官有两阶段。黄光出现时按 L 反击，按住可格挡，红色重击用跳跃或冲刺躲开。架势清空后靠近按 E 或再按一次 J 处决。击破第一阶段后可从尊界 S800 继续。',
+    '试车官有两阶段。黄光出现时按 L 反击，按住可格挡，红色重击用跳跃或冲刺躲开。架势清空后靠近按 E 或再按一次 J 处决。击破第一阶段后可从尊戒 L86 继续。',
     '用输入框或快捷提问生成道路。击破回声的两条引用，再到输入框右下角打断深度思考。',
     '切换视频时，位置和物品都会保留。找电音现场的火花，利用街头音响台回到厨房融冰，近身击中评论。收藏星可以存档，左下角的暂停键能让弹幕定格成跳板。直播中避开红色礼物和火箭，定格后踩上冰蓝礼物。'
   ];
@@ -20,21 +20,21 @@ const routePlay=(()=>{
     const state=[reached,active,won,offline,g.phase==='boss'].join('-');
     if(lastTabs===state)return;
     lastTabs=state;
-    const title=loading?'飞书':names[g.number-1];
+    const title=loading?'飞输':names[g.number-1];
     canvas.setAttribute('aria-label',title+(g.phase==='boss'?'直播间':'')+' · 游戏区域');
     hud.querySelectorAll('[data-run=forward]').forEach(btn=>btn.disabled=visit>=visits.length-1);
     const address=$('.news-address .site-url');
-    address.textContent=loading?(offline?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.cn'):
-      g.echo?'doubao.com/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
+    address.textContent=loading?(offline?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.example'):
+      g.echo?'doujie.example/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
     hud.classList.toggle('unplugged',offline);
     $('nav').innerHTML=Array.from({length:reached},(_,i)=>{
       if(closed.has(i+1))return '';
-      const icon=i===2||i===3?`<img width="16" height="16" src="${siteUI.asset(i===2?'work.png':'douyin.ico')}" alt="">`:
-        `<b style="background:${['#ef3b42','#ffc929','','','#2679fa'][i]};color:${i===1?'black':'white'}">${['头','车','','','飞'][i]}</b>`;
+      const icon=i===2||i===3?`<img width="16" height="16" src="${siteUI.asset(i===2?'moli.svg':'douyin.ico')}" alt="">`:
+        `<b style="background:${['#ef3b42','#ffc929','','','#2679fa'][i]};color:${i===1?'black':'white'}">${['疼','王','','','输'][i]}</b>`;
       const clickable=i<4&&!loading;
       const tag=clickable?'button':'span';
       const attr=clickable?` type="button" data-run="station" data-station="${i+1}" title="切换到${names[i]}"`:'';
-      return `<${tag} class="run-tab"${attr} ${i===active-1?'aria-current="page"':''}>${icon}<span>${g.echo&&i===2?'豆包工作':names[i]||'飞书'}</span>${i<active-1||(i===active-1&&won)?'<em>✓</em>':''}${i===4?'<i></i>':''}</${tag}>${clickable&&i===active-1?'<button class="close-current" data-run="close" aria-label="关闭当前标签页">×</button>':''}`;
+      return `<${tag} class="run-tab"${attr} ${i===active-1?'aria-current="page"':''}>${icon}<span>${g.echo&&i===2?'豆姐工作':names[i]||'飞输'}</span>${i<active-1||(i===active-1&&won)?'<em>✓</em>':''}${i===4?'<i></i>':''}</${tag}>${clickable&&i===active-1?'<button class="close-current" data-run="close" aria-label="关闭当前标签页">×</button>':''}`;
     }).join('');
     $('[aria-current=page]').scrollIntoView({block:'nearest',inline:'nearest'});
   }
@@ -283,7 +283,7 @@ const routePlay=(()=>{
     if(game.trial&&isTouch()){
       $('.run-copy p').textContent=descriptions[1].replace('按 L','点盾牌').replace('按 E 或再按一次 J','点大剑或「处决」');
     }
-    $('[data-run=continue]').textContent=ended?(won?'下一站':game.trial?.checkpoint===2?'从尊界继续':'重新挑战'):'继续';
+    $('[data-run=continue]').textContent=ended?(won?'下一站':game.trial?.checkpoint===2?'从尊戒继续':'重新挑战'):'继续';
   }
   function render(){
     const g=game;if(!g)return;

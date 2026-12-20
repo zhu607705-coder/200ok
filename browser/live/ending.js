@@ -45,11 +45,11 @@ function drawLiveEnding(g){
       const k=1-clamp((t-.6)/.4,0,1);
       at(870+390*k*k*k,68,1,()=>{
         shade(17,4,()=>box(0,0,380,98,16,'#fff'));
-        box(18,17,27,27,7,'#3370ff');path('M22 30L40 22 31 38 29 31Z','#fff');
-        label('飞书消息',55,31,16,'#1f2329','left',600);
+        box(18,17,27,27,7,'#3370ff');label('输',32,31,18,WHITE,'center',800);
+        label('飞输消息',55,31,16,'#1f2329','left',600);
         label('刚刚',353,31,12,'#8f959e','right');
         label('你有一条新的待处理工作通知',18,65,15,'#343942','left');
-        label('前往 feishu.cn ↗',354,65,14,'#246dff','right',550);
+        label('前往 feishu.example ↗',354,65,14,'#246dff','right',550);
       });
     }
     return;
@@ -58,7 +58,7 @@ function drawLiveEnding(g){
   c.save();
   if(gray>0)c.filter='grayscale('+gray+')';
   box(0,0,1280,660,0,'#fff');
-  if(!g.domChrome)liveAddress(t>=3.1?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.cn',t>=3.1);
+  if(!g.domChrome)liveAddress(t>=3.1?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.example',t>=3.1);
   const a=clamp((t-.3)/.5,0,1);
   if(t<3.1){
     box(0,42,1280*Math.min(.99,t*.45),3,1,'#3370ff');

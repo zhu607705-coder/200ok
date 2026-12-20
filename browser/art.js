@@ -58,10 +58,11 @@ function googleG(x,y,s) {
     box(0,-2.1,10.7,4.2,0,colors[0]);
   });
 }
-function chrome(x,y,size){
+function pageMark(x,y,size){
   at(x,y,size/20,()=>{
-    for(const col of [1,2,3]){path('M-8.66-5A10 10 0 0 1 10 0L3 7Z',colors[col]);c.rotate(2.0944);}
-    dot(0,0,5,WHITE);dot(0,0,4,'#1a73e8');
+    box(-9,-9,18,18,5,'#086e75');
+    path('M-5-4H5V0H0V5H-5Z',WHITE);
+    dot(4,4,2,'#ff8550');
   });
 }
 function microphone(x,y,s){
@@ -80,27 +81,26 @@ function lens(x,y,s){
     dot(0,0,3.6,colors[0]);dot(7,6,2.6,colors[3]);
   });
 }
-const shortcutNames=['Gmail','YouTube','云端硬盘','Google 地图','翻译','添加快捷方式'];
+const shortcutNames=['寄喵','油兔','咕盘','Google 地图','Google 翻译','添加快捷方式'];
 function shortcut(i,x,y,s){
   at(x,y,s/30,()=>{
-    const [b,r,yel,g]=colors;
     if(i===0){
-      path('M-14-9L-9-6V11H-12Q-14 11-14 9Z',b);
-      path('M14-9L9-6V11H12Q14 11 14 9Z',g);
-      path('M-14-8Q-14-13-10-11L0-4L10-11Q14-13 14-8V-4L0 6L-14-4Z',r);
-      path('M9-10L10-11Q14-13 14-8V-4L9 0Z',yel);path('M-9-10L-10-11Q-14-13-14-8V-4L-9 0Z','#c5221f');
+      box(-14,-10,28,21,4,'#097c82');
+      path('M-12-7L0 2 12-7',null,WHITE,2.3);dot(11,8,4,'#ff794c');
     }else if(i===1){
-      box(-15,-10.5,30,21,6,'#f00');path('M-3-4.8L5.2 0-3 4.8Z',WHITE);
+      box(-13,-12,26,24,8,'#6a4cf2');
+      path('M-4-6L7 0-4 6Z',WHITE);
+      line(-6,9,6,9,'#c6b9ff',1.5);
     }else if(i===2){
-      path('M-15 5L-5-12H5L-5 5Z',g);path('M-5-12H5L15 5H5Z',yel);
-      path('M-15 5H15L10 13H-10Z',b); path('M-5-12H5L0-3Z','#188038');path('M-15 5H-5L-10 13Z','#1967d2');path('M15 5H5L10 13Z',r);
+      path('M-14 -4Q-14-8-10-8H-4L0-4H11Q14-4 14 0V10H-14Z','#1176b6');
+      path('M-14 1L0 5 14 1V10H-14Z','#48bad4');
     }else if(i===3){
-      c.save();c.clip(new Path2D('M0 15C-2 15-2 10-7 5C-16-6-8-14 0-14S16-6 7 5C2 10 2 15 0 15'));
-      box(-12,-14,24,30,0,g);path('M-12-14H7L-12 8Z',b);path('M-7-14H7L0-5Z',r);path('M-12 2L6-16H12L-9 10Z',yel);c.restore();dot(0,-3,4.2,WHITE);
+      dot(0,0,13,'#12866c');
+      path('M6-10L2 2-6 10-2-2Z',WHITE);dot(0,0,2,'#f5794b');
     }else if(i===4){
-      box(-5,-8,19,22,2,'#e5e8ef','#c4c9d1');label('文',6,4,13,MUTED,'center',600);
-      path('M-14-13H1L6 9H-14Z',b);label('G',-5,-1,16,WHITE,'center',700);
-    }else icon('plus',0,0,22,'#185abc',2.3);
+      box(-13,-11,26,22,6,'#30445e');
+      label('译',0,0,16,WHITE,'center',650);
+    }else icon('plus',0,0,22,'#086e75',2.3);
   });
 }
 function arrow(x,y,s,angle=0){
@@ -186,6 +186,30 @@ function bladeTrack(style,t,air=false){
   const settle=recovery*recovery*(3-2*recovery);
   return {first,sweep,cut,settle};
 }
+const combatMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ function drawSwordWake(ctx,style,t,air,len,col){
+   if(combatMotion.matches||t<.1||t>.77)return;
+   const {first,sweep}=bladeTrack(style,t,air),v=clamp((.76-t)/.33,0,1);
+   ctx.save();ctx.globalAlpha*=v;
+   const alpha=ctx.globalAlpha;
+   for(let j=0;j<3;j++){
+     ctx.beginPath();
+     for(let i=0;i<=29;i++){
+       const q=i/29,a=first+(sweep-first)*(.1+j*.08+q*(.88-j*.1)),r=len*(.53+q*.53)+j*4;
+       ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+     }
+     ctx.lineWidth=j===0?9:1.3;ctx.strokeStyle=j===2?'#ed6b25':col;
+     ctx.globalAlpha=alpha*(j===0?.14:.75);ctx.stroke();
+   }
+   for(let i=0;i<14;i++){
+     const q=(i*5%23)/23,a=first+(sweep-first)*q;
+     const r=len-10+(i*47%21)+t*30;
+     ctx.globalAlpha=alpha*(.35+q*.6);ctx.font='900 '+(6+i%4*1.4)+'px '+mono;
+     ctx.fillStyle=i%4===0?'#e77a18':'#086b8c';
+     ctx.fillText('+=:*#/>'[i%7],Math.cos(a)*r,Math.sin(a)*r);
+   }
+   ctx.restore();
+ }
 function drawBladeArc(g,style,t,ink,edge,night,rotation=0,air=false,length=67){
   if(t<.08||t>=.78)return;
   const {first,sweep,cut}=bladeTrack(style,t,air);
@@ -193,6 +217,7 @@ function drawBladeArc(g,style,t,ink,edge,night,rotation=0,air=false,length=67){
   const tail=first+(sweep-first)*clamp((t-.235)/.53,0,1);
   if(Math.abs(sweep-tail)<.035)return;
   g.save();g.rotate(rotation);
+  drawSwordWake(g,style,t,air,length,ink);
   const opacity=g.globalAlpha;
   function strip(radius,thickness,tint,alpha,from=tail,to=sweep){
     g.beginPath();

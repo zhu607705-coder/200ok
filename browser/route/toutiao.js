@@ -1,8 +1,8 @@
 'use strict';
-// Level 1: 今日头条 (toutiao.com)
+// Level 1: 今日头疼 (touteng.example)
 // The 24th headline reveals a short arena on the same site.
 // Zero unlocked skills at start (single jump + 4-way slash + Pogo + F5 cache heal).
-// Defeating Top 1 "[爆]" core unlocks Double Jump, letting the player leap to the pinned car link -> 懂车帝.
+// Defeating Top 1 "[爆]" core unlocks Double Jump, letting the player leap to the pinned car link -> 懂车王.
 function createToutiao(image) {
   const WHITE = '#ffffff', INK = '#222222', GREY = '#868b94', RED = '#f04142', BLUE = '#1a73e8', DANGER = '#ff1e56';
   const STORAGE_DJ = '200ok.plugin.double-jump.v1';
@@ -243,7 +243,7 @@ function createToutiao(image) {
 
   function expandCard(card) {
     if (card.expanded) return;
-    card.expanded = true;
+    card.expanded = true;card.expandedAt=g.t;
     hitstop = .048;
     g.shake = .07;
     hitCrunch(false);
@@ -256,6 +256,7 @@ function createToutiao(image) {
   function damageRumor(dmg) {
     if (!rumorWall.alive) return;
     rumorWall.hp -= dmg;
+    rumorWall.lastHit=g.t;
     rumorWall.flash = .16;
     const broken = rumorWall.hp <= 0;
     hitstop = broken ? .105 : .058;
@@ -315,7 +316,7 @@ function createToutiao(image) {
       try { localStorage.setItem(STORAGE_DJ, '1'); } catch {}
       if (typeof openedLevels !== 'undefined') openedLevels.unlock('toutiao');
       tone(587, 880, .18, .05); tone(880, 1174, .25, .18);
-      g.tip('已解锁移动插件「二段跳」！用二段跳飞上顶部置顶汽车卡跳转懂车帝！', 5.0);
+      g.tip('已解锁移动插件「二段跳」！用二段跳飞上顶部置顶汽车卡跳转懂车王！', 5.0);
     }
   }
 
@@ -866,6 +867,54 @@ function createToutiao(image) {
     const underfoot=p.on===card.id;
     line(card.x+5,card.y,card.x+cardWidth(card)-5,card.y,underfoot?'#007e96':color,underfoot?3:2);
   }
+ function bridgeEffect(card,w){
+   if(!card.baseW)return;
+   const {x,y,fullW,h,open}=card,t=combatMotion.matches?0:g.t;
+   const edge=x+w,end=x+fullW;
+   c.save();
+   if(!card.expanded){
+     const bx=edge-94,by=y+h-30;
+     box(bx,by,84,24,5,'#1266db');label('展开全文 ›',bx+42,by+12,13,'#fff','center',700);
+     c.setLineDash([4,5]);line(edge-2,y,end-5,y,'#3888e0',1.6);c.setLineDash([]);
+     for(let i=0;i<3;i++){
+       const d=edge+17+i*16;
+       c.globalAlpha=.5+.5*Math.sin(t*5-i*.9)**2;
+       path('M'+d+' '+(y+13)+'l6 5 -6 5',null,BLUE,2.6);
+     }
+     c.globalAlpha=1;
+     line(end-3,y-4,end-3,y+5,BLUE,2);
+   }else{
+     const age=g.t-card.expandedAt;
+     if(age<1.15){
+       if(open<1&&!combatMotion.matches){
+         c.save();c.beginPath();c.rect(x+card.baseW,y,w-card.baseW,h);c.clip();
+         for(let i=0;i<5;i++){
+           const dx=edge-i*15;
+           path('M'+dx+' '+y+'l-8 '+(h/2)+' 8 '+(h/2)+'h-15l-8 '+(-h/2)+' 8 '+(-h/2)+'Z',i%2?'#1b6cf146':'#b3e8ff57');
+         }
+         c.restore();
+       }
+       c.globalAlpha=clamp((1.15-age)*2.4,0,1);
+       const g0=c.createLinearGradient(x,y,edge,y);
+       g0.addColorStop(0,'#9addff00');g0.addColorStop(1,'#70d5ff93');
+       box(x,y,w,9,4,g0);
+       line(x+4,y,edge-4,y,'#007b84',4);
+       if(open<1){
+         box(edge-6,y-4,6,h+5,3,BLUE);
+         for(let i=0;i<Math.floor(h/12);i++)label('›',edge+9+i%2*8,y+10+i*12,15,BLUE,'center',800);
+       }else{
+         const k=clamp((age-.24)/.40,0,1);
+         box(edge-29,y+8,22,22,11,'#007b84');
+         label('✓',edge-18,y+19,15,'white','center',800);
+         if(!combatMotion.matches)for(let i=0;i<12;i++){
+           const a=i*.83,r=12+35*k;c.globalAlpha=(1-k)*.9;
+           label('+·='[i%3],edge-6+Math.cos(a)*r,y+Math.sin(a)*r,13,'#007b84','center',700,mono);
+         }
+       }
+     }
+   }
+   c.restore();
+ }
   function drawArticle(card){
     const {x,y,h,pic,title,meta,expanded}=card,w=cardWidth(card);
     const extend=card.baseW&&!expanded;
@@ -876,10 +925,7 @@ function createToutiao(image) {
     label(title,x+12,y+21,16,INK,'left',700,sans,room);
     label(meta,x+12,y+h-18,12,GREY,'left',450,sans,extend?w-115:room);
     if(showPic)image(pic,x+w-88,y+8,80,h-16,5);
-    if(extend){
-      box(x+w-94,y+h-30,84,24,5,'#eaf2ff');
-      label('展开全文 ›',x+w-52,y+h-18,12,BLUE,'center',700);
-    }
+    bridgeEffect(card,w);
   }
 
   // Each cache segment pays for one heal. Draw the meter below the number
@@ -944,7 +990,7 @@ function createToutiao(image) {
     box(0, 0, 1280, 86, 0, WHITE);
     line(0, 86, 1280, 86, '#e8eaed', 1.5);
     box(24, 21, 136, 44, 8, RED);
-    label('今日头条', 92, 43.5, 22, WHITE, 'center', 800);
+    label('今日头疼', 92, 43.5, 22, WHITE, 'center', 800);
     // Keep the live health readout outside of the jumping and banner lanes.
     const heat=core.stagger>0?'#d95a10':DANGER;
     if(core.alive){
@@ -980,7 +1026,7 @@ function createToutiao(image) {
     box(186,148,42,23,5,RED);
     label('置顶',207,160,12,WHITE,'center',700);
     label('新能源实车 360° 深度评测',241,159,16,unlocked?BLUE:INK,'left',700);
-    label(nearExit?'点击前往懂车帝 ↗':unlocked?'二段跳上车 ↗':'击败榜首解锁',678,159,13,unlocked?BLUE:GREY,'right',600);
+    label(nearExit?'点击前往懂车王 ↗':unlocked?'二段跳上车 ↗':'击败榜首解锁',678,159,13,unlocked?BLUE:GREY,'right',600);
     for(const card of stories)drawArticle(card);
 
     // A promoted recommendation occupies the end of the second article.
@@ -988,6 +1034,9 @@ function createToutiao(image) {
       const {x,y,w,h,hp,flash}=rumorWall;
       box(x,y,w,h,9,flash>0?'#ffe3e8':'#fff7f8','#f1b6bc');
       edge(rumorWall,DANGER);
+      if(hp===1){
+        path('M815 256l-8 21 10 9-20 25 5 9-23 16M817 286l19 6 9 15',null,'#e63855',2);
+      }
       label('推广',x+13,y+22,13,'#ae535d','left',650);
       box(x+w-34,y+8,26,26,13,DANGER);
       label('×',x+w-21,y+21,18,WHITE,'center',800);
@@ -1001,11 +1050,22 @@ function createToutiao(image) {
       label('减少此类推荐',x+w/2,y+282,13,'#bd173c','center',700);
       label('或挥刀击碎',x+w/2,y+325,12,GREY);
     }else{
+      const elapsed=g.t-rumorWall.lastHit;
+      if(elapsed<.49&&!combatMotion.matches){
+        const u=elapsed/.49;
+        c.save();c.globalAlpha=1-u;
+        for(let i=0;i<8;i++)at(815+(i%2?1:-1)*(36+88*u),300+Math.floor(i/2)*85+u*u*72,1-u*.7,()=>{
+          c.rotate((i%2?1:-1)*u*(1+i*.3));
+          box(-34,-38,68,76,4,'#ffe9ec','#f14960');
+          label(i%3?'×':'[ ]',0,0,25,'#bb193b','center',800,mono);
+        });
+        c.restore();
+      }
       label('✓ 已减少此类推荐',815,286,13,'#087c75','center',600);
     }
     // 6. Right-Side Hot Rank Tower (TOP 5 -> TOP 1)
     box(914, 102, 344, 506, 10, WHITE, '#e6e8ec', 1.2);
-    label('🔥 头条热榜', 934, 128, 17, INK, 'left', 800);
+    label('🔥 头疼热榜', 934, 128, 17, INK, 'left', 800);
     label(core.alive?'实时更新':'恢复正常', 1240, 128, 12, GREY, 'right', 500);
     line(926, 148, 1244, 148, '#eceef2', 1);
 
@@ -1079,7 +1139,7 @@ function createToutiao(image) {
     // 9. Safe page footer floor
     box(0, 624, 1280, 36, 0, '#eef1f5');
     line(0, 624, 1280, 624, '#cfd6e0', 2);
-    label(g.touch?'摇杆移动 · 上箭头跳跃 · 空中点倒剑下劈 · 长按弧光拖动瞄准':'今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· 按住右键 瞄准连发 · F5 消耗一格缓存回复一颗心', 24, 642, 12, '#5a6372', 'left', 500);
+    label(g.touch?'摇杆移动 · 上箭头跳跃 · 空中点倒剑下劈 · 长按弧光拖动瞄准':'今日头疼 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· 按住右键 瞄准连发 · F5 消耗一格缓存回复一颗心', 24, 642, 12, '#5a6372', 'left', 500);
 
     // 10. Player character (shared v13 cloth cursor rig + upgraded crescent slash + impact crosses/rings/ghosts)
     drawFighters(g);
