@@ -1,13 +1,13 @@
 'use strict';
 // The paged showroom, road encounters and drive handoffs share one catalogue.
 const carFleet=(()=>{
-  const sport={brand:'大米',model:'大米 R71',year:'2026 款',
+  const sport={brand:'菲斯特',model:'菲斯特 锋澜',year:'2026 款',
     trims:['风尚版','劲驰版','巅峰版'],prices:[26.8,31.8,36.8],
     colors:['潮汐青','烈阳橙','玄岩灰']};
-  const van={brand:'尊戒',model:'尊戒 M86',year:'2026 款',
+  const van={brand:'贝飞特',model:'贝飞特 云轩',year:'2026 款',
     trims:['雅致版','行政版','领航版'],prices:[45.8,55.8,66.8],
     colors:['曜夜黑','霜银白','流金黑','丹红银','檀棕金','云天青']};
-  const saloon={brand:'尊戒',model:'尊戒 L86'};
+  const saloon={brand:'埃努斯',model:'埃努斯 君冕'};
   const photos=new Map();
   function photo(key){
     if(!photos.has(key)){
@@ -138,12 +138,12 @@ const carFleet=(()=>{
     c.save();c.translate(x,base);c.scale(f.mirrored?-k:k,k);c.translate(-f.w/2,-f.h);
     c.drawImage(tex,sx,sy,f.w,f.h,0,0,f.w,f.h);
     if(travel!==null){
-      const executive=f.key==='saloon';
-      const wheels=executive?[[190,251,61],[850,254,61]]:[[280,333,85],[1169,332,85]];
+      const executive=f.key==='saloon',mpv=f.key==='van';
+      const wheels=executive?[[190,251,61],[850,254,61]]:mpv?[[246,383,74],[997,383,74]]:[[280,333,85],[1169,332,85]];
       for(const [cx,cy,r] of wheels){
         c.save();c.translate(cx,cy);
         c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.clip();
-        c.rotate(travel/(k*(executive?81:112)));
+        c.rotate(travel/(k*(executive?81:mpv?96:112)));
         c.drawImage(tex,sx+cx-r,sy+cy-r,r*2,r*2,-r,-r,2*r,2*r);
         c.restore();
       }
@@ -170,6 +170,7 @@ const carFleet=(()=>{
     profiles:people.profiles,colors:van.colors,
     frame:(angle,paint)=>paint?35+paint:angleIndex(angle,36),
     preload(){for(const key of ['van','van-view','van-alt','van-paint'])photo(key)},
+    tracking(width,travel,reverse=false){draw(people.frames[reverse?30:12],0,0,width,0,travel)},
     draw(id,x,y,width){draw(people.frames[id],x,y,width)}
   };
   function preloadSaloon(){photo('alpine');photo('saloon')}

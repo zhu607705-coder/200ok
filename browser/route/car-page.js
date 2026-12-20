@@ -1,17 +1,17 @@
 'use strict';
-// In this page the selectors, scale, pedal and report have world coordinates.
+// The showroom, pedal and fight share world coordinates.
 // The action model and the drawing both use the same platform data.
 function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose){
   const {p,e,t}=g;
   const black='#171a1f',yellow='#ffdb13',red='#ec382e',teal='#007f86';
   const paper='#fff',lineColor='#e4e7ec',grey='#687180',blue='#285e9e';
   const {phase,mode}=s;
-  const driving=phase==='run',duel=phase==='duel',ended=phase==='report'||phase==='exit';
+  const browsing=phase==='browse',driving=phase==='run',duel=browsing||phase==='duel',ended=phase==='exit';
   const left=(v,x,y,f=16,k=black,b=500)=>label(v,x,y,f,k,'left',b);
   const mid=(v,x,y,f=16,k=black,b=600)=>label(v,x,y,f,k,'center',b);
   const num=(v,x,y,f=16,k=black,b=600,align='left')=>label(v,x,y,f,k,align,b,mono);
   const pulse=.5+.5*Math.sin(t*7);
-  const reviewLine='尊戒急刹，怎么脚感发软？';
+  const reviewLine=g.garage.reviewText;
   const tape='#23262c';
   function thread(){
     const x=370,y=85;
@@ -21,17 +21,17 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     const col=pinned?'#986000':folded?'#fff':published||s.post==='restored'?teal:blue;
     box(x,y-13,68,27,4,pinned?'#fff2ca':folded?tape:col===teal?'#dff6f2':'#eef5fc');
     mid(tag,x+34,y+1,14,col,700);
-    const text=pinned?'★★★★★    尊戒，重新定义安全':published?'原片可算放出来了，支架真断了。':reviewLine;
-    const w=left(text,x+81,y+1,16,pinned?'#9b6600':black,600);
+    const text=pinned?'★★★★★':reviewLine||'★☆☆☆☆';
+    const w=Math.min(304,label(text,x+81,y+1,16,pinned?'#9b6600':black,'left',600,sans,304));
     if(folded){
       box(x+79,y-10,(w+6)*clamp((t-s.editedAt)*2.45,0,1),22,2,tape);
       left('仅自己可见',x+106+w,y+1,14,grey);
     }else if(pinned)left('已折叠 1 条',x+106+w,y+1,14,grey);
-    if(!duel)return;
+    if(!duel||browsing)return;
     const r=s.review;
     box(r.x,r.y,r.w,r.h,5,s.rage?'#fff0ec':'#fff',s.rage?red:'#e7a69e',1.3);
     at(r.x+24,86,.86,()=>path('M-10 -8H-5V4H-10Z M-2 -8H9Q13 -8 12 -4L10 2Q9 4 6 4H3L4 10Q1 12 -1 8L-4 3V-6Z',null,red,1.8));
-    mid(s.score<=1?'已评 1 星':s.rage?'已差评':isVan?'差评':'M86差评',r.x+70,87,15,red,700);
+    mid(s.score<=1?'已评 1 星':s.rage?'已差评':isVan?'差评':'云轩差评',r.x+70,87,15,red,700);
   }
   const isVan=s.model===1,vehicleInfo=isVan?carFleet.van:carFleet.sport;
   const {model,brand,year,trims:trim}=vehicleInfo;
@@ -42,7 +42,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     box(0,0,1280,660,0,paper);
     box(48,12,39,39,9,yellow);
     at(68,32,1.02,()=>{
-      path('M-15 8L-5-9H2L-8 8ZM-4 8L6-9H13L3 8Z','#192033');
+      path('M-14 6C-16-13 12-16 14 2L9 3C6-9-10-6-9 6ZM-4 6L10-5L3 8Z',black);dot(-1,6,3,black);
     });
     left('懂车王',94,32,26,black,900);
     ['首页','选车','二手车','新能源'].forEach((v,i)=>left(v,[207,265,322,396][i],32,16,black,i===1?700:500));
@@ -55,20 +55,21 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     left('杭州',1155,32);icon('down',1208,32,16);
     rule(62,0,1280);
     left('首页   /   选车   /   '+brand+'   /   '+model,50,88,14,grey);
-    const ok=phase==='exit';
-    dot(1063,88,4,ok?teal:red);
-    num(ok?'200 OK':'409 CONFLICT',1076,88,15,ok?teal:grey,650);
-    const active=duel?0:driving||phase==='wreck'?5:phase==='final'?6:7;
+    const ok=browsing||phase==='exit';
+    if(!browsing)dot(1063,88,4,ok?teal:red);
+    if(!browsing)num(ok?'200 OK':'409 CONFLICT',1076,88,15,ok?teal:grey,650);
+    const active=duel?0:driving?5:3;
     ['车系首页','实拍大图','参数配置','车友圈','懂车分','懂车王实测','视频','文章'].forEach((v,i)=>{
       const x=[50,154,259,365,457,547,678,748][i];
       const w=left(v,x,128,17,i===active?black:'#475361',i===active?750:500);
       if(i===active)box(x,145,w,4,1,yellow);
     });
     rule(150,0,1280);
-    thread();
+    if(browsing)return;
+    if(duel)thread();
     const angry=s.rage>0;
     box(826,114,89,27,4,angry?red:'#fbeeea');
-    mid(angry?'狂暴':'尊戒公关',871,128,14,angry?'#fff':red,800);
+    mid(angry?'狂暴':'贝飞特公关',871,128,14,angry?'#fff':red,800);
     left('控评护航员',929,128,15,angry?red:black,650);
     const hp=ended?0:e.hp/e.max*6;
     for(let i=0;i<6;i++){
@@ -122,7 +123,16 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     box(badge,174,86,26,3,'#fff2cb');mid(year,badge+43,188,14,'#885d13');
     left(brand+(isVan?'    /    大型 MPV    /    增程式':'    /    中大型车    /    纯电动'),603,222,15,grey);
     left('经销商报价',603,261,15,grey);
-    left(price[0]+' – '+price[2]+' 万',601,295,29,red,800);
+    const cut=browsing&&g.garage.cut>0;
+    left((cut?(+price[0]-.8).toFixed(2):price[0])+' – '+price[2]+' 万',601,295,29,red,800);
+    if(cut){
+      const u=1-g.garage.cut;
+      left('−8,000',817,278-30*u,17,teal,680);
+      if(u<.78)for(let i=0;i<4;i++)at(638+i*24+u*(i-2)*30,294-95*u+382*u*u,1,()=>{
+        c.rotate(u*(i-2));c.globalAlpha=1-u/.78;
+        num(i?'0':'8',0,0,22,red,800,'center');
+      });
+    }
     left('厂商指导价    '+price[s.trim]+' 万    '+trim[s.trim],603,329,14,grey);
     score();
     for(const [i,t] of s.tabs.entries()){
@@ -136,9 +146,19 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
         path('M-6 6L4 -4L7 -5L6 -2L-4 7ZM-7 1L-1 7',null,teal,1.7);
       });
     }
-    ['询底价','分期购车'].forEach((v,i)=>{
-      const x=905+i*166;box(x,rail,155,43,5,i?'#fff':yellow,i?'#cdd4dc':null);
-      mid(v,x+77,rail+23,16,black,700);
+    (browsing?[isVan?'立即试驾':'试驾已约满','车型对比']:['询底价','分期购车']).forEach((v,i)=>{
+      const x=905+i*166;
+      if(browsing&&!isVan&&!i){
+        box(x,rail,155,43,5,'#eff1f4','#e1e5eb');
+        mid(v,x+77,rail+23,16,'#87919b',650);
+        return;
+      }
+      box(x,rail,155,43,5,i?'#fff':yellow,i?'#cdd4dc':null);
+      mid(v,x+(browsing&&!g.touch?62:77),rail+23,16,black,700);
+      if(browsing&&!g.touch){
+        box(x+109,rail+11,23,21,4,'#ffffff87','#16223542');
+        mid(i?'Q':'E',x+120.5,rail+22,14,black,650);
+      }
     });
     if(mode==='tag'||mode==='takeover')box(750,rail,140,43,5,null,red,2);
     title(model+' · 车型列表',48,421);
@@ -160,40 +180,41 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     box(48,s.gallery.listing-1,1184,2,1,'#a8b7c7');
   }
   function article(){
-    const test=driving||phase==='wreck';
-    title(test?'懂车王实测':carFleet.van.model+' · 实测报告',49,188);
-    if(test)left(carFleet.van.model+'    /    制动测试',235,188,16,grey);
-    else if(!ended)left('实测视频',320,188,16,grey);
+    title(driving?'懂车王实测':carFleet.van.model+' · 车友圈',49,188);
+    if(driving)left(carFleet.van.model+'    /    加速测试',235,188,16,grey);
+    else if(!ended)left('口碑详情',320,188,16,grey);
     right(year+'    '+trim[2],1228,188,15,grey);
     rule(217);
-    if(!test){
-      left('制动踏板支架',50,252,15,grey);
-      left('断裂',50,289,24,red,750);
-      left('制动记录',1034,252,15,grey);
-      left(recording==='removed'?'404':recording==='deleting'?'删除中':recording==='published'?'已公开':'已存档',1034,289,22,recording==='deleting'||recording==='removed'?red:teal,700);
+    if(!driving){
+      left('我的评价',50,252,15,grey);
+      left('★ 差评',50,289,24,red,750);
+      left('审核状态',1034,252,15,grey);
+      left(recording==='removed'?'已删除':recording==='deleting'?'删除中':s.blocks?'已恢复':'已存档',1034,289,22,recording==='deleting'||recording==='removed'?red:teal,700);
     }
   }
   function vehicle(){
     const x=carX,w=carWidth;
-    const skid=s.run==='skid',broken=pose.bracket==='broken';
+    const accelerating=s.run==='accelerate'||s.run==='surge',broken=pose.bracket==='broken';
     const warning=s.run==='windup'&&s.runTime<.78;
-    const tilt=s.crash*.19+(skid?s.brakeCD*.028:0);
+    const tilt=accelerating?-(s.run==='surge'?.033:.018)*Math.max(0,1-(s.pedal.returnTime-s.pedalCD)*1.6):0;
     const pop=s.change>0?Math.sin(s.change*Math.PI/.42):0;
     c.save();c.translate(x,base-6);c.scale(w*.57,duel?14:18);
     const f=c.createRadialGradient(0,0,.18,0,0,1);
     f.addColorStop(0,'#1018216b');f.addColorStop(1,'#10182100');dot(0,0,1,f);c.restore();
     at(x,base,1,()=>{
-      const pivot=w*.35*s.dir;
+      const pivot=-w*.35*s.dir;
       c.translate(pivot,-pop*12);c.rotate(tilt*s.dir);c.translate(-pivot,0);
-      if(driving&&s.run==='charge'){
+      if(driving&&(s.run==='charge'||accelerating||s.run==='coast')){
         c.save();c.scale(s.dir,1);
+        c.globalAlpha=Math.min(1,s.kmh/75);
         for(let i=0;i<8;i++){
-          const y=-27-i*16,dx=(i*37+g.t*443)%98;
-          line(-w/2-dx-49,y,-w/2+12,y,'#7e89925c',1.6);
+          const y=-27-i*16,dx=(i*37+s.roll*2)%98;
+          line(-w/2-dx-s.kmh*.75,y,-w/2+12,y,'#7e89925c',1.6);
         }
         c.restore();
       }
-      if(s.model)carFleet.shuttle.draw(frame,0,0,w);
+      if(driving&&(frame===12||frame===30))carFleet.shuttle.tracking(w,s.roll,frame===30);
+      else if(s.model)carFleet.shuttle.draw(frame,0,0,w);
       else carFleet.studio.drawFrame(frame,s.paint,0,0,w);
       c.scale(s.dir,1);
       if(s.model&&!s.turning&&(warning||broken||s.run==='charge')){
@@ -206,92 +227,25 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
         const px=w/2+24;
         mid('!',px,-128,34,red,950);
       }
-      if(phase==='wreck'||phase==='final'||ended){
-        for(let i=0;i<7;i++){
-          const u=(t*.74+i/7)%1;
-          c.save();c.globalAlpha=1-u;
-          num('~',w*.39+Math.sin(i+u*4)*20,-111-u*112,20+u*18,grey);
-          c.restore();
-        }
-      }
     });
-  }
-  function pedalPad(){
-    const w=s.pedal.w;
-    box(-w/2,-17,w,48,11,'#12151b');
-    const rim=c.createLinearGradient(-w/2,0,w/2,0);
-    ['#606973','#dfe4e9','#818b97','#e5e8ec','#737f8c'].forEach((v,i)=>rim.addColorStop(i/4,v));
-    box(-w/2,-21,w,46,10,rim,'#252a31',2);
-    box(-w/2+6,-17,w-12,37,7,'#21262c','#424a51',1.6);
-    for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){
-      at(17*i,1+j*10,1,()=>{
-        path('M-6 -1L0 2L6 -1',null,'#11151a',6);
-        path('M-6 -2L0 1L6 -2',null,'#535960',4);
-        path('M-6 -3L0 0L6 -3',null,'#92989b',1);
-      });
-    }
-    for(const k of [-1,1]){
-      dot(71*k,1,3.2,'#b2bbc3');line(71*k-1.5,0,71*k+1.5,2,'#49535d',1);
-    }
-  }
-  function metalArm(dx,dy,bent){
-    const x=dx*.55+(bent?13:0),y=dy*.55-(bent?14:0);
-    const arm='M0 0Q'+dx*.08+' '+dy*.28+' '+x+' '+y+'L'+dx+' '+dy;
-    path(arm,null,'#1f252d',18);path(arm,null,'#677280',13);
-    c.save();c.translate(1,-3);path(arm,null,'#aeb8c1',3);c.restore();
-    if(bent)at(x,y,1,()=>path('M-6 6L-2 -1L3 0L7 -6',null,'#ff6b3b',2.7));
   }
   function testRig(){
-    const speed=s.run==='braking'?Math.round(120*clamp((s.runTime-.8)/.4,0,1)):
-      s.run==='windup'&&s.brakes===1?Math.round(120*clamp((1.22-s.runTime)/.65,0,1)):
-      s.run==='skid'?Math.floor(120*(1-s.runTime/1.85)):s.run==='crash'?Math.floor(120+45*(.58-s.runTime)):Math.min(120,Math.floor(120*s.age));
-    left('车速',51,252,15,grey);
-    const tw=num(String(speed),50,292,34,black,800);
+    const cut=pose.bracket==='broken';
+    left(cut?'动力中断':'车速',51,252,15,cut?red:grey);
+    const tw=num(String(Math.round(s.kmh)),50,292,34,black,800);
     num('km/h',60+tw,298,16,grey,500);
-    left('制动踏板支架',1034,252,15,grey);
+    box(51,319,158,4,2,lineColor);
+    if(s.kmh)box(51,319,158*s.kmh/150,4,2,cut?red:teal);
+    left('油门踏板',1034,252,15,grey);
     left({intact:'正常',bent:'形变',broken:'断裂'}[pose.bracket],1034,289,24,pose.bracket==='intact'?black:red,750);
-    if(s.brakes)right('第 '+s.brakes+' 次',1228,289,15,grey);
-    assembly(pose,false);
-  }
-  function assembly({bracket,load,dy,dx,age},replay){
-    const {x,y}=s.pedal,damaged=bracket!=='intact',snapped=bracket==='broken';
-    const px=x-130,py=y-85;
-    at(px,py,1,()=>{
-      box(-44,-22,87,21,4,'#565e67',black);
-      for(const k of [-1,1]){dot(k*35,-12,5,'#c4ccd4');dot(k*35,-12,2,'#505968')}
-      path(snapped?'M-23 -14H20L16 -4L6 -8L-2 1L-9 -6L-21 5Z':'M-23 -14H20L15 6Q6 25 -15 12Z','#87919b',black,2);
-      if(!snapped){
-        metalArm(dx,dy,damaged);
-        dot(0,0,12,'#293039');dot(0,0,8,'#c7cdd4');dot(0,0,4,'#4e5662');
-        if(damaged)path('M-21 -10L-13 -2L-17 3L-8 7L-9 15',null,'#ff4829',3);
-        at(dx,dy,1,()=>{c.rotate(load*.085);pedalPad()});
-        if(!replay&&!s.pressing){
-          const w=s.pedal.w-14;
-          box(dx-w/2,dy-24,w,3,1,'#d3dae0');
-          box(dx-w/2,dy-24,w*(1-s.brakeCD/3.35),3,1,damaged?red:teal);
-        }
-      }else{
-        path('M-21 5L-9 -6L-2 1L6 -8L16 -4',null,red,2);
-        for(let i=0;i<9;i++)at((i-4)*age*63,age*(610*age-60-i*13),1,()=>{
-          c.rotate(age*(i+6));path('M-3 -4L6 0L-2 5Z',i%3?'#4e5662':red);
-        });
-      }
-    });
-  }
-  function loosePedal(d){
-    at(d.x,d.y,1,()=>{
-      c.rotate(d.angle);
-      const dx=Math.sqrt(130**2+106**2-144**2);
-      at(-dx,-144,1,()=>{
-        metalArm(dx,144,true);dot(0,0,13,black);dot(0,0,8,'#b4bac0');
-        path('M-11 0L-12 -22L-6 -16L2 -23L7 -10L14 -15L10 2Z','#687484',black,2);
-      });
-      c.rotate(.085);pedalPad();
-    });
+    if(s.presses)right('第 '+s.presses+' 次',1228,289,15,grey);
+    s.pedal.draw(pose,s.pressing?null:s.pedalCD);
   }
   function floorUI(){
     box(0,624,1280,36,0,'#fff');line(0,624,1280,624,black,2);
-    if(duel){
+    if(browsing){
+      if(!g.touch)left('车型报价       经销商       车主口碑',50,643,14,grey);
+    }else if(duel){
       const x=s.bar?.x??1090;
       left('动力',50,643,14,black,650);box(96,640,449,6,3,lineColor);
       box(96,640,s.model?294:398,6,3,yellow);
@@ -316,28 +270,25 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
           box(q.x-84,q.y,168,108,5,'#fff8e0','#ebad00',2);
           box(q.x-84,q.y,168,5,2,yellow);
           mid('★★★★★',q.x,q.y+25,20,'#cb8600');
-          mid(['百万级气场','重新定义安全','刹车很稳'][q.copy%3],q.x,q.y+52,17,black,700);
+          mid(['百万级气场','同级没对手','好开无脑冲'][q.copy%3],q.x,q.y+52,17,black,700);
           mid('置顶好评',q.x,q.y+80,14,grey);
           c.restore();
         }
       }
     }else if(phase==='final'){
-      const nodes=[152,636,1120];
-      line(152,641,1120,641,'#bbc3cc',3);
-      if(mode==='charge')line(636,641,636+484*(1-s.timer/s.duration),641,red,5);
-      nodes.forEach((x,i)=>{
-        const active=(mode==='charge'&&i===2)||(mode.startsWith('chain')&&i===s.node);
-        box(x-49,628,98,27,4,active?red:'#fff');
-        num(['00:00','00:30','404'][i],x,642,18,active?'#fff':black,700,'center');
-      });
-      if(mode==='charge'){
-        box(898,579,203,26,3,'#fff',red,1.5);
-        box(902,583,195*(1-s.timer/s.duration),18,2,red);
-        line(1101,592,1120,623,red,2);
-        mid('删除原片',999,563,16,red,800);
-        if(s.seal)at(900,592,1,()=>{
-          path('M0 -20L17 -13V1Q17 12 0 21Q-17 12-17 1V-13Z',yellow,black,1.8);
-          num('×',0,0,23,black,900,'center');
+      if(s.deletion){
+        const d=s.deletion;
+        const ratio=d.removed?1:1-s.timer/s.duration;
+        box(0,624,1280,5,0,'#fde3df');
+        box(d.x<640?1280*(1-ratio):0,624,1280*ratio,5,0,red);
+        mid(d.removed?'已移入回收站':'删除中…',d.x,644,16,red,740);
+      }else{
+        const nodes=[152,636,1120];
+        line(152,641,1120,641,'#bbc3cc',3);
+        nodes.forEach((x,i)=>{
+          const active=mode.startsWith('chain')&&i===s.node;
+          box(x-49,628,98,27,4,active?red:'#fff');
+          mid(['原评','折叠','下架'][i],x,642,18,active?'#fff':black,700);
         });
       }
     }else{
@@ -408,6 +359,32 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     }
   }
   function signals(){
+    if(s.edit){
+      const a=s.edit,lens=a.kind==='lens',locked=!lens||a.age>=.53;
+      const k=clamp((a.age-(lens?.53:.68))/(lens?.52:.76),0,1);
+      const ink=locked?'#d82131':'#b27405',r=lens?82:a.span;
+      at(a.x,a.y-39,1,()=>{
+        box(-r,-64,r*2,128,4,a.hit?'#ffffffdf':locked?'#ff32231c':'#ffc40026');
+        for(const sign of [-1,1]){
+          c.save();c.scale(sign,1);c.translate(r,0);
+          path('M-22-64H0V-41M0 41V64H-22',null,ink,4);
+          if(!lens){
+            box(-8,-62,16,124,3,ink);
+            for(let i=-1;i<=1;i++)line(-4,i*6,4,i*6,'#fff',1.7);
+          }
+          c.restore();
+        }
+        box(-74,-96,148,25,4,ink);
+        mid(lens?'●  焦点抓拍':'[   区间裁剪   ]',0,-83,15,'#fff',800);
+        box(-74,-71,148*k,3,1,'#f7b200');
+        if(lens){
+          line(-13,0,13,0,ink,1.5);line(0,-13,0,13,ink,1.5);
+          c.beginPath();c.arc(0,0,22-10*k,0,2*Math.PI);c.strokeStyle=ink;c.lineWidth=1.6;c.stroke();
+        }else{
+          for(let i=-r+17;i<r-10;i+=19)box(i,55,10,5,1,ink);
+        }
+      });
+    }
     if(mode==='drop'){
       const x=s.flight.toX,k=1-s.timer/s.duration;
       box(x-62,609,124,15,2,'#ec382e24');
@@ -434,9 +411,9 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
         c.save();c.setLineDash([6,6]);line(e.x,y,s.aimX,y,'#d66e50',2);c.restore();
         const x0=Math.min(e.x,s.aimX),dx=Math.abs(e.x-s.aimX);
         box(x0,y-17,dx,30,2,'#e22f2510');
-        if(dx>180)num('[DEL]',(x0+dx*.5),y+5,12,'#ad1325',800,'center');
+        for(let i=x0+8;i<x0+dx-42;i+=82)num('[DEL]',i,y-6,13,'#c42029ac');
       }
-      at(e.x+76*e.face,e.y-59,.58+.2*pulse,()=>{
+      at(e.x+40*e.face,e.y-54,.88+.2*pulse,()=>{
         path('M0 -20L4 -5L15 -12L7 0L19 5L5 6L0 19L-4 5L-16 12L-7 -1L-19 -6L-5 -6Z',yellow,'#91600a',1.4);
       });
     }
@@ -448,6 +425,9 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     if(mode==='stunned'){
       mid('!',e.x,Math.max(19,e.y-107),24,red,900);
       for(let i=0;i<3;i++)dot(e.x+24*Math.sin(t*7+2.1*i),e.y-92+5*Math.cos(t*7+2.1*i),3,'#eca100');
+    }
+    if((duel&&s.post==='pinned'&&mode!=='stunned')||s.shield>0){
+      at(e.x,e.y-34,1,()=>path('M0 -61L45 -44V-4Q45 32 0 54Q-45 32-45 -4V-44Z','#ffdb131a','#d59a00',2.5));
     }
     for(const b of s.rings){
       at(b.x,b.y,1,()=>{
@@ -469,9 +449,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     for(const a of s.marks){
       const u=1-a.life/a.max;
       c.save();c.globalAlpha=1-u;
-      if(a.kind==='rating'&&a.max<1){
-        drawShatteredReview(a,u);
-      }else if(a.kind==='rating'){
+      if(a.kind==='rating'){
         const score=a.max>1;
         num(score?'−'+a.drop:'* * *',a.x-88,a.y-10-45*u,score?21:18,red,900,'center');
         for(let i=0;i<5;i++)mid('★',a.x+(i-2)*52*u,a.y+(105*u-65+(i%3)*9)*u*3,18,'#de9100');
@@ -486,114 +464,112 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
       c.restore();
     }
   }
-  // The clip that was attached to the opening comment. Its visibility
-  // follows the same timer as the slow effect and the boss's 404 shield.
-  function video(){
-    if(duel||ended)return;
-    const hidden=recording==='removed',blocked=recording==='buffering';
-    const deleting=recording==='deleting';
-    const active=recording==='live';
-    const x=driving?731:455,y=240,w=driving?257:368;
-    const dark=blocked||hidden;
-    box(x,y,w,64,5,dark?tape:'#f2f5f8');
-    if(dark){
-      if(blocked){
-        at(x+31,y+32,1,()=>{
-          c.rotate(t*6);for(let i=0;i<10;i++){c.globalAlpha=.2+i*.08;c.rotate(.628);line(10,0,16,0,'#fff',3)}
+  function reviewCard(x,y,w,progress,deleted=false){
+    box(x,y,w,75,6,paper,deleted?red:lineColor,1.5);
+    dot(x+27,y+25,14,'#e6ecf5');mid('我',x+27,y+25,14,grey);
+    left('★',x+50,y+25,21,'#e8a00b');
+    left('★★★★',x+71,y+25,21,'#c8d0d9');
+    left('我的评价',x+166,y+25,15,grey,650);
+    label(reviewLine||'★ 差评',x+18,y+54,17,black,'left',550,sans,w-32);
+    if(progress>0){
+      const cut=x+w*(1-progress);
+      c.save();c.beginPath();c.rect(cut,y,w*progress,75);c.clip();
+      box(x,y,w,75,6,tape);
+      for(let i=0;i<14;i++)line(x+24*i,y+4,x+24*i,y+72,'#ffffff13',3);
+      if(deleted)mid('该评论已删除',x+w/2,y+38,20,paper,710);
+      c.restore();
+      line(cut,y-2,cut,y+77,red,4);
+    }
+  }
+  function comment(){
+    if(duel||ended||driving)return;
+    const d=s.deletion;
+    if(d){
+      const u=clamp(d.age/.48,0,1),k=u*u*(3-2*u);
+      const x=455+(d.x-158-455)*k,y=240+207*k;
+      const progress=d.removed?1:clamp((d.age-.48)/(s.duration-.48),0,1);
+      reviewCard(x,y,368-52*k,progress,d.removed);
+      if(k===1){
+        const a=d.x,b=d.y;
+        for(const dx of [-46,46])line(a+dx,522,a+dx,b,red,2);
+        box(a-81,b-26,162,52,8,black);
+        box(a-81,b-30,162,52,8,yellow,black,2);
+        at(a-46,b-4,1,()=>{
+          path('M-10 13L-6 9M-13 3L-1 15M-6 4L8-12L15-14L13-6L-1 9Z',paper,black,2.5);
         });
-      }else num('404',x+30,y+32,20,'#ff7063',800,'center');
-      left(blocked?'原片缓冲中':'原片已下架',x+62,y+33,17,'#fff',650);
+        mid(d.removed?'撤销':'取消',a+12,b-4,22,black,840);
+        at(a,b-42-4*pulse,1,()=>path('M-9-5H9L0 4Z',yellow,black,1.6));
+      }
       return;
     }
-    carFleet.shuttle.draw(12,x+54,y+50,94);
-    dot(x+119,y+21,4,active||deleting?red:teal);
-    left(active?'实测录像':deleting?'正在删除原片':'原片已保留',x+130,y+22,15,black,650);
-    num('00:0'+Math.min(6,Math.floor(s.age))+' / 00:06',x+115,y+44,14,grey,500);
-    if(deleting)box(x,y,w*(1-s.timer/s.duration),64,4,'#191e27ee');
+    if(recording==='buffering'){
+      box(455,240,368,75,6,tape);mid('正在折叠评论…',639,278,17,paper,650);return;
+    }
+    reviewCard(455,240,368,0);
+    if(s.blocks&&t-s.restoredAt<2)right('已恢复',804,265,16,teal,750);
   }
   function outcome(){
-    if(phase==='report'&&s.age<.65)return;
-    const {x,y,w}=s.report,done=phase==='exit',l=x-w/2;
-    const margin=l+17,film=g.brakeClip;
-    shade(13,6,()=>box(l,y,w,158,9,'#fff'),'#20283f2a');
-    box(l,y,w,158,9,'#fff','#cfd7df');
-    box(l+1,y,w-2,5,2,done?teal:yellow);
-    left('车友圈',margin,y+26,16,black,800);
-    left(carFleet.van.model,margin+71,y+26,14,grey);
-    right(done?'已发布':'草稿',l+w-19,y+26,14,done?teal:grey,600);
-    rule(y+44,margin,w-34);
-    const top=y+54,tw=164,th=91;
-    const progress=(s.age*15%film.length)/film.length;
-    const sample=film[Math.floor(progress*film.length)];
-    c.save();c.beginPath();c.roundRect(margin,top,tw,th,4);c.clip();
-    box(margin,top,tw,th,0,'#edf0f4');
-    if(sample)at(margin+81,top+36,.365,()=>{
-      c.translate(-571,-316);assembly(sample,true);
-      if(sample.part)loosePedal(sample.part);
-    });
-    box(margin,top+th-4,tw*progress,4,1,teal);
-    box(margin+4,top+4,48,17,3,'#232632d9');
-    num('0.5×',margin+28,top+13,12,'#fff',600,'center');
-    c.restore();
-    const bx=margin+180;
-    left(carFleet.van.brand+'连续制动实测',bx,y+68,18,black,750);
-    left('踏板支架',bx,y+95,15,grey);
-    left('断裂',bx+71,y+95,15,red,750);
-    right('懂车分  '+s.score.toFixed(2),l+w-18,y+95,14,grey);
-    box(bx,y+111,274,33,5,done?'#e3f6f2':yellow);
-    mid(done?'✓  已发布至车友圈':'发布原片',bx+137,y+128,16,done?teal:black,750);
-    if(done){
-      const open=clamp(s.age*2,0,1);
-      box(1279-124*open,399,125*open,225,3,'#d9f6ef');
-      box(1279-124*open,399,5,225,2,teal);
-      num('200 OK',1215,477,17,teal,800,'center');
-      mid('豆姐工作',1215,518,18,teal,750);
-      c.save();c.globalAlpha=.5+.4*pulse;icon('forward',1214,553,25,teal,2.2);c.restore();
-    }else{
-      at(x,y-12-3*pulse,1,()=>{for(let i=0;i<3;i++)box(-14+i*11,-4,7,7,1,teal)});
-    }
+    box(393,290,494,reviewLine?112:65,7,'white',lineColor);
+    left('★',419,321,23,'#efa700');
+    left('★★★★',442,321,23,'#cdd3dc');
+    right('已发表',863,321,16,teal);
+    if(reviewLine)label(reviewLine,417,367,20,black,'left',650,sans,434);
   }
   header();
   if(duel)gallery();else article();
-  floorUI();vehicle();video();
-  if(driving)testRig();
+  floorUI();vehicle();comment();
+  if(driving&&!s.change)testRig();
   if(ended)outcome();
-  if(s.debris)loosePedal(s.debris);
+  if(s.debris)s.pedal.loose(s.debris);
   signals();
 }
 
-// The player still uses the shared rig. The escort has its own articulated stamp.
+// Station 2 keeps the shared hero, body rig and effects. Only the escort's
+// weapon and short reactions are rendered here.
 function drawCarFighters(g){
+  if(g.garage.driving||g.garage.boarded)return;
   const s=g.escort,e=g.e;
   const {x,y,face}=e,red='#d72638',dark='#252a31',rage=s.rage>0;
-  if(s.mode!=='gone'&&x<1300){
-    drawEscort(g);
-    const hx=clamp(x,33,1247),hy=Math.max(15,y-97);
+  const wind=['wind','chainWind','bar','intercept','crossWind'].includes(s.mode);
+  const stunned=s.mode==='stunned'||s.mode==='kneel';
+  if(s.mode!=='gone'&&x>0&&x<1300){
+    c.save();
+    if(e.on){c.beginPath();c.ellipse(x,y,19,3,0,0,Math.PI*2);c.fillStyle='#18283e34';c.fill()}
+    if(e.inv>.2&&Math.floor(e.inv*16)%2===1)c.globalAlpha=.55;
+    arenaRig.draw(e,false);
+    at(x+face*10,y-30,1,()=>{
+      c.scale(face,1);
+      const u=e.slash>0?clamp(1-e.slash/.22,0,1):0;
+      const sweep=stunned?.34:wind?-1.2:e.slash>0?-1.26+u*1.85:-.46;
+      if(e.slash>0)for(let i=0;i<6;i++){
+        const a=sweep-i*.17;
+        label(i%2?'#':'/',Math.cos(a)*63,Math.sin(a)*63,17,rage?red:dark,'center',900,mono);
+      }
+      c.rotate(sweep);
+      label('+=',3,0,15,red,'center',900,mono);
+      label(rage?'########':'######',29,0,13,dark,'center',950,mono);
+      at(43,0,1,()=>{
+        c.scale(face,1);
+        box(-21,-9,42,18,2,rage?red:dark);
+        label('[DEL]',0,0,13,'#fff','center',800,mono);
+      });
+    });
+    c.restore();
+    const hx=clamp(x,33,1247),hy=Math.max(15,y-86);
     box(hx-27,hy-4,54,8,4,'#1d2638d9','#fff9',1);
     if(e.hp>0)box(hx-25,hy-2,50*e.hp/e.max,4,2,rage?'#ff203c':'#fb5b42');
     if(e.hurt>0){c.save();c.globalAlpha=e.hurt/.11;dot(x,y-28,15,'#fff9');c.restore()}
     const lines={
-      intro:'尊戒公关部，专修刹车口碑。',
-      pin:'差评折叠，五星置顶。',
-      unpin:'谁把原评放出来了？',
-      rage:'谁给尊戒打的差评？！',
-      camera:'拍内饰！别拍支架！',
-      retract:'恶意评测，物理撤稿。',
-      seal:'豪华座驾，无需刹车。',
-      pursue:'柔性形变，继续追责！',
-      buffer:'这段先让它转会儿。',
-      cut:'把刚才那三脚剪掉！',
-      remove:'原片进 404，尊戒 零缺陷。',
-      removed:'这下没差评了。',
-      caught:'原片怎么还在？',
-      defeat:'这单，尊戒 不结账了。'
+      rage:'谁打的一星？',pin:'这条置顶。',remove:'删了。',defeat:'尾款我不要了。'
     };
     const text=lines[s.speech];
     if(text&&y>170&&x>4&&x<1276){
-      const w=text.length*16+30,bx=clamp(x+face*29-w/2,18,1262-w),by=s.phase==='report'?y-145:y-158;
+      const w=text.length*16+30;
+      const bx=s.edit?clamp(s.edit.x+(s.edit.x<640?1:-1)*326-w/2,18,1262-w):clamp(x+face*29-w/2,18,1262-w);
+      const by=s.edit?Math.max(64,y-171):s.phase==='exit'?y-124:y-151;
       const tip=clamp(x,bx+12,bx+w-12),col=rage?red:dark;
       box(bx,by,w,34,5,col);
-      path('M'+(tip-6)+' '+(by+33)+'l6 8 6-8Z',col);
+      if(!s.edit)path('M'+(tip-6)+' '+(by+33)+'l6 8 6-8Z',col);
       label(text,bx+w/2,by+18,15,'#fff','center',600,sans,w-19);
     }
   }

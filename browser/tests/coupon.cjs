@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const url=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../prologue.html')).href;
-async function finishCoupon(p,side='left',expectedModel='大米 R71'){
+async function finishCoupon(p,side='left',expectedModel='菲斯特 锋澜'){
  const errors=[];p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
  const state=frames=>p.evaluate(n=>{advanceTime(n*1000/60);return JSON.parse(render_game_to_text())},frames??0);
  let s=await state(180);

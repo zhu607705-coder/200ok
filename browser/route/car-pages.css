@@ -1,0 +1,19 @@
+#run-hud .course-pedals{
+  position:absolute;inset:0;z-index:1;pointer-events:none;user-select:none
+}
+#run-hud .course-pedals button{
+  position:absolute;pointer-events:auto;touch-action:none;bottom:10px;
+  width:62px;height:59px;border-radius:16px;border:2px solid #ffffffd9;
+  color:white;background:#1b2736eb;font:700 17px system-ui;box-shadow:0 3px 9px #14243744
+}
+#run-hud .course-pedals [data-course=left]{left:8px}
+#run-hud .course-pedals [data-course=right]{left:75px}
+#run-hud .course-pedals [data-course=brake]{right:75px}
+#run-hud .course-pedals [data-course=gas]{right:8px;height:86px;background:#ffda15;color:#20252d}
+#run-hud .course-pedals button.held{background:#137375;color:white;transform:scale(.94)}
+#run-hud .car-comment {
+  position:absolute;box-sizing:border-box;z-index:1;pointer-events:auto;
+  background:transparent;border:1px solid transparent;border-radius:5px;
+  color:#151a20;padding:0 14px;outline:none;user-select:text
+}
+#run-hud .car-comment:focus {border-color:#e6b200;background:white}
