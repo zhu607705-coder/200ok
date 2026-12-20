@@ -6,7 +6,7 @@ const routePlay=(()=>{
   const names=routeNames;
   const descriptions=[
     '点击「展开全文」搭桥。点两次红框上的 × 减少推荐，或用剑破墙。按住右键可连续发波，移动鼠标瞄准。红虚线预告横幅，跳过或迎面挥刀击碎。击破榜首后用二段跳抵达置顶汽车链接。',
-    '试车官有两阶段。黄光出现时按 L 反击，按住可格挡，红色重击用跳跃或冲刺躲开。架势清空后靠近按 E 或再按一次 J 处决。击破第一阶段后可从尊界 S800 继续。',
+    '试车官有两阶段。黄光出现时按 L 反击，按住可格挡，红色重击用跳跃或冲刺躲开。架势清空后靠近按 E 或再按一次 J 处决。击破第一阶段后可从埃努斯 君冕 继续。',
     '用输入框或快捷提问生成道路。击破回声的两条引用，再到输入框右下角打断深度思考。',
     '切换视频时，位置和物品都会保留。找电音现场的火花，利用街头音响台回到厨房融冰，近身击中评论。收藏星可以存档，左下角的暂停键能让弹幕定格成跳板。直播中避开红色礼物和火箭，定格后踩上冰蓝礼物。'
   ];
@@ -210,16 +210,16 @@ const routePlay=(()=>{
     const retry=game?.number===2&&game.trial?.checkpoint===2&&!game.drive;
     // Only explicit trial entries opt into the two-stage marshal. Keep
     // the selected encounter when restarting or navigating back to this tab.
-    const marshal=n===2&&(!!drivePreview||!!course||['#marshal','#track','#s800'].includes(location.hash));
-    const road={marshal,preview:!!drivePreview&&drivePreview!=='s800',
-      checkpoint:course==='s800'||drivePreview==='s800'||retry?2:1,track:course==='track'};
+    const marshal=n===2&&(!!drivePreview||!!course||['#marshal','#track','#saloon','#s800'].includes(location.hash));
+    const road={marshal,preview:!!drivePreview&&drivePreview!=='saloon',
+      checkpoint:course==='saloon'||drivePreview==='saloon'||retry?2:1,track:course==='track'};
     game=n===1?createToutiao(media.image):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
     game.bladeEffects=createRouteEffects(game);
     if(ride){
       game.takeLog?.(ride.record);
       if(ride.ready&&!ride.finished)game.arrival=ride;
     }
-    if(drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='s800');
+    if(drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='saloon');
     if(game.echo)game.echo.bind(pointer,action=>{
       if(action==='reload')start(3);
       if(action==='back')leave();
@@ -283,7 +283,7 @@ const routePlay=(()=>{
     if(game.trial&&isTouch()){
       $('.run-copy p').textContent=descriptions[1].replace('按 L','点盾牌').replace('按 E 或再按一次 J','点大剑或「处决」');
     }
-    $('[data-run=continue]').textContent=ended?(won?'下一站':game.trial?.checkpoint===2?'从尊界继续':'重新挑战'):'继续';
+    $('[data-run=continue]').textContent=ended?(won?'下一站':game.trial?.checkpoint===2?'从埃努斯继续':'重新挑战'):'继续';
   }
   function render(){
     const g=game;if(!g)return;
@@ -472,13 +472,14 @@ const routePlay=(()=>{
       platforms:g.platforms,buttons:g.buttons,bullets:g.bullets,scene:g.status(),outro:(g.drive||g.arrival)?.status()};
   }
   function preview(){
-    const key=location.hash.slice(1);
+    const hash=location.hash.slice(1);
+    const key=hash==='s800'?'saloon':hash==='s800drive'?'saloondrive':hash;
     if(key==='hotrank')start(1);
     else if(key==='driveout')start(2,false,false,true);
-    else if(key==='s800drive')start(2,false,false,'s800');
+    else if(key==='saloondrive')start(2,false,false,'saloon');
     else if(key==='todoubao')start(2,false,false,'short');
     else if(key==='level2')start(2);
-    else if(key==='marshal'||key==='s800'||key==='track')start(2,false,false,false,key);
+    else if(key==='marshal'||key==='saloon'||key==='track')start(2,false,false,false,key);
     else if(key==='level3')start(3);
     else if(key==='level4')start(4);
     else if(key==='liveboss')start(4,true);

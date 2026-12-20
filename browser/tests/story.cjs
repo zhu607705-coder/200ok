@@ -41,7 +41,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     if(i===3)break;
     if(i===1)await runCars(p);
   }
-  // The alternate showroom still has the original orbit and S800 handoff.
+  // The alternate showroom still has the original orbit and flagship handoff.
   {
     await p.goto(url+'#marshal');
     let s=await step(1);
@@ -76,18 +76,18 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       assert.equal(frames.size,30);
       await click('rotate');assert(!s.scene.rotating);
       await drag(-119);assert.equal(s.scene.frame,0);
-      console.log('SU7',frames.size,'angles, all paints, drag and orbit OK');
+      console.log('菲斯特',frames.size,'angles, all paints, drag and orbit OK');
     }
     s=await require('./marshal.cjs')(p);
     assert.equal(s.phase,'won');
     assert.equal(s.outro.preview,false);assert.equal(s.outro.paint,s.scene.paint);
-    assert.equal(s.outro.car,'尊界 S800');
+    assert.equal(s.outro.car,'埃努斯 君冕');
     const inFlight=await step(700);
     assert.equal(inFlight.outro.shot,'jump');
     assert.equal(await p.locator('.run-modal:visible').count(),0);
     const desk=await step(5100);
     assert.equal(desk.station,3);assert.equal(desk.scene.testDrive.interval,83);
-    assert.equal(desk.scene.testDrive.car,'尊界 S800');
+    assert.equal(desk.scene.testDrive.car,'埃努斯 君冕');
     assert.equal(desk.phase,'ready');assert(!desk.outro);
   }
   assert.deepEqual(errors,[]);

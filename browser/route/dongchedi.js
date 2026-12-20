@@ -2,8 +2,11 @@
 // All moving geometry and encounter state belong to this instance of station 2.
 routeStage(2,()=>{
   const floor=624, max=60;
+  const vanSide=carFleet.shuttle.profiles[12];
+  // Fit the replacement's side view to the original playable roof height.
+  const roofY=428,vanWidth=(floor-roofY)*vanSide[1]/vanSide[3];
   const gallery={x:310,base:344,left:48,width:524,rail:354,listing:478};
-  const tabs=[{id:'su7',x:670,y:gallery.rail,w:138},{id:'zun',x:820,y:gallery.rail,w:138}];
+  const tabs=[{id:'sport',x:670,y:gallery.rail,w:138},{id:'van',x:820,y:gallery.rail,w:138}];
   const pedal={x:640,y:334,w:156},report={x:640,y:330,w:492};
   const review={x:880,y:68,w:110,h:36},rating={x:1000,y:240};
   const s={
@@ -13,7 +16,7 @@ routeStage(2,()=>{
     rings:[],shock:[],slow:0,brakes:0,brakeCD:0,run:'',runTime:0,through:0,
     raid:null,raidCD:0,pattern:0,cuts:0,stampReturns:0,tapesCut:0,
     debris:null,deflections:0,crash:0,node:0,chain:0,blocks:0,seal:false,counters:0,
-    shield:0,marks:[],tabs,pedal,report,gallery,paint:0,suPaint:0,angle:0,spin:false,trim:0,
+    shield:0,marks:[],tabs,pedal,report,gallery,paint:0,sportPaint:0,angle:0,spin:false,trim:0,
     post:'visible',editedAt:0,speech:'intro',speakUntil:1.85,review,rating,
     score:4.89,votes:0,rage:0,praise:[],nextPraise:0,shattered:0,
     pressing:0,footX:0,breakTime:0
@@ -21,10 +24,10 @@ routeStage(2,()=>{
   let g,p,e;
   // The product view and its twelve roof segments use one source frame.
   // The MPV turns through the front view instead of mirroring a side photo.
-  const profiles=()=>s.model?v800Studio.profiles:su7Studio.profiles;
+  const profiles=()=>s.model?carFleet.shuttle.profiles:carFleet.studio.profiles;
   function view(){
     if(s.phase==='duel'){
-      const i=s.model?v800Studio.frame(s.angle,s.paint):su7Studio.frame(s.angle);
+      const i=s.model?carFleet.shuttle.frame(s.angle,s.paint):carFleet.studio.frame(s.angle);
       const [l,r,t,b]=profiles()[i],k=s.model?.552:.526;
       return {index:i,width:(r-l)*k,height:(b-t)*k,x:gallery.x,base:gallery.base};
     }
@@ -36,7 +39,7 @@ routeStage(2,()=>{
       index=(30+Math.round(18*u))%36;
     }else if(s.dir<0)index=30;
     const frames=profiles(),[l,r,t,b]=frames[index];
-    const scale=(s.model?548:497)/(frames[side][1]-frames[side][0]);
+    const scale=(s.model?vanWidth:497)/(frames[side][1]-frames[side][0]);
     // As the test article opens the same car rolls out of the gallery.
     const u=1-s.change/.42,travel=u*u*(3-2*u);
     const x=gallery.x+(s.carX-gallery.x)*travel;
@@ -159,9 +162,9 @@ routeStage(2,()=>{
   }
   function switchCar(which,byBoss){
     if(s.phase!=='duel'||s.mode==='takeover'||which===s.model||s.tabTime>0&&!byBoss)return;
-    if(!s.model)s.suPaint=s.paint;
+    if(!s.model)s.sportPaint=s.paint;
     const t=tabs[which];s.model=which;s.change=.42;s.tabTime=.42;
-    s.angle=0;s.spin=false;s.paint=which?2:s.suPaint;s.trim=0;
+    s.angle=0;s.spin=false;s.paint=which?2:s.sportPaint;s.trim=0;
     editPost(which&&!s.rage?'pinned':'restored');
     if(!s.rage)say(which?'pin':'unpin');
     impact(t.x,t.y+20,80);g.sound(which?244:780);
@@ -173,12 +176,12 @@ routeStage(2,()=>{
     }
   }
   function run(){
-    if(!s.model)s.suPaint=s.paint;
+    if(!s.model)s.sportPaint=s.paint;
     setPhase('run');s.model=1;s.tabTime=0;s.change=.42;s.spin=false;s.paint=0;
     editPost('visible');
     s.carX=640;s.run='windup';s.runTime=1.35;
     say('retract',1.15);
-    jumpTo('mount',s.carX-58,428,.66,182);
+    jumpTo('mount',s.carX-58,roofY,.66,182);
     g.fx(tabs[1].x,tabs[1].y,'#302f2c',28);impact(640,618,95);tone(79,366,.78);
   }
   function startFinal(){
@@ -243,7 +246,7 @@ routeStage(2,()=>{
     if(bracket()==='intact'){
       s.run='braking';s.runTime=1.2;
       say('seal',.96);
-      jumpTo('mount',s.carX-45*s.dir,428,.42,100);
+      jumpTo('mount',s.carX-45*s.dir,roofY,.42,100);
       tone(150,65,.18);
     }else if(bracket()==='bent'){
       say('camera',1.1);
@@ -333,7 +336,7 @@ routeStage(2,()=>{
     if(kind==='stamp'){
       // Lock once, so moving after the brackets appear reliably evades it.
       const x=clamp(p.x+p.vx*.14,64,1216);
-      const y=p.y<=370?pedal.y:p.y<=465?428:floor;
+      const y=p.y<=370?pedal.y:p.y<=465?roofY:floor;
       s.raid={kind,x,y,age:0,wind:.61,fall:.17,hit:false};
     }else{
       // Sweep through the occupied lane, then return along a different one.
@@ -546,7 +549,7 @@ routeStage(2,()=>{
     s.runTime-=dt;
     if(s.run==='crash'){
       const k=clamp(1-s.runTime/.58,0,1);
-      s.carX=s.startX+(1006-s.startX)*k*k;
+      s.carX=s.startX+(1280-vanWidth/2-s.startX)*k*k;
       if(k===1){
         setPhase('wreck');s.crash=.5;s.run='';impact(1244,519,120,'#bd3023');
         say('cut',1.6);
@@ -560,7 +563,7 @@ routeStage(2,()=>{
       const target=s.dir>0?1000:280;
       s.carX=s.startX+(target-s.startX)*k*(2-k);
       const ahead=(p.x-s.carX)*s.dir;
-      if(!s.hit&&p.y>503&&ahead>=169&&ahead<293&&p.guard<=0){
+      if(!s.hit&&p.y>503&&ahead>=vanWidth/2-105&&ahead<vanWidth/2+19&&p.guard<=0){
         s.hit=true;g.hit(p,2,s.dir*508,-482);g.shake=.19;
       }
       if(k===1){s.run='windup';s.runTime=bracket()==='bent'?1.25:1.65;turnCar(-s.dir)}
@@ -576,7 +579,7 @@ routeStage(2,()=>{
   function idleBoss(){
     if(s.rage>0)mode('approach',.28);
     else if(activeBrake()&&s.brakes===2&&s.raidCD<=0)startRaid();
-    else if(s.phase==='run')jumpTo('mount',s.carX-45*s.dir,428,.54,155);
+    else if(s.phase==='run')jumpTo('mount',s.carX-45*s.dir,roofY,.54,155);
     else if(s.phase==='wreck')mode('approach',.37);
     else if(s.phase==='duel'&&s.turn%3===2){
       s.turn++;
@@ -585,7 +588,7 @@ routeStage(2,()=>{
     }else if(s.phase==='final'&&s.turn%3===0){
       s.turn++;startChain();
     }else if(s.phase==='final'&&s.turn%3===2){
-      s.turn++;jumpTo('pounce',s.carX-55,428,.54,159);
+      s.turn++;jumpTo('pounce',s.carX-55,roofY,.54,159);
     }else mode('approach',.75);
   }
   function boss(dt){
@@ -654,7 +657,7 @@ routeStage(2,()=>{
         else mode('recover',.36);
       }
     }else if(s.mode==='ride'){
-      e.x=s.carX-45*s.dir;e.y=428;e.face=direction();e.on='roof';
+      e.x=s.carX-45*s.dir;e.y=roofY;e.face=direction();e.on='roof';
       if(s.raidCD<=0&&!s.raid&&!s.pressing){
         startRaid();
       }else if(!s.raid&&p.y<377&&gap()<349&&(s.brakeCD<=0||p.on==='pedal'&&s.brakeCD<2.4)){
@@ -679,7 +682,7 @@ routeStage(2,()=>{
         case 'chase':case 'intercept':attackWind();break;
         case 'flank':crossWind();break;
         case 'mount':mode('ride',.56);break;
-        case 'land':jumpTo('pounce',s.carX-55,428,.54,159);break;
+        case 'land':jumpTo('pounce',s.carX-55,roofY,.54,159);break;
         case 'toTrack':nextNode();break;
         case 'takeover':run();slash();break;
         case 'pounce':jumpTo('drop',clamp(p.x,70,1210),floor,.49,58);break;
@@ -741,9 +744,9 @@ routeStage(2,()=>{
     if(s.phase==='wreck'&&s.age>.6&&e.hp<=18)startFinal();
     if(s.phase==='final'&&e.hp<=1)finishFight();
     // Complete the fight normally so the route controller owns the drive
-    // and forwards its record to the workbench. It uses the selected SU7.
+    // and forwards its record to the workbench. It uses the selected fastback.
     if(s.phase==='exit'&&s.age>.42&&p.x>1152&&p.y>456){
-      s.paint=s.suPaint;e.hp=0;return;
+      s.paint=s.sportPaint;e.hp=0;return;
     }
     if(s.through>0){p.drop=.07;p.dive=false}
     if(p.lastSlash!=null&&p.lastSlash!==s.lastSlash){s.lastSlash=p.lastSlash;s.parryTime=.22}
@@ -767,7 +770,7 @@ routeStage(2,()=>{
     init(game){
       g=game;p=g.p;e=g.e;g.escort=s;g.brakeClip=[];
       Object.assign(e,{max,hp:max,x:1106,y:floor,face:-1});
-      su7Studio.preload();v800Studio.preload();g.accent='#ffcf16';g.begin();
+      carFleet.studio.preload();carFleet.shuttle.preload();g.accent='#ffcf16';g.begin();
     },
     command(_,key){
       if(s.pressing)return true;

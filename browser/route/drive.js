@@ -7,13 +7,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   const {paint}=g.status();
   const luxury=actions.luxury||g.trial?.checkpoint===2;
   const heading=luxury?-1:1;
-  const car=originalVehicle();
-  function originalVehicle(){
-    if(!luxury)return null;
-    const img=new Image();
-    img.src=siteUI.asset('zunjie-s800-car-paint.webp');
-    return img;
-  }
+  if(luxury)carFleet.preloadSaloon();
   const avatar=new Image();avatar.src=siteUI.asset('work.png');
   const end=4.52,revealEnd=5.36,land=1.46,tau=2*Math.PI;
   const step=(t,a,b)=>clamp((t-a)/(b-a),0,1);
@@ -25,7 +19,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   // Five 60 Hz frames separate the player's input and the phantom copy.
   const echoDelay=5/60;
   const record={first:Math.round(g.t*1000),interval:Math.round(echoDelay*1000),paint,
-    car:luxury?'尊界 S800':'小米 SU7'};
+    car:luxury?carFleet.saloon.model:carFleet.sport.model};
   const rider={id:1,x:from.x,y:from.y,px:from.x,py:from.y,face:from.face,vx:0,vy:0,
     on:'takeoff',burst:0,hurt:0,land:0,brake:0,stun:0,slash:0,castPose:0};
   let time=0,carX=0,width=0,road=0,travel=0,lastLayout='',portrait=false;
@@ -178,12 +172,12 @@ function createDriveOutro(g,hud,actions,demo=false){
     }
   }
   function driveCar(){
-    if(luxury&&car.naturalWidth){drawS800();return}
+    if(luxury){drawSaloon();return}
     c.save();c.translate(carX,road);
     const k=width/890;
     c.save();c.scale(1,.1);dot(0,4,width*.51,'#060c1f71');c.restore();
     c.save();c.translate(0,5);c.scale(1,-.39);c.globalAlpha=.12;
-    su7Studio.tracking(paint,width,travel);c.restore();
+    carFleet.studio.tracking(paint,width,travel);c.restore();
     c.save();c.scale(k,k);
     const rear=c.createLinearGradient(-950,0,-433,0);
     rear.addColorStop(0,'#ff583300');rear.addColorStop(1,'#ff644eab');
@@ -192,7 +186,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     beam.addColorStop(0,'#c7efff9b');beam.addColorStop(1,'#c2ecff00');
     path('M409 -132L865 -124L872 32L422 -115Z',beam);
     c.restore();
-    su7Studio.tracking(paint,width,travel);
+    carFleet.studio.tracking(paint,width,travel);
     c.save();c.scale(k,k);
     // The reflected light crosses the glass with each passing street lamp.
     const glint=sep((70-travel*.46-190-carX)/k+290/k,580/k)-290/k;
@@ -204,41 +198,29 @@ function createDriveOutro(g,hud,actions,demo=false){
     c.transform(1,0,-.60,1,glint+468,0);
     box(-15,0,20,90,0,'#fff3c94a');box(14,0,4,90,0,'#fff9db59');
     c.restore();
-    halo(c,-423,-159,43,'#ff392cbd');line(-429,-159,-393,-153,'#ff7a52',3);
-    halo(c,401,-129,65,'#b7f5ffb0');line(364,-141,411,-121,'#dcffff',3);
+    halo(c,-409,-171,43,'#ff392cbd');line(-428,-172,-385,-171,'#ff7a52',3);
+    halo(c,404,-139,65,'#b7f5ffb0');line(369,-155,410,-135,'#dcffff',3);
     c.restore();c.restore();
   }
 
-  function drawS800(){
-    // Preserve the original facing and badge. The oblique wheel wells are
-    // ellipses: rotate the rim in its local plane before projecting it.
+  function drawSaloon(){
     const k=width/1270;
-    function body(){
-      c.save();c.scale(k,k);c.translate(-937,-754);
-      c.drawImage(car,0,0);
-      for(const [x,y,rx,ry] of [[393,637,45,68],[1063,651,61,78]]){
-        c.save();c.translate(x,y);c.scale(rx,ry);
-        c.beginPath();c.arc(0,0,1,0,tau);c.clip();
-        c.rotate(travel/(k*98));
-        c.drawImage(car,x-rx,y-ry,rx*2,ry*2,-1,-1,2,2);c.restore();
-      }
-      c.restore();
-    }
+    function body(){carFleet.showSaloon(0,0,width,travel)}
     c.save();c.translate(carX,road);
     c.save();c.scale(1,.08);dot(0,-2,width*.49,'#03071597');c.restore();
     c.save();c.globalAlpha=.14;c.translate(0,4);c.scale(1,-.37);body();c.restore();
     c.save();c.scale(k,k);
-    const streak=c.createLinearGradient(419,0,1160,0);
+    const streak=c.createLinearGradient(545,0,1160,0);
     streak.addColorStop(0,'#ff443fce');streak.addColorStop(1,'#ff443f00');
-    for(const j of [-1,1])line(402,-276+j*6,1150,-276+j*6,streak,4);
+    for(const j of [-1,1])line(552,-181+j*6,1150,-181+j*6,streak,4);
     const light=c.createLinearGradient(-625,0,-1170,0);
     light.addColorStop(0,'#f8f7e8ac');light.addColorStop(1,'#ffedb000');
-    path('M-612 -207L-1210 -180L-1210 12L-610 -198Z',light);
+    path('M-597 -185L-1210 -216L-1210 12L-598 -174Z',light);
     c.restore();
     body();
     c.save();c.scale(k,k);
-    halo(c,494,-276,91,'#ff523766');halo(c,-613,-197,68,'#ffefcdaa');
-    line(340,-279,594,-271,'#ff5347',3.2);
+    halo(c,576,-181,76,'#ff523766');halo(c,-598,-180,68,'#ffefcdaa');
+    line(546,-185,606,-181,'#ff5347',3.2);
     c.restore();c.restore();
   }
 
@@ -254,14 +236,14 @@ function createDriveOutro(g,hud,actions,demo=false){
     const u=clamp(motion,0,1.3),v=clamp(motion-2.6,0,1.7);
     travel=heading*(290*u+530*u*u+1668*Math.max(0,motion-1.3)-430*v*v-1462*Math.max(0,motion-4.3));
     road=500+10*fade(t,1.1,2.15)+1.2*Math.sin(t*9)*(1-slow*.6);
-    const roof=width*(luxury?424/1270:252/890);
+    const roof=width*carFleet.driveRoof(luxury);
     const landingX=carX-width*.045,landingY=road-roof;
     const a=step(t,.28,land);
     // Ballistic displacement above the moving landing point. Keep the
     // launch visible even when the finishing blow came from the top bar.
     const sizeAtLand=581+108*fade(land,.56,2.32);
     const xAtLand=613+246*fade(land,1.18,3.91)-sizeAtLand*.045;
-    const yAtLand=500+10*fade(land,1.1,2.15)+1.2*Math.sin(land*9)-sizeAtLand*(luxury?424/1270:252/890);
+    const yAtLand=500+10*fade(land,1.1,2.15)+1.2*Math.sin(land*9)-sizeAtLand*carFleet.driveRoof(luxury);
     const jumpHeight=Math.min(220,Math.max(28,(from.y+yAtLand)*.46-112));
     const x=t>=land?landingX:mix(from.x,xAtLand,a);
     const y=t>=land?landingY:mix(from.y,yAtLand,a)-4*jumpHeight*a*(1-a);

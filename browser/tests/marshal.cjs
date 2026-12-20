@@ -121,7 +121,7 @@ if(require.main===module)(async()=>{
     const p=await page();await p.goto(root+'#marshal');
     await runMarshal(p,{miss:true});
     assert.equal((await step(p,376)).station,3);
-    const q=await page(true);await q.goto(root+'#s800');
+    const q=await page(true);await q.goto(root+'#saloon');
     let s=await step(q,0);
     assert.equal(s.scene.marshal.phase,2);
     const shield=q.locator('[data-move=guard]');

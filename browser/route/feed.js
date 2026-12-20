@@ -195,15 +195,14 @@
   ];
   routeStage('marshal', () => {
     const amber='#ffbe00', blue='#3c7eff';
-    const models=[
-      {name:'后驱版',values:[299,5.28,21.59],paint:0},
-      {name:'四驱 Max 版',values:[673,2.78,29.99],paint:1},
-      {name:'长续航 Pro 版',values:[299,5.70,24.59],paint:2}
-    ];
+    const {brand,model:carName,trims:versions,prices,colors:paintsByName}=carFleet.sport;
+    const models=versions.map((name,i)=>({
+      name,values:[[326,428,612][i],[5.6,4.4,3.2][i],prices[i]],paint:i
+    }));
     const priceCard={x:50,y:206,w:188,h:79};
     const trims=models.map((_,i)=>({x:1007,y:124+i*39,w:215,h:32}));
     const params=['最大马力 (Ps)','百公里加速 (s)','指导价 (万元)'];
-    const maximum=[760,6.3,34], rows=[427,494,561];
+    const maximum=[740,6.3,40], rows=[427,494,561];
     const barsX=[263,751], baseWidths=[445,445];
     let selected=0, paint=0, angle=0, rotating=false, change=1, swapped=false;
     let elapsed=0, pass=0, jumped=false, victim=new Set();
@@ -254,9 +253,9 @@
       }
       const rx=90+Math.abs(Math.sin(angle-.66))*147;
       for(let k=0;k<12;k++)ellipse(254,rx*(1.18-k*.031),36-k*1.6,'#0b172d0b');
-      su7Studio.draw(angle,paint);
-      left('小米汽车  /  小米SU7  /  车型对比',52,92,13,'#6b7484');
-      left('小米SU7',51,139,34,'#151d2b',800);
+      carFleet.studio.draw(angle,paint);
+      left(brand+'  /  '+carName+'  /  车型对比',52,92,13,'#6b7484');
+      left(carName,51,139,30,'#151d2b',800);
       left('中大型车    纯电动',52,175,15,'#525c6d');
       const quote=priceCard;
       box(quote.x,quote.y,quote.w,quote.h,8,'#ffffffd9','#c9d2dc');
@@ -264,14 +263,14 @@
       left('厂商指导价',quote.x+13,quote.y+20,14,'#677286');
       left(model(0).values[2].toFixed(2),quote.x+12,quote.y+53,33,'#eb5225',800);
       left('万',quote.x+103,quote.y+56,18,'#eb5225',700);
-      left('2024 款',1007,102,16,ink,700);
+      left(carFleet.sport.year,1007,102,16,ink,700);
       models.forEach((m,i)=>{
         const {x,y,w,h}=trims[i], active=i===selected;
         box(x,y,w,h,4,active?'#fff6d6':'#ffffffb8',active?amber:'#d5dbe3',active?1.6:1);
         left(m.name,1020,y+17,14,ink,active?700:500);
         right(m.values[2].toFixed(2)+'万',1208,y+17,14,active?'#d8511f':'#596376',600);
       });
-      left(['海湾蓝','熔岩橙','雅灰'][paint],1007,279,14,ink);
+      left(paintsByName[paint],1007,279,14,ink);
       paints.forEach((p,i)=>{
         dot(1094+41*i,279,15,paint===i?amber:'#c3ccd7');
         dot(1094+41*i,279,13,white);
@@ -290,7 +289,7 @@
       for(let j=0;j<2;j++){
         const x=barsX[j];
         dot(x+6,364,5,j?blue:amber);
-        left('小米SU7  '+model(j).name,x+20,364,17,ink,700);
+        left(carName+'  '+model(j).name,x+20,364,17,ink,700);
       }
       box(1093,346,135,36,4,amber);icon('reload',1117,364,17,ink);
       left('切换车型',1134,364,15,ink,700);
@@ -326,18 +325,18 @@
           c.scale(dir(),1);
           for(let i=0;i<6;i++)line(-235+i*18,-15-i*6,-66,-15-i*6,'#fc5d2655',2);
           box(-109,-3,218,6,3,'#17223035');
-          su7Studio.draw(0,paint,true);
+          carFleet.studio.draw(0,paint,true);
         });
       }
     }
     return {
-      init(g){g.accent=amber;su7Studio.preload();},
+      init(g){g.accent=amber;carFleet.studio.preload();},
       orbit(dx){rotating=false;angle+=dx*Math.PI/255;},
       idle(dt){if(rotating)angle+=dt*Math.PI/3.2;},
       build(g){
         g.platform('podium',500,312,264);
         g.platform('showroom',51,339,1177);
-        su7Studio.platforms(g,angle);
+        carFleet.studio.platforms(g,angle);
         trims.forEach(({x,y,w,h},i)=>{
           g.platform(['trim-top','trim-middle','trim'][i],x,y,w);
           g.button('trim-'+i,x,y,w,h,()=>select(g,i));
@@ -396,14 +395,14 @@
         left('经销商',1002,34,15,ink,500);
         left('杭州',1170,34,15,ink,600);icon('down',1213,34,16,ink);
         studio(g);table(g);
-        box(475,70,330,32,6,white,amber,2);left('小米 SU7',489,86,15,'#404653');
+        box(475,70,330,32,6,white,amber,2);left(carName,489,86,15,'#404653');
         box(742,70,63,32,5,amber);label('搜索',773,86,14,ink,'center',700);
         box(0,624,1280,36,0,'#242a36');line(0,624,1280,624,amber,2);
         left('懂车帝实测',53,643,14,amber,700);
         left('加速测试     ·     制动距离     ·     碰撞测试',161,643,13,white);
         right(warning()?'制动预警':driving()?'试驾中   /   120 km/h':'试车场   /   准备就绪',1228,643,14,warning()?'#ff805e':white,600);
       },
-      status(){return {selected,rival:rival(),rotating,angle,frame:su7Studio.frame(angle),change,paint,warning:warning(),car:driving()?carX():null,dir:dir(),jumped};}
+      status(){return {selected,rival:rival(),rotating,angle,frame:carFleet.studio.frame(angle),change,paint,warning:warning(),car:driving()?carX():null,dir:dir(),jumped};}
     };
   });
 

@@ -116,7 +116,7 @@ async function checkCombat(page){
   await step(1);await step(26,['right']);await step(20,['right','jump']);await step(19,['right']);
   await step(20,['right','jump']);s=await step(15,['right','blade']);
   assert.equal(s.scene.model,1);await shot('switch');
-  s=await step(20);assert.equal(s.player.on,'su7');
+  s=await step(20);assert.equal(s.player.on,'sport');
   s=await step(9,['left','blade']);
   assert.equal(s.scene.tabSwings,2);assert.equal(s.scene.model,0);
   assert.equal(s.scene.mode,'stunned');
@@ -222,7 +222,7 @@ async function runCars(page,touch=false){
     if(a.phase==='report'&&a.age>.69)await shot('report');
     if(a.debris?.state==='loose')await shot('debris');
     if(a.phase==='exit'){exit=a;if(a.age>.5)await shot('exit')}
-    if(a.model===1&&a.phase==='duel')await shot('zun');
+    if(a.model===1&&a.phase==='duel')await shot('van');
     let buttons=[];
     if(a.phase==='run'&&a.brakes<3||a.phase==='report'){
       if(Math.abs(p.x-640)>32)buttons.push(p.x<640?'right':'left');
@@ -248,12 +248,14 @@ async function runCars(page,touch=false){
   }
   await input([]);
   assert.equal(s.phase,'won',JSON.stringify([s.scene.phase,s.scene.mode,s.scene.brakes,s.enemy?.hp,s.player]));
+  assert.equal(s.outro.car,'菲斯特 锋澜');
   assert.equal(s.outro.preview,false);assert.equal(s.outro.paint,s.scene.paint);
   const inFlight=await step(42);
   assert.equal(inFlight.outro.shot,'jump');
   assert.equal(await page.locator('.run-modal:visible').count(),0);
   await shot('drive');
   s=await step(306);assert.equal(s.station,3);assert.equal(s.scene.testDrive.interval,83);
+  assert.equal(s.scene.testDrive.car,'菲斯特 锋澜');
   assert.equal(s.phase,'ready');assert(!s.outro);
   assert.deepEqual([...phases],['duel','run','wreck','final','report','exit']);
   assert(moves.has('guardBar')&&moves.has('dash')&&moves.has('drop')&&moves.has('chainDash'));

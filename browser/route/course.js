@@ -3,11 +3,7 @@
 // The lit edges below are the actual landing surfaces. No separate set of
 // invisible collision rectangles is used in the night and mountain stages.
 function createTestCourse(g,s){
-  const images={};
-  for(const key of ['gold-black','sliver-purple','car-paint']){
-    const img=images[key]=new Image();
-    img.src=siteUI.asset('zunjie-s800-'+key+'.webp');
-  }
+  carFleet.preloadSaloon();
   const cyan='#79f4fb',gold='#ffd18a',purple='#cfb1ff';
   function tint(){return s.scene==='track'?cyan:s.scene==='snow'?purple:gold}
   const mod=(x,n)=>(x%n+n)%n;
@@ -67,7 +63,7 @@ function createTestCourse(g,s){
     }
     c.save();c.translate(640,351);c.scale(1,.074);dot(0,0,319,'#06111bba');c.restore();
     c.save();c.translate(640,349);c.scale(1.25,1.25);c.translate(-632,-275);
-    su7Studio.draw(.2*Math.sin(t*.5),g.status().paint);
+    carFleet.studio.draw(.2*Math.sin(t*.5),g.status().paint);
     c.restore();
     for(let i=0;i<105;i++){
       const x=mod(i*167.91-t*(106+i%11),1300);
@@ -77,9 +73,8 @@ function createTestCourse(g,s){
   }
   function mountain(t){
     const snow=s.scene==='snow';
-    const img=images[snow?'sliver-purple':'gold-black'];
     box(0,0,1280,624,0,'#181826');
-    if(img.naturalWidth)c.drawImage(img,0,-62,1280,720);
+    carFleet.landscape(snow,-62);
     box(0,0,1280,624,0,ramp(0,590,snow?'#1e1136bd':'#090f1cc7',
       snow?'#24173665':'#08112938',snow?'#21163966':'#17122628','#121523cd'));
     box(0,430,1280,194,0,ramp(430,624,'#080e1c00','#121526de','#0c1020'));
@@ -93,7 +88,7 @@ function createTestCourse(g,s){
       c.restore();
     }
     // The beam of each headlight moves with the surface lighting.
-    const x=snow?993:362,y=snow?323:278;
+    const x=snow?873:518,y=snow?283:293;
     light(x,y,83+14*Math.sin(t*2.1),snow?'#c9dcff6a':'#ffda9662');
     for(let i=0;i<4;i++){
       const x=mod(1460*i/4-t*200,1460)-157;
@@ -117,7 +112,7 @@ function createTestCourse(g,s){
     const circuitView=s.scene==='track'||s.scene==='gallery';
     if(circuitView)circuit(s.clock+s.idleTime);
     else mountain(s.clock+s.idleTime);
-    const car=circuitView?'小米 SU7':'尊界 S800';
+    const car=circuitView?carFleet.sport.model:carFleet.saloon.model;
     const location={track:'雨夜试车场',summit:'星夜雪山',snow:'破晓冰原'}[s.scene];
     box(0,0,1280,85,0,ramp(0,85,'#0509139c','#05091300'));
     box(38,24,5,31,2,tint());
@@ -126,14 +121,13 @@ function createTestCourse(g,s){
     g.platforms.filter(b=>b.id.startsWith('road-')).forEach(deck);
     box(0,619,1280,5,0,tint());
     if(s.move==='overtake'&&s.mode==='attack'){
-      const img=images['car-paint'];
       const y=s.target.y;
       c.save();c.translate(s.car,y);
       for(let j=0;j<4;j++)line(-65,-17-j*13,-263,-17-j*13,'#ff514991',3-j*.5);
-      if(s.phase===2&&img.naturalWidth){
-        c.scale(-1,1);c.drawImage(img,-189,-149,388,218);
+      if(s.phase===2){
+        c.scale(-1,1);carFleet.showSaloon(0,0,264);
       }
-      else su7Studio.draw(0,g.status().paint,true);
+      else carFleet.studio.draw(0,g.status().paint,true);
       c.restore();
     }
   }
