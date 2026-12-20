@@ -25,7 +25,7 @@ const routePlay=(()=>{
     hud.querySelectorAll('[data-run=forward]').forEach(btn=>btn.disabled=visit>=visits.length-1);
     const address=$('.news-address .site-url');
     address.textContent=loading?(offline?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.cn'):
-      g.echo?'doubao.com/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
+      g.echo||g.number===3&&g.coupon?'doubao.com/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
     hud.classList.toggle('unplugged',offline);
     $('nav').innerHTML=Array.from({length:reached},(_,i)=>{
       if(closed.has(i+1))return '';
@@ -41,7 +41,7 @@ const routePlay=(()=>{
   let game=null,hud,paused=false,help=false,carry=0,origin='',ended=false;
   const $=s=>hud.querySelector(s);
   const pointers=new Map();
-  let orbit=null,stream=null,typing=false;
+  let orbit=null,stream=null,typing=false,couponContext=null;
   function setBroadcastChrome(on){
     hud.classList.toggle('broadcasting',on);
     const addressVisible=game.domChrome;
@@ -69,7 +69,7 @@ const routePlay=(()=>{
       const sy=Math.min(sx*1.38,(H-top-bottom-143)/516);
       return {compactDesk:true,rot:false,w:W,h:H,top,bottom,sx,sy,x:0,y:H-bottom-143-516*sy};
     }
-    const rot=portraits()&&isTouch(), w=rot?H:W,h=rot?W:H;
+    const rot=portraits()&&isTouch()&&!game?.coupon, w=rot?H:W,h=rot?W:H;
     const top=game?.echo?.standalone?0:h>=525?88:60;
     const bottom=isTouch()?(game?.echo?64:20):0;
     if(stream&&game?.phase==='boss'){
@@ -165,7 +165,7 @@ const routePlay=(()=>{
         case 'forward':if(visit+1<visits.length)start(visits[++visit],false,true);break;
         case 'pause':if(!ended)pause(!paused);break;
         case 'help':if(!ended)pause(!paused||!help,true);break;
-        case 'restart':start(game.number);break;
+        case 'restart':start(game.number,false,false,game.number===3&&game.coupon?{coupon:game.coupon.model}:false);break;
         case 'continue':advance();break;
         case 'station':{
           const target=Number(button.dataset.station);
@@ -185,8 +185,11 @@ const routePlay=(()=>{
     render();
     return true;
   }
-  function start(n,liveBoss=false,traversing=false,drivePreview=false){
+  function start(n,liveBoss=false,traversing=false,entry=false){
     if(![1,2,3,4].includes(n))return;
+    if(!game)couponContext=null;
+    const couponModel=n===3&&(entry?.coupon||couponContext);
+    const drivePreview=n===2&&entry;
     const routeKeys=['toutiao','dongchedi','doubao','douyin'];
     const ride=n===3?game?.drive:null;
     if(!drivePreview&&!ride?.preview&&typeof openedLevels!=='undefined')openedLevels.unlock(routeKeys[n-1]);
@@ -204,16 +207,22 @@ const routePlay=(()=>{
     }
     if(!hud)createHud();
     stream?.destroy();stream=null;typing=false;
-    stopInput();releaseAll();game?.drive?.destroy();game?.leave();media.sync(false);
+    stopInput();releaseAll();game?.drive?.destroy();game?.coupon?.destroy();game?.leave();media.sync(false);
     hud.hidden=false;$('.run-modal').hidden=true;
     paused=help=ended=false;carry=0;
-    game=n===1?createToutiao(media.image):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image);
-    game.bladeEffects=createRouteEffects(game);
+    if(couponModel){
+      couponContext=couponModel;
+      const coupon=createCouponDesk(hud,couponModel,()=>start(4));
+      game={number:3,phase:'ready',coupon,release:coupon.release,act:coupon.act,leave(){}};
+    }else{
+      game=n===1?createToutiao(media.image):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image);
+      game.bladeEffects=createRouteEffects(game);
+    }
     if(ride){
       game.takeLog?.(ride.record);
       if(ride.ready&&!ride.finished)game.arrival=ride;
     }
-    if(drivePreview)beginDrive(true,drivePreview==='short');
+    if(drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='coupon');
     if(game.echo)game.echo.bind(pointer,action=>{
       if(action==='reload')start(3);
       if(action==='back')leave();
@@ -239,14 +248,20 @@ const routePlay=(()=>{
     stream?.destroy();stream=null;typing=false;
     if(initialLabel)canvas.setAttribute('aria-label',initialLabel);
     else canvas.removeAttribute('aria-label');
-    game.drive?.destroy();game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
+    game.drive?.destroy();game.coupon?.destroy();game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
     releaseAll();draw();
     if(back)restoreDesk?.();restoreDesk=null;
   }
-  function stopInput(){pad?.reset();orbit=null;pointers.clear();game?.release()}
-  function beginDrive(preview=false,short=false){
+  function stopInput(){pad?.reset();orbit=null;pointers.clear();game?.release();game?.coupon?.release()}
+  function beginCouponSelection(){
+    stopInput();
+    game.drive.cruise();
+    game.coupon=showCouponSelection(hud,game.status(),model=>start(3,false,false,{coupon:model}));
+    resizeHud();render();
+  }
+  function beginDrive(preview=false,short=false,coupon=!preview){
     stopInput();canvas.style.cursor='';
-    game.drive=createDriveOutro(game,hud,{next:()=>start(3),short},preview);
+    game.drive=createDriveOutro(game,hud,{next:coupon?beginCouponSelection:()=>start(3),short,coupon},preview);
   }
   function pause(on,controls=false){
     stopInput();paused=on;help=on&&controls;
@@ -273,12 +288,20 @@ const routePlay=(()=>{
       if(id===1)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
       $('.run-copy dl').innerHTML='<dt>左侧摇杆</dt><dd>左右移动，向上推配合挥剑上挑</dd><dt>右侧大剑</dt><dd>挥剑攻击</dd><dt>上箭头 / 倒剑</dt><dd>跳跃 / 下劈</dd><dt>双箭头 / 弧光</dt><dd>冲刺 / 发射剑波</dd>'+([1,4].includes(id)?'<dt>十字</dt><dd>消耗缓存回血</dd>':'');
     }
+    if(game.coupon){
+      $('.run-copy').textContent=game.number===2?'划选车型后，点击「问问豆包」。':'左右移动，空格跳跃；空中再按一次可二段跳，贴墙时再跳可蹬墙。';
+    }
     $('[data-run=continue]').textContent=ended?(won?'下一站':'重新挑战'):'继续';
   }
   function render(){
     const g=game;if(!g)return;
     ensureRoom();
     const v=screen();
+    if(g.coupon&&!g.drive){
+      $('.run-touch').hidden=true;
+      g.coupon.layout(v.top);g.coupon.render?.();tabs(g);
+      return;
+    }
     if(g.arrival&&(g.phase!=='ready'||g.echo.editing()))g.arrival=null;
     const hidePad=!game.touch||paused||ended||typing||!!g.drive||!!g.arrival||!!game.echo?.editing()||g.phase==='transfer';
     if($('.run-touch').hidden!==hidePad)$('.run-touch').hidden=hidePad;
@@ -291,7 +314,9 @@ const routePlay=(()=>{
     c.translate(v.x,v.y);c.scale(v.sx,v.sy);
     c.beginPath();c.rect(0,0,1280,660);c.clip();
     if(g.drive){
-      g.drive.layout(v,paused);g.drive.draw();c.restore();return;
+      g.drive.layout(v,paused);g.drive.draw();c.restore();
+      if(g.coupon)g.coupon.layout(v,g.drive.status(),paused);
+      return;
     }
     if(g.shake>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
       c.translate(Math.sin(g.t*104)*g.shake*18,Math.sin(g.t*130)*g.shake*14);
@@ -305,6 +330,17 @@ const routePlay=(()=>{
   }
   function update(seconds){
     if(!game)return;
+    if(game.coupon){
+      if(!paused){
+        carry+=seconds;
+        while(carry>=1/60-1e-10){
+          if(game.drive)game.drive.tick();
+          else game.coupon.tick(1/60);
+          carry-=1/60;
+        }
+      }
+      render();return;
+    }
     if(!paused&&!ended&&!typing&&!game.echo?.editing()){
       carry+=seconds;
       while(carry>=1/60-1e-10){
@@ -315,7 +351,10 @@ const routePlay=(()=>{
           game.drive.tick();carry-=1/60;
           if(game.drive.ready){
             const remaining=carry;
-            start(3);carry=remaining;
+            const coupon=game.drive.coupon;
+            game.drive.next();
+            if(coupon)return;
+            carry=remaining;
           }
           continue;
         }
@@ -342,7 +381,7 @@ const routePlay=(()=>{
   function pointer(ev,combatOnly=false){
     if(!game)return;
     ev.preventDefault();ev.stopImmediatePropagation();
-    if(game.drive)return;
+    if(game.drive||game.coupon)return;
     const point=game.echo?local(ev.clientX,ev.clientY):local(ev.offsetX,ev.offsetY);
     const onCar=game.orbit&&point.x>=332&&point.x<=936&&point.y>101&&point.y<294;
     if(orbit?.id===ev.pointerId){
@@ -381,13 +420,26 @@ const routePlay=(()=>{
   function keyboard(ev){
     if(!game)return;
     if(ev.target.closest?.('.stream-room')||game.echo?.editing())return;
+    if(game.coupon){
+      if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+      if(ev.code==='Escape'&&ev.type==='keydown'&&!ev.repeat){
+        pause(!paused);ev.preventDefault();ev.stopImmediatePropagation();return;
+      }
+      if(game.coupon.phase!=='maze')return;
+      if(ev.target.matches('button')&&['Space','Enter'].includes(ev.code))return;
+      const key=bindings[ev.code];
+      if(!['left','right','jump','down'].includes(key))return;
+      ev.preventDefault();ev.stopImmediatePropagation();
+      if(!paused&&!ev.repeat)game.coupon.act(key,ev.type==='keydown');
+      return;
+    }
     if(game.drive&&!paused&&!ev.altKey&&!ev.ctrlKey&&!ev.metaKey){
       if(ev.target.closest?.('button')&&['Enter','Space'].includes(ev.code))return;
       if(!['KeyP','KeyH','KeyF','KeyR'].includes(ev.code)){
         if(ev.code==='Tab')return;
         ev.preventDefault();ev.stopImmediatePropagation();
         if(ev.type!=='keydown'||ev.repeat)return;
-        if(ev.code==='Enter'||ev.code==='Space'){enableAudio();start(3)}
+        if(ev.code==='Enter'||ev.code==='Space'){enableAudio();game.drive.next()}
         if(ev.code==='Escape')leave();
         return;
       }
@@ -437,6 +489,7 @@ const routePlay=(()=>{
   document.addEventListener('visibilitychange',()=>{if(game&&document.hidden){stopInput();media.sync(false);if(!ended&&!['rest','transfer'].includes(game.phase))pause(true)}});
   function info(){
     const v=screen(),g=game;
+    if(g.coupon)return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.coupon.phase,viewport:v,coupon:g.coupon.status(),outro:g.drive?.status()};
     const actor=a=>({pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
     if(g.number===4)return {mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
@@ -448,6 +501,7 @@ const routePlay=(()=>{
     const key=location.hash.slice(1);
     if(key==='hotrank')start(1);
     else if(key==='driveout')start(2,false,false,true);
+    else if(key==='coupon')start(2,false,false,'coupon');
     else if(key==='todoubao')start(2,false,false,'short');
     else if(key==='level2')start(2);
     else if(key==='level3')start(3);

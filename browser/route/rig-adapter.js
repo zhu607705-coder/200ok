@@ -34,16 +34,17 @@ const arenaRig=(()=>{
     else a.hitPose=null;
     cursorV13.step(a);
   }
-  function draw(a,dark){
+  function drawOn(ctx,a,dark){
     lightInk=dark;
-    cursorV13.render(c,a,1,false,a.y<85?.62:.8);
+    cursorV13.render(ctx,a,1,false,a.y<85?.62:.8);
   }
+  function draw(a,dark){drawOn(c,a,dark)}
   function drawGhost(a,dark,alpha=.35){
     lightInk=dark;
     c.save();c.globalAlpha=alpha;
     cursorV13.render(c,a,1,true,a.y<85?.65:.8);
     c.restore();
   }
-  return {step,draw,drawGhost,init:cursorV13.init,
+  return {step,draw,drawOn,drawGhost,init:cursorV13.init,
     frame(a){const clip=cursorV13.select(a);return {pose:clip.name,frame:clip.index}}};
 })();

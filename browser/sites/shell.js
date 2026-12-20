@@ -327,21 +327,22 @@ const siteUI = (() => {
     register,
     // Lend the real workspace to the encounter. Keep its form, data and event
     // handlers intact, then restore the same node to its original window.
-    borrowWorkbench(){
+    borrowWorkbench(forCoupon=false){
       if(!root)chrome();
       mount('doubao');
       const page=pages.doubao.el, parent=page.parentElement;
       const hidden=page.hidden;
       const scrolls=[...page.querySelectorAll('.db-side,.db-messages,.db-skills,.db-content')].map(el=>[el,el.scrollTop,el.scrollLeft]);
       const port=document.createElement('div');
-      port.className='echo-port';
-      root.classList.add('echo-open');
+      const mode=forCoupon?'coupon-work-open':'echo-open';
+      port.className=forCoupon?'coupon-work-port':'echo-port';
+      root.classList.add(mode);
       root.hidden=false;
       page.hidden=false;
       root.append(port);port.append(page);
       return {port,page,ico,restore(){
         parent.append(page);page.hidden=hidden;port.remove();
-        root.classList.remove('echo-open');root.hidden=true;
+        root.classList.remove(mode);root.hidden=true;
         for(const [el,y,x] of scrolls){el.scrollTop=y;el.scrollLeft=x}
       }};
     },

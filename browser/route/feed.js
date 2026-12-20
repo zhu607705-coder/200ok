@@ -403,7 +403,7 @@
         left('加速测试     ·     制动距离     ·     碰撞测试',161,643,13,white);
         right(warning()?'制动预警':driving()?'试驾中   /   120 km/h':'试车场   /   准备就绪',1228,643,14,warning()?'#ff805e':white,600);
       },
-      status(){return {selected,rival:rival(),rotating,angle,frame:su7Studio.frame(angle),change,paint,warning:warning(),car:driving()?carX():null,dir:dir(),jumped};}
+      status(){return {selected,model:'小米 SU7 '+model(0).name,rival:rival(),rotating,angle,frame:su7Studio.frame(angle),change,paint,warning:warning(),car:driving()?carX():null,dir:dir(),jumped};}
     };
   });
 

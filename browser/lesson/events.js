@@ -27,6 +27,39 @@ const feedStories=[
  ['追踪','拦截最后四道异常信号','intercept',4,6],
  ['置顶','击碎封印，修复置顶信息','pin',1,2]
 ].map(([category,title,key,goal,art],i)=>({category,title,key,goal,art,index:i+1}));
+const mainFeedStories=[
+ ['交通','西安地铁末班车二次开门，晚到乘客赶上列车','train',144,1,'华商报','https://m.thepaper.cn/newsDetail_forward_2896975','https://upload.wikimedia.org/wikipedia/commons/3/32/%E8%A5%BF%E5%AE%89%E5%9C%B0%E9%93%81%E8%88%AA%E5%A4%A9%E5%9F%8E%E7%AB%99_02.jpg','航天城站资料照 · Liuxingy / Wikimedia Commons'],
+ ['交通','鸵鸟闯入荣乌高速天津段，交警跟车警示来车','signal',1,5,'环球网','https://mil.sina.cn/2022-01-04/detail-ikyamrmz3126905.d.html?vt=4','https://k.sinaimg.cn/n/sinakd20220104s/600/w384h216/20220104/68d4-675e8abdf244ff4c712ed06d2ca4d84d.gif/w300h300z1l10t10q100b99.jpg','环球网报道画面'],
+ ['国际','浣熊闯入美国一家酒铺，在洗手间被发现','raccoon',1,3,'美联社','https://apnews.com/article/5109feb2ea9ab9bf8954ec3798689fd0','https://imgcdn.cna.com.tw/www/webphotos/WebCover/800/20251204/959x719_461814787569.jpg','汉诺威县动保部门 / 中央社'],
+ ['国际','新西兰一机场提醒旅客：落客区拥抱最多三分钟','bug',1,4,'美联社','https://apnews.com/article/d6176082ffb6ab66e8d2f05dd590b8aa','https://assets.qz.com/media/857232943fa6378a87cb36d8cdb941f0.jpg','Quartz',4],
+ ['网络热梗','小猫舔脚舔到一半，突然停住','catch',5,3,'网络热梗','https://k.sina.com.cn/article_2431578944_90eef3400190174fi.html','https://n.sinaimg.cn/sinakd20240913s/794/w797h797/20240913/91e5-def0ee7b3acae2099fdf6fc927105012.jpg','Mibo咪宝 / 新浪转载'],
+ ['文化','澳大利亚图书馆收到逾期约150年的还书','dive',1,6,'美联社','https://apnews.com/article/f4dc126f4eecd345f27f24fdb2742800','https://live-production.wcms.abc-cdn.net.au/603b1afdaf29ddb80c6a7a624b604714?impolicy=wcms_watermark_news&cropH=864&cropW=1536&xPos=0&yPos=0&width=862&height=485&imformat=generic','ABC News'],
+ ['国际','格拉斯哥撤回抬高雕像底座计划，头顶路锥获保留','relay',1,3,'英国《卫报》','https://www.theguardian.com/uk-news/2013/nov/12/glasgow-council-withdraws-plan-traffic-cones-wellington-statue','https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Duke_of_Wellington_Statue_in_Glasgow_with_a_cone_on_his_head_-_geograph.org.uk_-_4854286.jpg/330px-Duke_of_Wellington_Statue_in_Glasgow_with_a_cone_on_his_head_-_geograph.org.uk_-_4854286.jpg','雕像资料照 · Garry Cornes / Geograph / CC BY-SA 2.0'],
+ ['科技','纽约与都柏林恢复视频连线，遮挡镜头会模糊画面','bug',1,4,'美联社','https://apnews.com/article/ae721b2dec9afc1ac15184b5655fc8fa','https://toronto.citynews.ca/wp-content/blogs.dir/sites/10/2024/05/20240514160540-6643cc79167b340b875591bejpeg.jpg','Seth Wenig / 美联社',12],
+ ['体育','英国库珀山举行滚奶酪赛，选手沿陡坡追奶酪','hurdle',1,1,'美联社','https://apnews.com/article/35108c79613ed54579ca2f1d838ac22e','https://static.euronews.com/articles/stories/09/30/39/05/1920x1280_cmsv2_5fff0be9-d3e6-58ea-b822-3c5cc2d0df7f-9303905.jpg','Euronews'],
+ ['科技','NASA直播误播演练音频，国际空间站澄清无险情','repeat',1,5,'Space.com','https://www.space.com/no-emergency-situation-on-space-station-leaked-simulation-audio','https://cdn.mos.cms.futurecdn.net/85zyvFzEYLMuCahcsNXS6m-1200-80.jpg','Space.com 报道配图'],
+ ['交通','旧金山无人出租车停车时频繁鸣笛，Waymo更新软件','pulse',2,1,'Axios','https://www.axios.com/local/san-francisco/2024/08/13/waymo-sf-honking-feature-fix','https://cdn.abcotvs.com/dip/images/15179850_081224-kgo-waymo-cars-noise-img.jpg?w=992','ABC7'],
+ ['置顶','牛津大学出版社选出2024年度词汇「brain rot」','bug',3,4,'牛津大学出版社','https://corp.oup.com/news/brain-rot-named-oxford-word-of-the-year-2024/','https://corp.oup.com/wp-content/uploads/2024/11/WOTY24_winnerarticle_1200x800_2.png','牛津大学出版社',20],
+].map(([category,title,key,goal,art,source,url,photo,credit,rival],i)=>({category,title,key,goal,art,source,url,photo,credit,rival,index:i+1}));
+const catMemes=[
+ ['先闻一下','https://k.sinaimg.cn/n/sinakd20240913s/439/w473h766/20240913/49be-216473b2748b3f63996e71a462bc399d.png/w700d1q75cms.jpg?by=cms_fixed_width'],
+ ['等一下','https://k.sinaimg.cn/n/sinakd20240913s/663/w290h373/20240913/48f8-c9a4c29db428b7bedf5487861234a745.png/w700d1q75cms.jpg?by=cms_fixed_width'],
+ ['不对劲','https://k.sinaimg.cn/n/sinakd20240913s/687/w286h401/20240913/8a6e-c6a286ade02ffc7edb84eae37082cd84.png/w700d1q75cms.jpg?by=cms_fixed_width'],
+ ['当场愣住','https://n.sinaimg.cn/sinakd20240913s/794/w797h797/20240913/91e5-def0ee7b3acae2099fdf6fc927105012.jpg'],
+ ['这脚谁的','https://n.sinaimg.cn/sinakd20240913s/654/w280h374/20240913/9696-gifd3f5c7edf73fa2882968c94aa9d8be46.gif'],
+];
+const catLanes=[-.29,.27,-.21,.32,0];
+const mainFeedSave='200ok.toutiao.checkpoint.v1';
+function storiesFor(main){return main?mainFeedStories:feedStories}
+function loadMainCheckpoint(){
+ try{
+  const checkpoint=Number(localStorage.getItem(mainFeedSave));
+  return [4,8,11].includes(checkpoint)?checkpoint:0;
+ }catch{return 0}
+}
+function saveMainCheckpoint(checkpoint){
+ try{localStorage.setItem(mainFeedSave,String(checkpoint))}catch{}
+}
 // Different book routes, reproducible on restart.
 const deliveryOrder={6:[0,2,1,0],11:[2,1,0,2,1]};
 const pulseCenters=[.37,.69,.27,.57];
@@ -38,7 +71,7 @@ const clockText=frames=>{
  const sec=Math.ceil(Math.max(0,frames)/60);
  return [Math.floor(sec/60),sec%60].map(v=>String(v).padStart(2,'0')).join(':')
 };
-function currentStory(f=level.feed){return feedStories[f.cleared]}
+function currentStory(f=level.feed){return storiesFor(f.main)[f.cleared]}
 function lockedInTrain(){return level?.feed?.event?.key==='train'&&!level.finished}
 function feedSurfaces(){
  const f=level.feed;
@@ -52,17 +85,19 @@ function finishBeat(){
  const f=level.feed,e=f.event;
  if(!e)return;
  const card=f.platforms[++f.cleared];
+ const count=storiesFor(f.main).length;
  f.event=null;f.flash=35;
  burst(card.x,card.y,'#16986d',19);chime();
  dispatch('feed-event-cleared',{card:f.cleared,key:e.key,remaining:f.timeLeft});
- if(f.cleared===feedCount){
+ if(f.cleared===count){
   level.finished=true;clearInput();dispatch('feed-cleared');return;
  }
- if(f.cleared%8===0){
+ if(f.main?[4,8,11].includes(f.cleared):f.cleared%8===0){
   f.checkpoint=f.cleared;
   player.hp=5;
+  if(f.main)saveMainCheckpoint(f.checkpoint);
   hint('已保存进度，生命值回满',90)
- }else hint('已完成 '+f.cleared+' / '+feedCount+'　下一条 '+(f.platforms[f.cleared+1].x>card.x?'↗':'↖'),48);
+ }else hint('已完成 '+f.cleared+' / '+count+'　下一条 '+(f.platforms[f.cleared+1].x>card.x?'↗':'↖'),48);
 }
 function credit(e){
  e.count++;e.glow=16;
@@ -71,12 +106,17 @@ function credit(e){
  if(e.count>=e.goal)finishBeat()
 }
 function startRival(card){
- const {key,goal}=feedStories[card.index-1];
+ const {key,goal}=storiesFor(level.feed.main)[card.index-1];
  level.feed.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
  level.tipTime=0;dispatch('feed-event',{card:card.index,key});rivals.begin(card)
 }
 function feedLanding(card,hammer){
  const f=level.feed;
+ if(f.depart){
+  if(card.id==='car-link')f.depart.ready=true;
+  f.depart.jump=true;
+  return
+ }
  f.highest=Math.max(f.highest,card.index);
  if(card.index!==f.cleared+1){
   if(f.event)f.event.jumped=false;
@@ -84,13 +124,16 @@ function feedLanding(card,hammer){
  }
  if(!f.event){
   const {key,goal}=currentStory(f);
-  if(key==='bug'){startRival(card);return}
+  if(key==='bug'){
+   if(f.main&&card.index===mainFeedStories.length&&!hammer)return;
+   startRival(card);return
+  }
   f.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
   level.tipTime=0;dispatch('feed-event',{card:card.index,key});
   if(key==='express'||key==='duelist')crossings.prepare(f.event,card);
-  if(key==='relay')f.event.lane=deliveryOrder[card.index][0];
+  if(key==='relay')f.event.lane=f.main?1:deliveryOrder[card.index][0];
   if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-Math.floor(f.cleared/8)*.014});
-  if(key==='catch')Object.assign(f.event,{target:-.31,fall:0});
+  if(key==='catch')Object.assign(f.event,{target:f.main?catLanes[0]:-.31,fall:0});
   if(key==='signal')Object.assign(f.event,{target:player.x>card.x?-.30:.30,remaining:1,red:false,amber:false});
   if(key==='intercept')Object.assign(f.event,{side:-1,bolt:card.x-card.w*.59});
   if(key==='landing')f.event.target=player.x>card.x?-.29:.29;
@@ -115,6 +158,8 @@ function feedLanding(card,hammer){
 }
 function feedHint(){
  const f=level.feed,e=f.event,story=currentStory(f);
+ if(f.depart)return '二段跳 · 跳起后在空中再按一次空格，落到试驾链接';
+ if(f.main&&!e&&story?.rival===20&&player.on==='card12')return '[下劈] 跳起后按 S + J，打开置顶封印';
  if(!story)return '';
  if(e?.key==='bug')return rivals.hintText();
  if(!e||player.on&&player.on!==('card'+story.index)){
@@ -123,7 +168,8 @@ function feedHint(){
  }
  const tally='　'+e.count+' / '+e.goal;
  switch(e.key){
-  case 'catch':return '[左右移动] 站在绿标下接住碎片'+tally;
+  case 'raccoon':return '[点击洗手间门 / E] 看看里面是谁';
+  case 'catch':return (f.main?'[左右移动] 站在绿标下接猫梗图':'[左右移动] 站在绿标下接住碎片')+tally;
   case 'signal':
    if(e.foul)return '[闯红灯] 扣 1 秒，等下次绿灯';
    if(e.red)return e.crossed?'[红灯] 在框内停到灯灭':'[红灯] 原地停住，等下次绿灯';
@@ -145,6 +191,7 @@ function feedHint(){
 function updateFeedClock(){
  const f=level.feed;
  if(f.flash)f.flash--;
+ if(f.main)return true;
  f.timeLeft--;
  if(f.timeLeft<=0){
   f.lost=true;f.timeout=true;level.finished=true;clearInput();tone(320,65,.44);return false
@@ -170,10 +217,13 @@ function tickEvent(){
  if(e.warning)e.warning--;
  if(e.glow)e.glow--;
  switch(e.key){
+  case 'raccoon':
+   if(e.playing&&clock-e.playing>=175)credit(e);
+   break;
   case 'catch':{
-   const period=tier===2?52:64;
+   const period=f.main?66:tier===2?52:64;
    const phase=(e.age-1)%period;
-   e.target=[-.31,.28,-.12,.33][e.count];
+   e.target=(f.main?catLanes:[-.31,.28,-.12,.33])[e.count];
    e.fall=phase/(period-1);
    if(phase===period-1){
     if(on&&Math.abs(here-e.target)<=.13)credit(e);
@@ -197,7 +247,7 @@ function tickEvent(){
     if(phase===132)tone(320,130,.15);
     if(!e.foul&&((on&&Math.abs(player.vx)>.1)||(e.crossed&&!on))){
      e.foul=true;e.crossed=false;
-     f.timeLeft=Math.max(1,f.timeLeft-60);tone(240,90,.18)
+     if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-60);tone(240,90,.18)
     }
     if(!inside)e.crossed=false;
     if(phase===191&&e.crossed&&!e.foul){e.nextSide=true;credit(e)}
@@ -236,9 +286,10 @@ function tickEvent(){
    }
    break;
   case 'relay':
-   e.lane=deliveryOrder[card.index][e.count];
+  const order=f.main?[1]:deliveryOrder[card.index];
+  e.lane=order[e.count];
    if(hit){
-    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[card.index][e.count]}
+    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=order[e.count]}
     else e.warning=24;
    }
    break;
@@ -284,7 +335,7 @@ function tickEvent(){
       (prev-here)*sign<=.03&&(e.sweep-here)*sign>=-.03){
     e.checked=true;
     if(e.jumped&&player.y<card.y-18*layout.scale){e.good=true;credit(e)}
-    else if(on){e.warning=35;f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
+    else if(on){e.warning=35;if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
    }
    break;
   }

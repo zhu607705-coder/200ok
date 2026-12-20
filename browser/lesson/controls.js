@@ -13,14 +13,16 @@ function openReport(){
  else location.assign(location.protocol==='file:'?'prologue.html#hotrank':'./#hotrank');
 }
 function retryOrRead(){
- if(level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
+ if(!level.feed.main&&level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
  if(level.feed.finale!==undefined){
+  if(level.feed.main)return;
   if(clock-level.feed.finale<16)return;
   if(embedded&&lessonHost.toRank){lessonHost.finish(true);return}
  }
  if(level.feed.lost)startFeed(true,level.feed.checkpoint);else openReport();
 }
 function replay(){
+ if(level.feed?.main){startFeed(true,level.feed.checkpoint,true);return}
  if(level.feed){openReport();return;}
  if(level.stage!=='reflow')startFeed(true);
 }
@@ -50,12 +52,20 @@ function action(key,aimFace,aimUp=false){
  if(L.stage==='reflow'||L.stage==='airdrop')return;
  if(L.finished){retryOrRead();return}
  if(lockedInTrain()){L.feed.event.warning=18;return}
- if(key==='confirm'){confirmLink();return}
+ if(key==='confirm'){
+  if(feedFeature())return;
+  confirmLink();return
+ }
  if(key==='down'&&p.on&&p.on!=='floor'){
   if(L.stage==='links'||L.feed)drop();
   return
  }
  if(key==='jump'){
+  if(L.feed?.depart?.jump&&!p.on&&!p.coyote){
+   L.feed.depart.jump=false;lift(geometry().step*1.04,19);
+   tone(420,700,.09);burst(p.x,p.y,'#b088ed',8);
+   return
+  }
   if(held('down')&&p.on&&p.on!=='floor')drop();
   else p.jumpBuffer=7
  }
@@ -90,7 +100,7 @@ function navAction(x,y){
   else if(x>=tx+tw&&x<tx+tw*2&&unlocked)replay();
  }else if(Math.abs(y-dy)<19){
   const i=Math.round((x-layout.refreshX)/step)+2;
-  if(i===2){if(level.feed)startFeed(true);else reset()}
+  if(i===2){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
   else if(i===0&&level.feed)reset();
   else if(unlocked&&(i===1||x>=address&&x<address+aw))replay();
  }
@@ -117,6 +127,7 @@ listen(canvas,'pointerdown',e=>{
  if(navAction(x,y))return;
  if(level.stage==='approach'&&inRect(x,y,challengeButton())){swarmStart();return}
  if(level.finished){retryOrRead();return}
+ if(feedFeature(x,y))return;
  if(lockedInTrain()){level.feed.event.warning=18;return}
  if(layout.touch&&thumb.start(e)){canvas.setPointerCapture(e.pointerId);return}
  if(layout.touch&&y>layout.floor){action('jump');return}
@@ -137,11 +148,13 @@ listen(canvas,'pointermove',e=>{
  shots.point(e);
  if(thumb.move(e)||shots.move(e))return;
  const x=e.offsetX,y=e.offsetY,{tx,tw,step,h,dy,x:address,aw}=toolbar();
+ if(level.feed?.main)canvas.title=feedPhotoCredit(x,y);
  const nav=Math.round((x-layout.refreshX)/step)+2;
  const action=y<h?((level.feed&&x>=tx&&x<tx+tw)||(unlocked&&x>=tx+tw&&x<tx+2*tw)):
    y<layout.shell?(incognito.allowed()&&inRect(x,y,incognito.button())||Math.abs(y-dy)<19&&
      (nav===2||nav===0&&level.feed||unlocked&&(nav===1||x>=address&&x<address+aw))):
-   ((level.stage==='approach'&&inRect(x,y,challengeButton()))||overLink(x,y)||level.finished);
+   ((level.stage==='approach'&&inRect(x,y,challengeButton()))||overLink(x,y)||level.finished||
+    (!!level.feed?.main&&level.feed.event?.key==='raccoon'));
  browserPointer.set(canvas,action?'link':'arrow');
 });
 let last=0,carry=0,manual=false;
@@ -158,8 +171,14 @@ function simulate(ms){
   }
   if(player.on!=='link1')wasOnLink=false;
   tick();carry-=dt;
-  const finale=level.feed?.finale;
+  const f=level.feed,finale=f?.finale;
+  if(embedded&&f?.depart?.ready){
+   saveMainCheckpoint(0);
+   lessonHost.finish(true);
+   return
+  }
   if(embedded&&lessonHost.toRank&&finale!==undefined&&clock-finale>=rivals.finaleFrames()){
+   if(f.main){if(!f.depart)startFeedDeparture();continue}
    lessonHost.finish(true);
    return;
   }

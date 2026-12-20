@@ -345,7 +345,11 @@ function tick(){
  tickFx();
  shots.tick();
  if(L.stage==='reflow'){
-   if(L.age>=48)startFeed();
+   if(L.age>=48){
+    const main=typeof lessonHost!=='undefined'&&lessonHost.main;
+    const checkpoint=main?loadMainCheckpoint():0;
+    startFeed(checkpoint>0,checkpoint,main);
+   }
  }
  else if(L.stage==='airdrop')airdrop();
  else if(!L.finished){

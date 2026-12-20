@@ -29,7 +29,7 @@ const rivals=(()=>{
   tone(105,690,.35);tone(830,88,.24,.32);
  }
  function spawn(i){
-  startFeed(true,i-1);
+  startFeed(true,i-1,false);
   const f=level.feed,card=f.platforms[i];
   Object.assign(player,{x:card.x-card.w*.18,y:card.y,on:card.id});
   f.scroll=layout.floor-player.y-(layout.floor-layout.shell)*.29;
@@ -50,15 +50,15 @@ const rivals=(()=>{
   b.next=b.floor+Math.sign(target-b.floor);
   const dest=f.platforms[b.next];
   const farSide=player.x>dest.x?-1:1;
-  b.arrive=farSide*(b.index===12?.29:.32);
+  b.arrive=farSide*(b.kind===12?.29:.32);
   b.dir=Math.sign(dest.x+dest.w*b.arrive-b.x)||b.dir;
   b.fx.length=0;b.away=0;b.reward=b.block=0;
-  phase(b,'pursue',b.index===12?24:b.index===20?34:29);
+  phase(b,'pursue',b.kind===12?24:b.kind===20?34:29);
   tone(185,520,.14)
  }
  function chasePoint(b,u){
   const cards=level.feed.platforms,from=cards[b.floor],to=cards[b.next];
-  const arc=geometry().step*(b.index===12?.42:b.index===20?.94:.7);
+  const arc=geometry().step*(b.kind===12?.42:b.kind===20?.94:.7);
   return {x:lerp(from.x+from.w*b.lane,to.x+to.w*b.arrive,smooth(u)),
    y:lerp(from.y,to.y,u)-arc*4*u*(1-u)}
  }
@@ -68,7 +68,7 @@ const rivals=(()=>{
   b.floor=b.next;b.next=null;b.lane=b.arrive;b.hops++;
   const target=level.feed.platforms.find(t=>t.id===player.on);
   if(target&&target.index!==b.floor){startChase(b,target.index);return}
-  burst(b.x,b.y,roster[b.index].color,8);
+  burst(b.x,b.y,roster[b.kind].color,8);
   warn(b,true);
  }
  function warn(b,closing=false){
@@ -76,7 +76,7 @@ const rivals=(()=>{
   b.from=b.lane;
   const card=level.feed.platforms[b.floor];
   // A stomp locks onto the player when the warning appears.
-  b.to=b.index===20?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
+  b.to=b.kind===20?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
   b.dir=Math.sign(b.to-b.lane)||b.dir||1;
   b.tagged=false;b.block=0;
   phase(b,'tell',tempo(b).tell-(closing?7:0));tone(249,600,.24)
@@ -99,16 +99,16 @@ const rivals=(()=>{
   shots.emit(plunge?'bounce':parry?'parry':'hit',b.x,b.y-24*layout.scale,player.bladeFace||player.face,angle);
   level.stop=parry?.087:.043;
   if(parry){b.parries++;player.inv=Math.max(player.inv,12);b.reward=30;}
-  crack(b,parry?10:6,roster[b.index].color);
+  crack(b,parry?10:6,roster[b.kind].color);
   if(!b.hp){
-   phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.index].color);
+   phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.kind].color);
    tone(310,1330,.48,.07);tone(1130,1590,.17,.49);return
   }
-  if(b.index===20&&!b.rage&&b.hp<=b.max/2){
+  if(b.kind===20&&!b.rage&&b.hp<=b.max/2){
    b.rage=true;phase(b,'rage',62);crack(b,11,'#ec233e');
    tone(98,50,.5);tone(200,70,.4,.18);return
   }
-  if(b.index===12&&b.hp===2&&!b.alt){
+  if(b.kind===12&&b.hp===2&&!b.alt){
    b.alt=true;phase(b,'swap',35);b.from=b.lane;return
   }
   if(b.hits>=2)recover(b);
@@ -134,7 +134,12 @@ const rivals=(()=>{
   if(b.phase==='return'){
    if(end){
     f.remain--;
-    const bonus=b.index===20?5:3;
+    if(f.main){
+     if(b.kind===20)detonate();
+     else finishBeat();
+     return
+    }
+    const bonus=b.kind===20?5:3;
     f.timeLeft=Math.min(feedLimit,f.timeLeft+bonus*60);
     f.reclaim={index:b.index,rage:b.rage,start:clock,bonus};
     finishBeat();hint('热榜夺回！　+'+bonus+' 秒',78)
@@ -143,16 +148,19 @@ const rivals=(()=>{
   }
   if(['enter','rage','recover'].includes(b.phase)){
    if(end){
-    if(target&&target.index!==b.floor)startChase(b,target.index);
+    if(f.main&&b.kind===12&&b.phase==='enter'){b.from=b.lane;phase(b,'swap',42)}
+    else if(target&&target.index!==b.floor)startChase(b,target.index);
     else warn(b)
    }
    return
   }
   if(b.phase==='swap'){
-   b.lane=b.from*Math.cos(Math.PI*u);sync();if(end)warn(b);return
+   b.lane=b.from*Math.cos(Math.PI*u);sync();
+   if(end){if(f.main)stun(b);else warn(b)}
+   return
   }
   if(b.phase==='tell'&&end){
-   phase(b,b.index===20?'leap':'rush',b.index===20?(b.rage?24:33):24);
+   phase(b,b.kind===20?'leap':'rush',b.kind===20?(b.rage?24:33):24);
    tone(640,91,.25);return
   }
   if(b.phase==='leap'){
@@ -171,7 +179,7 @@ const rivals=(()=>{
   const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=(rising?-94:-12)*s&&dy<=(rising?9:49)*s;
   const reach=d=>rising?Math.abs(d)<40*s:Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
   const blade=swing&&reach(dx);
-  const mirror=b.index===12,clone=card.x-b.lane*card.w;
+  const mirror=b.kind===12,clone=card.x-b.lane*card.w;
   const dive=p.dive&&p.vy>0&&dy>0&&dy<50*s&&Math.abs(dx)<28*s;
   // A pogo on a stunned rival never restarts its damage window.
   if(dive&&!b.hurt&&!b.tagged&&b.phase!=='tell'){
@@ -206,16 +214,21 @@ const rivals=(()=>{
  }
  function hintText(){
   const b=active(),touch=layout.touch;
+  if(level.feed.main&&b.phase==='tell'){
+   if(b.kind===4)return '[落客提示弹窗] 跳过冲来的挡板，落地挥刀';
+   if(b.kind===12)return '[双城连线] 青眼的是原画面，锁定它再出刀';
+   return '[榜首循环推荐] 跳过重复推送，趁停顿反击'
+  }
   switch(b.phase){
    case 'pursue':return '[跨层追击] 看落点，准备跳跃或迎击';
    case 'recover':return b.tagged?'[受击] 下轮跳过攻击才能破防':'[回防] 拉开距离，准备迎击';
-   case 'enter':return '[热榜失控] '+roster[b.index].name+' 正在入侵';
+   case 'enter':return '[热榜失控] '+roster[b.kind].name+' 正在入侵';
    case 'return':return '[破防] 推送已被打回热榜';
    case 'rage':return '[暴走] 下一次重踏会加速';
    case 'swap':return '[交换] 看清青色眼睛的位置';
-   case 'open':return b.index===12?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(2-b.hits)+' 击';
+   case 'open':return b.kind===12?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(level.feed.main?Math.min(b.hp,2-b.hits):2-b.hits)+' 击';
    case 'leap':case 'shock':return '[震波] 跳起躲避，或迎着红浪挥剑';
-   default:return b.index===20?'[重踏] 远离落点，跳过震波':'['+roster[b.index].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
+   default:return b.kind===20?'[重踏] 远离落点，跳过震波':'['+roster[b.kind].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
   }
  }
  // Pixel silhouettes with type as armour, limbs and facial features.
@@ -298,7 +311,7 @@ const rivals=(()=>{
   if(!b)return false;
   const promoted=b.rage&&story.index===17;
   if(!promoted&&story.index!==b.index)return false;
-  const r=roster[b.index],bg=promoted?'#a30627':r.color;
+  const r=roster[b.kind],bg=promoted?'#a30627':r.color;
   box(x+5,mid-row*.44,side-10,row*.88,6,bg);
   label(promoted?'1':'爆',x+23,mid,15,'#fff4a6','center',900);
   label(promoted?'榜首被劫持':b.phase==='return'?'正在恢复':r.name+'  ·  '+(b.phase==='open'?'破防中':'入侵中'),x+43,mid,14,WHITE,'left',800);
@@ -317,10 +330,34 @@ const rivals=(()=>{
   }
   if(!b)return;
   const card=f.platforms[b.floor],s=layout.scale,k=Math.min(s*1.12,card.w/174);
-  const u=sat(b.age/b.frames),r=roster[b.index],origin=rankPoint(b);
+  const u=sat(b.age/b.frames),r=roster[b.kind],origin=rankPoint(b);
   const x=b.x,y=b.y+f.scroll,left=card.x-card.w/2;
-  const enter=b.phase==='enter',out=b.phase==='return',moth=b.index===12,boss=b.index===20;
+  const enter=b.phase==='enter',out=b.phase==='return',moth=b.kind===12,boss=b.kind===20;
   c.save();c.beginPath();c.rect(0,feedHead(),W,layout.floor-feedHead());c.clip();
+  if(f.main){
+   if(b.kind===4){
+    const title='落客区 · 拥抱限时';
+    const width=Math.min(card.w*.66,152),px=clamp(x-width/2,left,left+card.w-width),py=y-41*k;
+    box(px,py,width,29*k,3,'#27496c','#6c92b6',1.3);
+    label(title,px+9,py+14*k,11*k,'#eef7fd','left',650,sans,width*.64);
+    label('03:00',px+width-8,py+14*k,12*k,'#ffe69f','right',780,mono);
+   }else if(b.kind===12){
+    const radius=Math.min(card.w*.13,37*k);
+    for(const shift of [-1,1]){
+     const px=card.x+shift*card.w*.24,py=y-33*k;
+     dot(px,py,radius,'#272449');dot(px,py,radius-3,'#8a80bf');
+     for(const q of [-1,0,1])line(px-radius*.58,py+q*radius*.28,px+radius*.58,py+q*radius*.28,'#b8b0dc',1);
+     label(shift<0?'纽约':'都柏林',px,y-8*k,9*k,WHITE,'center',700);
+    }
+   }else{
+    const cy=y-25*k;
+    for(const [i,imitated] of ['小猫舔脚…','小猫舔脚…','小猫舔脚…'].entries()){
+     const width=card.w*.27,px=left+i*(card.w-width)*.5;
+     box(px+2,cy,width,19*k,1,'#fbebe3','#e06b55',1);
+     label(imitated,px+width*.5,cy+9*k,10*k,'#a84537','center',700);
+    }
+   }
+  }
   const open=b.phase==='open';
   const hue=open?'#009882':r.color;
   if(b.phase==='pursue'){
@@ -333,9 +370,9 @@ const rivals=(()=>{
    }
    if(!pauseMotion())for(let j=3;j>0;j--){
     const q=chasePoint(b,Math.max(0,u-j*.07));
-    c.globalAlpha=.17;sprite(b.index,q.x,q.y+f.scroll,k,b.dir,'leap')
+    c.globalAlpha=.17;sprite(b.kind,q.x,q.y+f.scroll,k,b.dir,'leap')
    }
-   c.globalAlpha=1;sprite(b.index,x,y,k,b.dir,'leap',false,false,b.rage);
+   c.globalAlpha=1;sprite(b.kind,x,y,k,b.dir,'leap',false,false,b.rage);
    const cx=clamp(mark.x,68,W-68),cy=clamp(py-88*k,feedHead()+17,layout.floor-16);
    box(cx-47,cy-12,94,24,5,'#28172c');
    label('追击 · 第 '+b.next+' 层',cx,cy,12,WHITE,'center',700);
@@ -355,7 +392,7 @@ const rivals=(()=>{
     at(px,py,.72+Math.sin(Math.PI*u)*.55,()=>{
      c.rotate(-.2);box(-32,-24,64,48,7,r.color);label('爆',0,0,32,WHITE,'center',950)
     })
-   }else sprite(b.index,px,py+28*k,k*(.45+.55*u),b.dir);
+   }else sprite(b.kind,px,py+28*k,k*(.45+.55*u),b.dir);
   }else{
    if(b.phase==='rage'){
     const wave=Math.sin(Math.PI*u);
@@ -400,7 +437,7 @@ const rivals=(()=>{
    }
    if(moth)sprite(12,card.x-b.lane*card.w,y,k,-b.dir,b.phase,true);
    if(rush)for(let j=3;j>=1;j--){
-    c.globalAlpha=.15;sprite(b.index,x-b.dir*j*16*k,y,k,b.dir,b.phase);c.globalAlpha=1
+    c.globalAlpha=.15;sprite(b.kind,x-b.dir*j*16*k,y,k,b.dir,b.phase);c.globalAlpha=1
    }
    const py=y-(b.phase==='leap'?Math.sin(u*Math.PI)*110*k:0);
    c.save();c.translate(x+(b.shake?Math.sin(clock*5)*b.shake*.55:0),py);
@@ -410,7 +447,7 @@ const rivals=(()=>{
      label('#',Math.cos(a)*80*k,-30*k+Math.sin(a)*68*k,16,feedRed,'center',900)
     }
    }
-   sprite(b.index,0,0,k,b.dir,b.phase,false,b.flash>0,b.rage);
+   sprite(b.kind,0,0,k,b.dir,b.phase,false,b.flash>0,b.rage);
    const w=b.max*12,top=-(boss?90:moth?79:67)*k;
    for(let i=0;i<b.max;i++)box(i*12-w/2,top,10,5,1,i<b.hp?hue:'#c5c9d1');
    c.restore()
@@ -481,7 +518,7 @@ const rivals=(()=>{
    c.rotate(-.076);
    path('M-186 -42H201L179 39H-201Z','#de1734');
    label(embedded&&lessonHost.toRank?'置 顶 解 除':'热 榜 夺 回',0,-3,46,WHITE,'center',950);
-   label(embedded&&lessonHost.toRank?'24 / 24  ·  热榜仍在异常推送':'24  /  24     ·     200 OK',0,66,16,WHITE,'center',800,mono)
+   label(f.main?'12 / 12  ·  二段跳已解锁':embedded&&lessonHost.toRank?'24 / 24  ·  热榜仍在异常推送':'24  /  24     ·     200 OK',0,66,16,WHITE,'center',800,mono)
   });
   c.restore();return true
  }

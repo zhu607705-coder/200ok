@@ -1,8 +1,7 @@
 // Test story progression without a level picker or changing scene state.
 const {chromium}=require('playwright');
-const climb=require('./waterfall.cjs');
-const runHotRank=require('./hotrank.cjs');
-const runEcho=require('./echo.cjs');
+const climbMain=require('./toutiao-main.cjs');
+const finishCoupon=require('./coupon.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
 (async()=>{
@@ -17,25 +16,22 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   assert.equal((await step(0)).page,'google-new-tab');
   // The full game opens on Google. Start the uninterrupted station replay at Toutiao.
   await p.goto(url+'#level1');
-  await climb(p,1280,720,true);
+  await climbMain(p,1280,720,false);
   await p.waitForSelector('#run-hud');
-  const names=['今日头条','懂车帝','豆包','抖音'];
-  for(const [i,name] of names.entries()){
+  const names=['懂车帝','抖音'];
+  for(const [offset,name] of names.entries()){
+    const i=offset===0?1:3;
     let s=await step(1);
     console.log('entry',s.page,s.station,s.player.on);
     assert.equal(s.page,name);
     assert.equal(s.station,i+1);
-    if(i===0)assert.equal(s.player.on,'left-step');
-    else if(i===2)assert.equal(s.player.on,'reply');
-    else assert.match(s.player.on,/search/);
+    assert.match(s.player.on,/search/);
     assert.equal(await p.locator('.run-tab').count(),i+1);
     await p.keyboard.press('9');assert.equal((await step(1)).station,i+1);
     if(process.env.SHOTS){
       await p.waitForTimeout(170);await step(1);
       await p.screenshot({path:path.join(process.env.SHOTS,'story-'+i+'.png')});
     }
-    if(i===0){await runHotRank(p);continue}
-    if(i===2){await runEcho(p);continue}
     if(i===3)break;
     if(i===1){
       const click=async id=>{
@@ -67,6 +63,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       assert.equal(frames.size,30);
       await click('rotate');assert(!s.scene.rotating);
       await drag(-119);assert.equal(s.scene.frame,0);
+      await click('trim-1');assert.equal(s.scene.model,'小米 SU7 四驱 Max 版');
       console.log('SU7',frames.size,'angles, all paints, drag and orbit OK');
     }
     for(let j=0;j<8&&s.player.y<610;j++){
@@ -91,9 +88,8 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     const inFlight=await step(700);
     assert.equal(inFlight.outro.shot,'jump');
     assert.equal(await p.locator('.run-modal:visible').count(),0);
-    const desk=await step(5100);
-    assert.equal(desk.station,3);assert.equal(desk.scene.testDrive.interval,83);
-    assert.equal(desk.phase,'ready');assert(!desk.outro);
+    await finishCoupon(p,'left','小米 SU7 四驱 Max 版');
+    await p.getByRole('button',{name:'继续浏览'}).click();
   }
   assert.deepEqual(errors,[]);
  }finally{await b.close()}
