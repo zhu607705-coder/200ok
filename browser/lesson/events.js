@@ -1,39 +1,33 @@
 'use strict';
 // Ordered story beats. One clear opens exactly one new collision surface.
 // Durations are simulation frames (60 Hz), independent of drawing speed.
+// Last two fields: independent time in seconds and optional preview hash.
 const feedStories=[
- ['城市','末班地铁，为一位乘客多等了十秒','train',600,1],
- ['科技','是谁把同一条热搜推了三次？','repeat',3,2],
- ['生活','今天的风，把伞吹到了隔壁街','wind',240,3],
- ['热榜','弹窗钳从热榜里爬了出来','bug',3,4],
- ['数码','旧电脑又多撑了一个春天','pulse',3,5],
- ['文化','图书馆里，一本书旅行了十年','relay',4,6],
- ['交通','三列末班车，接连驶过站台','express',3,1],
- ['追踪','第一层推送下面，还藏着一条','dive',2,2],
- ['快讯','三条现场线索从天而降','catch',3,3],
- ['交通','红灯停，绿灯过街','signal',2,5],
- ['教育','接力送书，五位读者签收','relay',5,6],
- ['热榜','复写蛾复制了自己的影子','bug',4,4],
- ['体育','四刀攻防，哪一招是虚晃？','duelist',4,1],
- ['演出','跳进舞台上的两束追光','landing',2,2],
- ['数码','旧硬盘里，三层文件被加密','dive',3,5],
- ['追踪','还原断电前最后四次心跳','pulse',4,5],
- ['现场','舞台侧风加剧，追光灯偏离','wind',330,3],
- ['视频','拦截两侧飞来的干扰信号','intercept',3,6],
- ['现场','四波人潮涌向剧场出口','hurdle',4,1],
- ['热榜','吞榜兽要霸占第一名','bug',6,4],
- ['音乐','在第四声鼓点后，灯光恢复','pulse',4,5],
- ['视频','接住四帧遗失的画面','catch',4,2],
- ['追踪','拦截最后四道异常信号','intercept',4,6],
- ['置顶','击碎封印，修复置顶信息','pin',1,2]
-].map(([category,title,key,goal,art],i)=>({category,title,key,goal,art,index:i+1}));
-// Different book routes, reproducible on restart.
-const deliveryOrder={6:[0,2,1,0],11:[2,1,0,2,1]};
+ ['城市','末班地铁，为一位乘客多等了三秒','train',180,1,10],
+ ['科技','是谁把同一条热搜推了三次？','repeat',3,2,12],
+ ['生活','今天的风，把伞吹到了隔壁街','wind',180,3,13],
+ ['热榜','弹窗钳从热榜里爬了出来','bug',3,4,20, 'claw'],
+ ['文化','图书馆里，一本书旅行了十年','relay',4,6,15, 'relay'],
+ ['交通','三列末班车，接连驶过站台','express',3,1,16, 'express'],
+ ['追踪','第一层推送下面，还藏着一条','dive',1,2,9],
+ ['快讯','三条现场线索从天而降','catch',3,3,13, 'catch'],
+ ['交通','红灯停，绿灯过街','signal',2,5,18, 'signal'],
+ ['热榜','复写蛾复制了自己的影子','bug',4,4,23, 'mirror'],
+ ['体育','四刀攻防，哪一招是虚晃？','duelist',4,1,19, 'feint'],
+ ['追踪','还原断电前最后四次心跳','pulse',4,5,17, 'heartbeat'],
+ ['演出','跳进舞台上的追光','landing',1,2,10, 'landing'],
+ ['现场','两波人潮涌向剧场出口','hurdle',2,1,12],
+ ['视频','接住四帧遗失的画面','catch',4,2,15],
+ ['热榜','吞榜兽要霸占第一名','bug',6,4,28, 'king'],
+ ['追踪','拦截最后四道异常信号','intercept',4,6,17, 'intercept'],
+ ['置顶','击碎封印，修复置顶信息','pin',1,2,9, 'finalhit'],
+].map(([category,title,key,goal,art,seconds,preview],i)=>({category,title,key,goal,art,seconds,preview,index:i+1}));
+const deliveryOrder=[0,2,1,0];
 const pulseCenters=[.37,.69,.27,.57];
 const crossingRadius=.13;
-const feedLimit=180*60;
-const feedCount=feedStories.length;
-const retryFrames=completed=>Math.round(feedLimit*(feedCount-completed)/feedCount);
+const feedCount=feedStories.length,chapterSize=6;
+const cardFrames=completed=>feedStories[completed].seconds*60;
+const chapter=cleared=>Math.floor(Math.min(cleared,feedCount-1)/chapterSize);
 const clockText=frames=>{
  const sec=Math.ceil(Math.max(0,frames)/60);
  return [Math.floor(sec/60),sec%60].map(v=>String(v).padStart(2,'0')).join(':')
@@ -58,10 +52,11 @@ function finishBeat(){
  if(f.cleared===feedCount){
   level.finished=true;clearInput();dispatch('feed-cleared');return;
  }
- if(f.cleared%8===0){
-  f.checkpoint=f.cleared;
+ f.checkpoint=f.cleared;
+ f.timeLeft=f.limit=cardFrames(f.cleared);
+ if(f.cleared%chapterSize===0){
   player.hp=5;
-  hint('已保存进度，生命值回满',90)
+  hint('本段完成，生命值回满',90)
  }else hint('已完成 '+f.cleared+' / '+feedCount+'　下一条 '+(f.platforms[f.cleared+1].x>card.x?'↗':'↖'),48);
 }
 function credit(e){
@@ -88,8 +83,8 @@ function feedLanding(card,hammer){
   f.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
   level.tipTime=0;dispatch('feed-event',{card:card.index,key});
   if(key==='express'||key==='duelist')crossings.prepare(f.event,card);
-  if(key==='relay')f.event.lane=deliveryOrder[card.index][0];
-  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-Math.floor(f.cleared/8)*.014});
+  if(key==='relay')f.event.lane=deliveryOrder[0];
+  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-chapter(f.cleared)*.014});
   if(key==='catch')Object.assign(f.event,{target:-.31,fall:0});
   if(key==='signal')Object.assign(f.event,{target:player.x>card.x?-.30:.30,remaining:1,red:false,amber:false});
   if(key==='intercept')Object.assign(f.event,{side:-1,bolt:card.x-card.w*.59});
@@ -126,9 +121,9 @@ function feedHint(){
   case 'catch':return '[左右移动] 站在绿标下接住碎片'+tally;
   case 'signal':
    if(e.foul)return '[闯红灯] 扣 1 秒，等下次绿灯';
-   if(e.red)return e.crossed?'[红灯] 在框内停到灯灭':'[红灯] 原地停住，等下次绿灯';
+   if(e.red)return '[红灯] 保持静止，不要动';
    if(e.amber)return '[黄灯] 松开方向，准备停下';
-   return e.crossed?'[已到位] 站稳，等红灯结束':'[绿灯] 沿斑马线走到旗子处';
+   return '[绿灯] 走进旗区，黄灯时收步';
   case 'landing':return '[定点跳跃] 落进金色追光内'+tally;
   case 'intercept':return '[挥刀] 迎着红色信号，在蓝区拦截'+tally;
   case 'train':return '[车门锁定] 禁止移动，等末班车发车';
@@ -150,13 +145,49 @@ function updateFeedClock(){
   f.lost=true;f.timeout=true;level.finished=true;clearInput();tone(320,65,.44);return false
  }
  const seconds=f.timeLeft/60;
- if(seconds===60||seconds===30||seconds===10){
-  tone(630,870,.12);tone(850,1120,.14,.14);
-  dispatch('refresh-warning',{seconds})
- }else if(seconds<30&&f.timeLeft%(seconds<=10?30:60)===0){
-  tone(seconds<=10?840:580,305,.085,0,seconds<=10?.08:.046);
- }
+ if(seconds===5||seconds===3)dispatch('refresh-warning',{seconds});
+ if(seconds<=3&&f.timeLeft%60===0)tone(720,305,.085,0,.05);
  return true
+}
+const amberFrames=48,redFrames=60;
+function redSignal(){
+ const e=level?.feed?.event;
+ return e?.key==='signal'&&e.red&&!level.finished;
+}
+function foulSignal(){
+ const f=level.feed,e=f.event;
+ if(e.foul)return;
+ e.foul=true;e.crossed=false;
+ f.timeLeft=Math.max(1,f.timeLeft-60);tone(240,90,.18);
+}
+function crossingStep(e,on,here){
+ const inside=on&&Math.abs(here-e.target)<=crossingRadius;
+ if(!e.red&&!e.amber){
+  // The player reaching the flag, not a clock, triggers amber.
+  if(inside){
+   e.amber=true;e.left=amberFrames;e.remaining=1;tone(550,440,.09);
+  }
+  return;
+ }
+ if(e.amber){
+  e.remaining=--e.left/amberFrames;
+  if(e.left)return;
+  e.amber=false;e.red=true;e.left=redFrames;e.remaining=1;
+  e.crossed=inside;e.stopTime=gameTime;
+  tone(320,130,.15);
+  if(!on||player.vx||player.vy||Math.abs(player.push)>.001||player.swing||player.jumpBuffer||shots.state().held)foulSignal();
+  queued=null;shots.stop();shots.cancelPose();
+  return;
+ }
+ if(!inside)e.crossed=false;
+ if(!on||held('left')||held('right')||held('up')||held('down'))foulSignal();
+ e.remaining=--e.left/redFrames;
+ if(e.left)return;
+ const passed=e.crossed&&!e.foul;
+ e.red=e.crossed=e.foul=false;e.remaining=1;
+ if(passed||inside)e.target*=-1;
+ if(passed)credit(e);
+ if(level.feed.event)tone(680,960,.12);
 }
 function tickEvent(){
  const f=level.feed,e=f.event;
@@ -165,7 +196,7 @@ function tickEvent(){
  const here=(player.x-card.x)/card.w;
  const hit=on&&player.swing>0&&level.slashId!==e.hit;
  if(player.swing)e.hit=level.slashId;
- const tier=Math.floor(f.cleared/8);
+ const tier=chapter(f.cleared);
  e.age++;
  if(e.warning)e.warning--;
  if(e.glow)e.glow--;
@@ -181,31 +212,7 @@ function tickEvent(){
    }
    break
   }
-  case 'signal':{
-   // Green for 1.6 s, amber for 0.6 s, red for 1 s.
-   const phase=(e.age-1)%192;
-   e.red=phase>=132;e.amber=phase>=96&&!e.red;
-   e.remaining=e.red?(192-phase)/60:e.amber?(132-phase)/36:(96-phase)/96;
-   const inside=on&&Math.abs(here-e.target)<=crossingRadius;
-   if(phase===0){
-    e.foul=e.crossed=false;
-    if(e.nextSide||inside){e.target=-e.target;e.nextSide=false}
-    tone(680,960,.12)
-   }
-   if(phase===96)tone(550,440,.09);
-   if(e.red){
-    if(phase===132)tone(320,130,.15);
-    if(!e.foul&&((on&&Math.abs(player.vx)>.1)||(e.crossed&&!on))){
-     e.foul=true;e.crossed=false;
-     f.timeLeft=Math.max(1,f.timeLeft-60);tone(240,90,.18)
-    }
-    if(!inside)e.crossed=false;
-    if(phase===191&&e.crossed&&!e.foul){e.nextSide=true;credit(e)}
-   }else if(!e.amber){
-    e.crossed=on&&Math.abs(here-e.target)<=crossingRadius;
-   }else if(!inside)e.crossed=false;
-   break
-  }
+  case 'signal':crossingStep(e,on,here);break;
   case 'intercept':{
    const period=tier===2?62:76,phase=(e.age-1)%period;
    e.side=e.count%2===0?-1:1;
@@ -236,9 +243,9 @@ function tickEvent(){
    }
    break;
   case 'relay':
-   e.lane=deliveryOrder[card.index][e.count];
+   e.lane=deliveryOrder[e.count];
    if(hit){
-    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[card.index][e.count]}
+    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[e.count]}
     else e.warning=24;
    }
    break;
@@ -264,7 +271,7 @@ function tickEvent(){
     if(Math.abs(e.marker-e.zone)<=e.radius){
      e.hitBeat=true;credit(e);
      if(f.event)e.zone=pulseCenters[e.count]
-    }else if(card.index===16&&!e.tried){
+    }else if(!e.tried){
      e.retry=18;e.tried=true;e.warning=0;e.marker=e.zone-e.radius;
      tone(300,620,.08);burst(player.x,player.y-22*layout.scale,'#ef9730',5)
     }else if(!e.glow){e.warning=24;tone(180,80,.08)}

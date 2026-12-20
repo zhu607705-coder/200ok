@@ -351,10 +351,14 @@ function tick(){
  else if(!L.finished){
   if(!L.feed)tickPlayer();
   else if(updateFeedClock()){
-   if(lockedInTrain())tickFeed();
+   if(redSignal()&&player.on==='card'+(L.feed.cleared+1)){
+    // Pin both feet. Discard queued actions instead of firing on green.
+    player.vx=player.vy=player.push=player.jumpBuffer=player.swing=0;
+    queued=null;tickFeed();
+   }else if(lockedInTrain())tickFeed();
    else tickPlayer()
   }
  }
  shots.observe();
- tabCursor.step(player,60)
+ if(!redSignal()||!player.on||L.feed.event.left===redFrames)tabCursor.step(player,60)
 }

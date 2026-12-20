@@ -32,7 +32,8 @@ async function climb(page,width,height,story=false){
  };
  await step(32);
  assert.equal(st.stage,'feed');await shot('arrival');
- for(let i=1;i<=24;i++){
+ const total=f.platforms.length-1;assert.equal(total,18);
+ for(let i=1;i<=total;i++){
   const c=f.platforms[i];
   const ambush=process.env.TEST_AMBUSH&&i===4;
   if(ambush){
@@ -46,27 +47,29 @@ async function climb(page,width,height,story=false){
    await step(38);
    await move(c.x,true);
   }
-  if(i===24){
+  assert.equal(f.checkpoint,i-1);
+  assert(f.timeLeft<=f.limit&&f.limit>0);
+  if(i===total){
    assert.equal(f.event.key,'pin');
    await k.press('Space');await step(18);await k.down('s');await k.press('j');await k.up('s');
    await step(42);await shot('smash');
-   assert.equal(f.cleared,24);assert(st.finished&&!f.lost);
+   assert.equal(f.cleared,total);assert(st.finished&&!f.lost);
    console.log('Cleared in',st.time,'seconds');
    await step(60);await shot('done');
    if(story){
     assert.equal(st.station,1);assert.equal(st.player.on,'left-step');
     assert.equal(st.scene.coreHp,15);
-   }else assert.equal(f.cleared,24);
+   }else assert.equal(f.cleared,total);
    return;
   }
   assert.equal(p.on,ambush?'card3':c.id,'missed '+i+' at '+p.x+' '+p.on);
   const key=f.event.key;
-  if((i===9||i===17)&&process.env.TEST_RETRY){
-   for(let n=0;n<3;n++)await step(3600);
+  if((i===7||i===13)&&process.env.TEST_RETRY){
+   const limit=f.limit;await step(f.timeLeft+1);
    assert(f.timeout&&st.finished);await shot('timeout'+i);
    await k.press('e');await step(1);
-   assert.equal(f.cleared,i-1);assert.equal(p.on,'card'+(i-1));assert.equal(f.timeLeft,(i===9?7200:3600)-1);assert(!f.timeout);
-   await move(c.x,true);assert.equal(f.event.key,i===9?'catch':'wind');
+   assert.equal(f.cleared,i-1);assert.equal(p.on,'card'+(i-1));assert.equal(f.timeLeft,limit-1);assert(!f.timeout);
+   await move(c.x,true);assert.equal(f.event.key,i===7?'dive':'landing');
   }
   if(i<10||['landing','intercept','signal','catch'].includes(key))await shot(key);
   let guard=0;
@@ -86,8 +89,8 @@ async function climb(page,width,height,story=false){
    }else if(key==='train'){
     const old=p.x;
     await k.down('d');await k.press('Space');await k.press('s');await attack(90);
-    await step(599-f.event.count);await k.up('d');
-    assert.equal(f.event.count,599);assert.equal(p.x,old);assert.equal(p.on,c.id);
+    await step(e.goal-1-f.event.count);await k.up('d');
+    assert.equal(f.event.count,e.goal-1);assert.equal(p.x,old);assert.equal(p.on,c.id);
     assert.equal(p.swing,0);await step(1);
    }else if(key==='repeat'){
     if(!e.count){await step(70);assert.equal(f.event.count,0)}
@@ -113,7 +116,7 @@ async function climb(page,width,height,story=false){
     }else if(b.phase==='open'){
      if(Math.abs(b.x-p.x)>42)await move(b.x-Math.sign(b.x-p.x)*28);
      await attack(b.x)
-    }else if(b.phase==='tell'&&b.frames-b.age<=5&&i!==20){
+    }else if(b.phase==='tell'&&b.frames-b.age<=5&&i!==16){
      await k.press('Space');await step(46);
     }else if(b.phase==='leap'&&b.frames-b.age<=5){
      await k.press('Space');await step(46)

@@ -6,12 +6,13 @@ const rivals=(()=>{
  const normal={tell:52,open:77},enraged={tell:36,open:66};
  const tempo=b=>b.rage?enraged:normal;
  const hitPlayer=from=>damage(from);
+ const preview=Object.fromEntries(feedStories.filter(s=>s.preview).map(s=>['#'+s.preview,s.index]));
+ const mirrorId=preview['#mirror'],kingId=preview['#king'];
  const roster={
-  4:{name:'弹窗钳',color:'#ed3b2a',light:'#ffbb43',move:'横冲'},
-  12:{name:'复写蛾',color:'#753bc7',light:'#d499ff',move:'镜像交叉'},
-  20:{name:'吞榜兽',color:'#c61039',light:'#ffae2e',move:'重踏'}
+  [preview['#claw']]:{name:'弹窗钳',color:'#ed3b2a',light:'#ffbb43',move:'横冲'},
+  [mirrorId]:{name:'复写蛾',color:'#753bc7',light:'#d499ff',move:'镜像交叉'},
+  [kingId]:{name:'吞榜兽',color:'#c61039',light:'#ffae2e',move:'重踏'}
  };
- const preview={'#relay':6,'#express':7,'#feint':13,'#heartbeat':16,'#catch':9,'#signal':10,'#landing':14,'#intercept':18,'#claw':4,'#mirror':12,'#king':20,'#finalhit':24};
  const active=()=>level?.feed?.event?.key==='bug'?level.feed.bugs.find(b=>b.index===level.feed.cleared+1):null;
  const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const pauseMotion=()=>lessMotion.matches;
@@ -50,15 +51,15 @@ const rivals=(()=>{
   b.next=b.floor+Math.sign(target-b.floor);
   const dest=f.platforms[b.next];
   const farSide=player.x>dest.x?-1:1;
-  b.arrive=farSide*(b.index===12?.29:.32);
+  b.arrive=farSide*(b.index===mirrorId?.29:.32);
   b.dir=Math.sign(dest.x+dest.w*b.arrive-b.x)||b.dir;
   b.fx.length=0;b.away=0;b.reward=b.block=0;
-  phase(b,'pursue',b.index===12?24:b.index===20?34:29);
+  phase(b,'pursue',b.index===mirrorId?24:b.index===kingId?34:29);
   tone(185,520,.14)
  }
  function chasePoint(b,u){
   const cards=level.feed.platforms,from=cards[b.floor],to=cards[b.next];
-  const arc=geometry().step*(b.index===12?.42:b.index===20?.94:.7);
+  const arc=geometry().step*(b.index===mirrorId?.42:b.index===kingId?.94:.7);
   return {x:lerp(from.x+from.w*b.lane,to.x+to.w*b.arrive,smooth(u)),
    y:lerp(from.y,to.y,u)-arc*4*u*(1-u)}
  }
@@ -76,7 +77,7 @@ const rivals=(()=>{
   b.from=b.lane;
   const card=level.feed.platforms[b.floor];
   // A stomp locks onto the player when the warning appears.
-  b.to=b.index===20?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
+  b.to=b.index===kingId?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
   b.dir=Math.sign(b.to-b.lane)||b.dir||1;
   b.tagged=false;b.block=0;
   phase(b,'tell',tempo(b).tell-(closing?7:0));tone(249,600,.24)
@@ -104,11 +105,11 @@ const rivals=(()=>{
    phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.index].color);
    tone(310,1330,.48,.07);tone(1130,1590,.17,.49);return
   }
-  if(b.index===20&&!b.rage&&b.hp<=b.max/2){
+  if(b.index===kingId&&!b.rage&&b.hp<=b.max/2){
    b.rage=true;phase(b,'rage',62);crack(b,11,'#ec233e');
    tone(98,50,.5);tone(200,70,.4,.18);return
   }
-  if(b.index===12&&b.hp===2&&!b.alt){
+  if(b.index===mirrorId&&b.hp===2&&!b.alt){
    b.alt=true;phase(b,'swap',35);b.from=b.lane;return
   }
   if(b.hits>=2)recover(b);
@@ -134,10 +135,8 @@ const rivals=(()=>{
   if(b.phase==='return'){
    if(end){
     f.remain--;
-    const bonus=b.index===20?5:3;
-    f.timeLeft=Math.min(feedLimit,f.timeLeft+bonus*60);
-    f.reclaim={index:b.index,rage:b.rage,start:clock,bonus};
-    finishBeat();hint('热榜夺回！　+'+bonus+' 秒',78)
+    f.reclaim={index:b.index,rage:b.rage,start:clock};
+    finishBeat();hint('热榜夺回！',60)
    }
    return
   }
@@ -152,7 +151,7 @@ const rivals=(()=>{
    b.lane=b.from*Math.cos(Math.PI*u);sync();if(end)warn(b);return
   }
   if(b.phase==='tell'&&end){
-   phase(b,b.index===20?'leap':'rush',b.index===20?(b.rage?24:33):24);
+   phase(b,b.index===kingId?'leap':'rush',b.index===kingId?(b.rage?24:33):24);
    tone(640,91,.25);return
   }
   if(b.phase==='leap'){
@@ -171,7 +170,7 @@ const rivals=(()=>{
   const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=(rising?-94:-12)*s&&dy<=(rising?9:49)*s;
   const reach=d=>rising?Math.abs(d)<40*s:Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
   const blade=swing&&reach(dx);
-  const mirror=b.index===12,clone=card.x-b.lane*card.w;
+  const mirror=b.index===mirrorId,clone=card.x-b.lane*card.w;
   const dive=p.dive&&p.vy>0&&dy>0&&dy<50*s&&Math.abs(dx)<28*s;
   // A pogo on a stunned rival never restarts its damage window.
   if(dive&&!b.hurt&&!b.tagged&&b.phase!=='tell'){
@@ -213,14 +212,14 @@ const rivals=(()=>{
    case 'return':return '[破防] 推送已被打回热榜';
    case 'rage':return '[暴走] 下一次重踏会加速';
    case 'swap':return '[交换] 看清青色眼睛的位置';
-   case 'open':return b.index===12?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(2-b.hits)+' 击';
+   case 'open':return b.index===mirrorId?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(2-b.hits)+' 击';
    case 'leap':case 'shock':return '[震波] 跳起躲避，或迎着红浪挥剑';
-   default:return b.index===20?'[重踏] 远离落点，跳过震波':'['+roster[b.index].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
+   default:return b.index===kingId?'[重踏] 远离落点，跳过震波':'['+roster[b.index].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
   }
  }
  // Pixel silhouettes with type as armour, limbs and facial features.
  function sprite(id,x,y,k,face,pose='idle',ghost=false,flash=false,rage=false){
-  const boss=id===20,moth=id===12,open=pose==='open';
+  const boss=id===kingId,moth=id===mirrorId,open=pose==='open';
   const ink='#261733',tone=roster[id],red=ghost?'#9784b5':tone.color;
   const core=ghost?'#afa1c8':open||moth?'#43fbe4':tone.light;
   const beat=Math.sin(clock*.22),run=pose==='rush',lifted=pose==='leap';
@@ -291,12 +290,12 @@ const rivals=(()=>{
   const {side,right}=columns();
   if(!side)return {x:W-38,y:feedHead()+28};
   const top=feedHead()+20,h=layout.floor-top-17;
-  return {x:right-side+24,y:top+55+(b.rage?.5:3.5)*Math.min(48,(h-95)/8)}
+  return {x:right-side+24,y:top+55+(b.rage?.5:(b.index-1)%chapterSize+.5)*Math.min(48,(h-95)/chapterSize)}
  }
  function rankRow(f,story,x,mid,side,row){
   const b=active();
   if(!b)return false;
-  const promoted=b.rage&&story.index===17;
+  const promoted=b.rage&&story.index===chapter(b.index-1)*chapterSize+1;
   if(!promoted&&story.index!==b.index)return false;
   const r=roster[b.index],bg=promoted?'#a30627':r.color;
   box(x+5,mid-row*.44,side-10,row*.88,6,bg);
@@ -312,14 +311,14 @@ const rivals=(()=>{
    if(t<1){
     const a=rankPoint(f.reclaim);
     impact(a.x,a.y,t,.9,false);
-    label('+'+f.reclaim.bonus+' 秒',clamp(a.x+65,50,W-55),a.y-33*t,19,okInk,'center',900)
+    label('已夺回',clamp(a.x+65,50,W-55),a.y-33*t,19,okInk,'center',900)
    }
   }
   if(!b)return;
   const card=f.platforms[b.floor],s=layout.scale,k=Math.min(s*1.12,card.w/174);
   const u=sat(b.age/b.frames),r=roster[b.index],origin=rankPoint(b);
   const x=b.x,y=b.y+f.scroll,left=card.x-card.w/2;
-  const enter=b.phase==='enter',out=b.phase==='return',moth=b.index===12,boss=b.index===20;
+  const enter=b.phase==='enter',out=b.phase==='return',moth=b.index===mirrorId,boss=b.index===kingId;
   c.save();c.beginPath();c.rect(0,feedHead(),W,layout.floor-feedHead());c.clip();
   const open=b.phase==='open';
   const hue=open?'#009882':r.color;
@@ -481,7 +480,7 @@ const rivals=(()=>{
    c.rotate(-.076);
    path('M-186 -42H201L179 39H-201Z','#de1734');
    label(embedded&&lessonHost.toRank?'置 顶 解 除':'热 榜 夺 回',0,-3,46,WHITE,'center',950);
-   label(embedded&&lessonHost.toRank?'24 / 24  ·  热榜仍在异常推送':'24  /  24     ·     200 OK',0,66,16,WHITE,'center',800,mono)
+   label(feedCount+' / '+feedCount+(embedded&&lessonHost.toRank?'  ·  热榜仍在异常推送':'  ·  200 OK'),0,66,16,WHITE,'center',800,mono)
   });
   c.restore();return true
  }

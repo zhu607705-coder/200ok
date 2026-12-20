@@ -49,6 +49,7 @@ function action(key,aimFace,aimUp=false){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
  if(L.finished){retryOrRead();return}
+ if(redSignal()){foulSignal();return}
  if(lockedInTrain()){L.feed.event.warning=18;return}
  if(key==='confirm'){confirmLink();return}
  if(key==='down'&&p.on&&p.on!=='floor'){
@@ -64,7 +65,7 @@ function action(key,aimFace,aimUp=false){
   const up=(held('up')||thumb.raised||aimUp)&&!down;
   const face=aimFace||Number(held('right'))-Number(held('left'))||p.face;
   if(!down&&p.swing>0){
-   if(L.feed?.event?.retry&&p.on==='card16'){queued=null;p.swing=0}
+   if(L.feed?.event?.retry&&p.on==='card'+(L.feed.cleared+1)){queued=null;p.swing=0}
    else{if(p.swing<=6)queued={up,face};return}
   }
   strike(down,up,face)
@@ -77,7 +78,7 @@ listen(window,'keydown',e=>{
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  e.preventDefault();if(e.repeat)return;
  soundOn();if(lockedInTrain()){level.feed.event.warning=18;return}
- if(key==='wave'){shots.keyboard();return}
+ if(key==='wave'){if(redSignal())foulSignal();else shots.keyboard();return}
  buttons.add(key);action(key)
 });
 listen(window,'keyup',e=>{if(e.code==='KeyK')shots.releaseKey();buttons.delete(bindings[e.code])});
@@ -108,7 +109,7 @@ listen(canvas,'contextmenu',e=>e.preventDefault());
 listen(canvas,'pointerdown',e=>{
  if(e.button===2||(e.button===0&&e.ctrlKey)){
   e.preventDefault();soundOn();
-  if(e.offsetY>layout.shell&&e.offsetY<layout.floor)shots.begin(e,false);
+  if(redSignal())foulSignal();else if(e.offsetY>layout.shell&&e.offsetY<layout.floor)shots.begin(e,false);
   return
  }
  if(e.button!==0)return;
@@ -128,6 +129,7 @@ listen(canvas,'pointerdown',e=>{
  }
  lastTap=-100;
  if(level.stage==='links'&&player.on==='link1')return;
+ if(redSignal()){foulSignal();return}
  if(e.pointerType==='touch'||e.pointerType==='pen'){shots.begin(e,true);return}
  action('hit',Math.abs(player.x-x)>6?Math.sign(x-player.x):player.face)
 });

@@ -39,7 +39,7 @@ function startFeed(skip=false,checkpoint=0){
   return {index,hp:index<=checkpoint?0:goal,x:card.x+card.w*.23,y:card.y,dir:-1,hurt:0,flash:0}
  });
  level.feed={platforms,bugs,scroll:checkpoint*geometry().step,remain:bugs.filter(b=>b.hp).length,
-  highest:checkpoint,cleared:checkpoint,checkpoint,timeLeft:retryFrames(checkpoint),
+  highest:checkpoint,cleared:checkpoint,checkpoint,limit:cardFrames(checkpoint),timeLeft:cardFrames(checkpoint),
   lost:false,timeout:false,event:null,flash:0};
  Object.assign(player,{hp:5,cache:0,inv:0,on:skip?base.id:null,
    x:checkpoint?base.x:clamp(base.x,edge+36*layout.scale,edge+feedSpeed()*.47),y:skip?base.y:layout.shell+10,
@@ -78,7 +78,7 @@ function tickFeed(){
   f.timeLeft=Math.max(1,f.timeLeft-180);hint('跌出信息流，回到上一条　−3 秒',70);
  }
  const target=clamp(layout.floor-player.y-(layout.floor-layout.shell)*.29,0,feedCount*geometry().step);
- f.scroll=lerp(f.scroll,target,.145)
+ if(!redSignal()||!player.on)f.scroll=lerp(f.scroll,target,.145)
 }
 function photo(img,x,y,w,h){
  c.save();c.beginPath();c.roundRect(x,y,w,h,5);c.clip();
@@ -108,7 +108,7 @@ function drawCrossing(card,e){
  const width=Math.min(254,W-14),x=clamp(card.x-width/2,7,W-width-7);
  const atGoal=player.on===card.id&&Math.abs(player.x-flag)<=w*crossingRadius;
  const direction=player.x<flag?'向右 →':'← 向左';
- const msg=e.foul?'闯红灯 −1 秒':e.red?'红灯 · 停住':e.amber?'黄灯 · 收步':atGoal?'到位 · 停住':'绿灯 '+direction;
+ const msg=e.foul?'闯红灯 −1 秒':e.red?'红灯 · 别动':e.amber?'黄灯 · 准备停':'绿灯 '+direction;
  c.save();
  if(layout.short){
   c.translate(card.x,top-3);c.scale(.8,.8);c.translate(-card.x,-top)
@@ -134,8 +134,8 @@ function drawCrossing(card,e){
 function cover(card,x,y,w,h){
  const id=feedStories[card.index-1].art;
  const key=feedStories[card.index-1].key;
- const pic=photos[card.index===19?1:2];
- if(key!=='duelist'&&pic?.naturalWidth&&(id===1||card.index===19)){photo(pic,x,y,w,h);return}
+ const pic=photos[key==='hurdle'?1:2];
+ if(key!=='duelist'&&pic?.naturalWidth&&(id===1||key==='hurdle')){photo(pic,x,y,w,h);return}
  c.save();c.beginPath();c.roundRect(x,y,w,h,4);c.clip();
  c.translate(x,y);c.scale(w/96,h/72);
  // Original miniature illustrations, drawn on a 96 by 72 grid.
@@ -158,7 +158,7 @@ function cover(card,x,y,w,h){
    path('M36 36L45 45L61 27',null,WHITE,5)
   }else{
    box(45,25,6,47,1,'#314257');
-   trafficLamps(48,33,e?.key==='signal'?(e.red?0:e.amber?1:2):0,true)
+   trafficLamps(48,33,e?.key==='signal'?(e.red?0:e.amber?1:2):2,true)
   }
  }else if(key==='catch'){
   box(0,0,96,72,0,'#0d625b');
@@ -220,7 +220,7 @@ function cover(card,x,y,w,h){
   box(11,9,74,55,5,'#fbf9ff','#ac8ce0');
   box(11,9,74,12,3,'#8553c4');
   for(let j=0;j<3;j++)dot(18+j*5,15,1.3,'#eddcff');
-  rivals.sprite(card.index,48,60,card.index===20?.49:.63,1)
+  rivals.sprite(card.index,48,60,feedStories[card.index-1].preview==='king'?.49:.63,1)
  }else if(id===6){
   for(let i=0;i<13;i++){
    const h=22+i*13%22;
@@ -402,7 +402,7 @@ function drawFeedEvent(){
     for(const n of [0,5])line(32-n,-67,25-n,-56,'#ffffffa6',1.6);
     c.restore()
    }
-   for(const n of [-1,0,1])dot(9*n,-79,2.2,n<Math.floor(e.age/200)-1||open>.65?'#a7efc9':'#ffab83');
+   for(const n of [-1,0,1])dot(9*n,-79,2.2,n<Math.floor(3*e.age/e.goal)-1||open>.65?'#a7efc9':'#ffab83');
   });
   hover((e.warning?'车门已锁':'末班车发车')+'  '+((e.goal-e.count)/60).toFixed(1)+' s',cx,-13);
   box(x,y,w,4,2,'#f7b8c0');box(x,y,w*e.count/e.goal,4,2,feedRed);
@@ -470,15 +470,15 @@ function drawFeedRanking(f,t){
  const {right,side}=columns();
  if(!side||!f)return;
  const x=right-side,y=feedHead()+20,h=layout.floor-y-17;
- const start=Math.min(16,Math.floor(f.cleared/8)*8);
+ const start=chapter(f.cleared)*chapterSize;
  c.save();c.globalAlpha=t;
  box(x,y,side,h,10,WHITE);
  at(x+25,y+27,.83,()=>path('M0 -13Q2 -5 -6 -4L-7 -8Q-15 5 -3 11Q-6 4 0 1Q6 6 3 11Q16 5 7 -8L5 -3Q4 -10 0 -13Z',feedRed));
  label('头条热榜',x+43,y+28,18,dark,'left',750);
- label(['末班车','追查信号','剧场现场'][start/8],right-17,y+28,13,'#80838a','right',500);
+ label(['末班车','追查信号','剧场现场'][start/chapterSize],right-17,y+28,13,'#80838a','right',500);
  line(x+16,y+52,right-16,y+52,'#ebecef');
- const row=Math.min(48,(h-95)/8);
- for(let j=0;j<8;j++){
+ const row=Math.min(48,(h-95)/chapterSize);
+ for(let j=0;j<chapterSize;j++){
   const story=feedStories[start+j],mid=y+55+(j+.5)*row;
   const on=story.index===f.cleared+1,done=story.index<=f.cleared;
   if(rivals.rankRow(f,story,x,mid,side,row))continue;
@@ -488,7 +488,7 @@ function drawFeedRanking(f,t){
  }
  const fy=y+h-20;
  label('本段进度',x+17,fy,12,'#757c86','left',500);
- for(let i=0;i<8;i++)box(x+85+i*(side-99)/8,fy-3,(side-99)/8-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
+ for(let i=0;i<chapterSize;i++)box(x+85+i*(side-99)/chapterSize,fy-3,(side-99)/chapterSize-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
  c.restore()
 }
 function drawFeed(){
@@ -529,13 +529,13 @@ function drawFeed(){
  const y=(head+layout.shell)/2,small=W<610;
  label('今日头条',12,y,small?18:layout.short?19:27,'#ea303b','left',900);
  if(f){
-  const seconds=f.timeLeft/60, urgent=seconds<=30,critical=seconds<=10;
-  const accent=urgent?'#cf1835':seconds<=60?'#ba6105':dark;
+  const seconds=f.timeLeft/60, urgent=seconds<=5,critical=seconds<=3;
+  const accent=critical?'#cf1835':urgent?'#ba6105':dark;
   const timerRight=W-(small?101:143);
-  if(seconds<=60&&!L.finished){
+  if(urgent&&!L.finished){
    const beat=.5+.5*Math.cos(TAU*seconds*(critical?2:1));
-   const tint=urgent?'#e42e40':'#ed8e20';
-   const edge=clamp(1-seconds/60,0,1);
+   const tint=critical?'#e42e40':'#ed8e20';
+   const edge=clamp(1-seconds/5,0,1);
    const band=c.createLinearGradient(0,head,0,layout.floor);
    band.addColorStop(0,tint+'00');band.addColorStop(.7,tint+'10');band.addColorStop(1,tint+(critical?'45':'20'));
    c.save();c.globalAlpha=.55+beat*.3;
@@ -547,10 +547,11 @@ function drawFeed(){
     for(let j=0;j<4;j++)line(dir,scan-j*6,dir+sign*(18-j*4),scan-j*6,tint,2)
    }
    c.restore();
-   box(timerRight-(small?55:74),y-15,small?61:82,30,7,urgent?'#ffeaed':'#fff2df',critical?tint:null,1+beat);
+   box(timerRight-(small?55:74),y-15,small?61:82,30,7,critical?'#ffeaed':'#fff2df',critical?tint:null,1+beat);
   }
   const timerX=W-(small?101:143);
-  if(W>=940)label(critical?'最后 10 秒':urgent?'即将刷新':seconds<=60?'最后一分钟':'刷新倒计时',timerX-76,y,13,seconds<=60?accent:'#626970','right',500);
+  const progress=Math.min(f.cleared+1,feedCount)+' / '+feedCount;
+  label(small?progress:progress+'　 本条剩余',timerX-(small?51:72),y,small?12:13,urgent?accent:'#626970','right',550);
   label(clockText(f.timeLeft),timerX,y,small?15:19,accent,'right',800,mono);
   for(let i=0;i<5;i++){
    const left=W-(small?87:124)+i*(small?15:22),w=small?12:18;
@@ -559,7 +560,7 @@ function drawFeed(){
    if(fill)box(left,y-4,w*fill,8,2,colorRed);
   }
   box(0,head-3,W,3,0,'#ebedf1');
-  box(0,head-3,W*f.timeLeft/feedLimit,3,0,urgent?feedRed:seconds<=60?'#ee8b2e':'#ee7770');
+  box(0,head-3,W*f.timeLeft/f.limit,3,0,critical?feedRed:urgent?'#ee8b2e':'#ee7770');
  }
  c.restore()
 }
@@ -567,7 +568,7 @@ function endCard(){
  const f=level.feed,w=Math.min(W-34,380),x=(W-w)/2,y=H*.45;
  box(0,layout.shell,W,H-layout.shell,0,'#1a15214d');
  box(x,y-58,w,136,13,WHITE);
- label(f.timeout?'时间到，信息流已刷新':f.lost?'缓存耗尽':'信息流已修复',W/2,y-25,22,dark,'center',700);
+ label(f.timeout?'本条时间到':f.lost?'缓存耗尽':'信息流已修复',W/2,y-25,22,dark,'center',700);
  label('已完成 '+f.cleared+' / '+feedCount+'　·　剩余 '+clockText(f.timeLeft),W/2,y+9,14,'#626a75','center',500);
- label(f.lost?'点击从第 '+(f.checkpoint+1)+' 条重试 · '+clockText(retryFrames(f.checkpoint)):location.hash==='#practice'?'点击重新挑战':'点击阅读现场报道',W/2,y+46,15,colorRed,'center',650,sans,w-30)
+ label(f.lost?'点击从第 '+(f.checkpoint+1)+' 条重试 · '+clockText(cardFrames(f.checkpoint)):location.hash==='#practice'?'点击重新挑战':'点击阅读现场报道',W/2,y+46,15,colorRed,'center',650,sans,w-30)
 }

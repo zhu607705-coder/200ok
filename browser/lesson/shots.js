@@ -26,7 +26,7 @@ const shots=(()=>{
  }
  function releaseKey(){if(pointer?.id==='key')stop(true)}
  function clear(){stop();queuedAim=null;list=[];cool=pose=0;if(player)player.wavePose=0;fx.clear()}
- function allowed(){return !level.finished&&!lockedInTrain()&&!['airdrop','reflow'].includes(level.stage)}
+ function allowed(){return !level.finished&&!redSignal()&&!lockedInTrain()&&!['airdrop','reflow'].includes(level.stage)}
  function shoot(aim=pointer){
   if(!aim||cool||!allowed()||player.dive||player.swing>6)return;
   aim.fired=true;queuedAim=null;
