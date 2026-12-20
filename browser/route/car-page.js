@@ -31,12 +31,11 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     const r=s.review;
     box(r.x,r.y,r.w,r.h,5,s.rage?'#fff0ec':'#fff',s.rage?red:'#e7a69e',1.3);
     at(r.x+24,86,.86,()=>path('M-10 -8H-5V4H-10Z M-2 -8H9Q13 -8 12 -4L10 2Q9 4 6 4H3L4 10Q1 12 -1 8L-4 3V-6Z',null,red,1.8));
-    mid(s.score<=1?'已评 1 星':s.rage?'已差评':zun?'差评':'尊戒差评',r.x+68,87,16,red,700);
+    mid(s.score<=1?'已评 1 星':s.rage?'已差评':isVan?'差评':'M86差评',r.x+70,87,15,red,700);
   }
-  const zun=s.model===1,model=zun?'尊戒 M86':'大米 R71';
-  const trim=zun?['尊享版','行政版','领航版']:['后驱版','四驱 Max 版','长续航 Pro 版'];
-  const price=zun?['76.60','89.80','101.60']:['21.59','29.99','24.59'];
-  const year=zun?'2026 款':'2024 款';
+  const isVan=s.model===1,vehicleInfo=isVan?carFleet.van:carFleet.sport;
+  const {model,brand,year,trims:trim}=vehicleInfo;
+  const price=vehicleInfo.prices.map(n=>n.toFixed(2));
   const right=(v,x,y,f=15,k=black,b=500)=>label(v,x,y,f,k,'right',b);
   const rule=(y,x=48,w=1184)=>line(x,y,x+w,y,lineColor);
   function header(){
@@ -55,7 +54,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     line(1116,22,1116,42,lineColor);
     left('杭州',1155,32);icon('down',1208,32,16);
     rule(62,0,1280);
-    left('首页   /   选车   /   '+(zun?'尊戒汽车':'大米汽车')+'   /   '+model,50,88,14,grey);
+    left('首页   /   选车   /   '+brand+'   /   '+model,50,88,14,grey);
     const ok=phase==='exit';
     dot(1063,88,4,ok?teal:red);
     num(ok?'200 OK':'409 CONFLICT',1076,88,15,ok?teal:grey,650);
@@ -85,9 +84,9 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
   function score(){
     line(934,181,934,330,lineColor);
     left('懂车分',960,193,16,black,700);
-    const value=zun?s.score.toFixed(2):'4.07';
-    left(value,958,238,33,zun&&s.votes?red:'#d79708',800);
-    if(zun){
+    const value=isVan?s.score.toFixed(2):'4.07';
+    left(value,958,238,33,isVan&&s.votes?red:'#d79708',800);
+    if(isVan){
       for(let j=0;j<5;j++)mid('★',967+j*19,267,16,j<Math.round(+value)?'#f6b400':'#dedfe4');
     }
     left('分',1035,245,14,'#b97e00');
@@ -99,7 +98,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     const poly=a=>'M'+a.map(v=>v.join(' ')).join('L')+'Z';
     for(let j=1;j<=4;j++)path(poly(points(14*j)),null,lineColor,1);
     points(56).forEach(([x,y])=>line(1136,251,x,y,lineColor));
-    path(poly(points(56,zun?[.93,.99,.9,.91,.74,.97]:[.98,.81,.69,.84,.94,.84])),'#ffca324d','#e9aa06',2);
+    path(poly(points(56,isVan?[.93,.99,.9,.91,.74,.97]:[.98,.81,.69,.84,.94,.84])),'#ffca324d','#e9aa06',2);
     points(74).forEach(([x,y],i)=>mid(['外观','内饰','空间','配置','动力','舒适'][i],x,y,12,grey));
   }
   function gallery(){
@@ -110,20 +109,20 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     box(x,rail,w,2,1,'#c9d2dd');
     box(61,rail+8,136,32,16,'#27313fed');icon('reload',82,rail+24,16,'#fff');
     mid(s.spin?'暂停 360°':'360° 看车',142,rail+25,14,'#fff',600);
-    const paints=zun?['#191919','#fafafa','#17171a','#592b31','#544036','#addbdc']:['#39b6c9','#ef572d','#9298a1'];
-    const names=zun?v800Studio.colors:['海湾蓝','熔岩橙','雅灰'];
-    right(names[s.paint],zun?303:390,rail+25,14,black,600);
+    const paints=isVan?['#191919','#fafafa','#17171a','#592b31','#544036','#addbdc']:['#147484','#ef572d','#777f89'];
+    const names=vehicleInfo.colors;
+    right(names[s.paint],isVan?303:390,rail+25,14,black,600);
     paints.forEach((k,i)=>{
-      const cx=zun?335+42*i:427+47*i;
+      const cx=isVan?335+42*i:427+47*i;
       dot(cx,rail+24,15,s.paint===i?'#ffbf07':'#ccd3dc');dot(cx,rail+24,13,'#fff');dot(cx,rail+24,11,k);
-      if(zun)at(cx,rail+24,1,()=>path('M-11 0a11 11 0 0 1 22 0Z',['#191919','#656c73','#cbbfa9','#d4d7db','#cfbda8','#ececf3'][i]));
+      if(isVan)at(cx,rail+24,1,()=>path('M-11 0a11 11 0 0 1 22 0Z',['#191919','#656c73','#cbbfa9','#d4d7db','#cfbda8','#ececf3'][i]));
     });
     left(model,601,188,30,black,820);
-    const badge=zun?779:759;
+    const badge=787;
     box(badge,174,86,26,3,'#fff2cb');mid(year,badge+43,188,14,'#885d13');
-    left(zun?'尊戒汽车    /    大型 MPV    /    增程式':'大米汽车    /    中大型车    /    纯电动',603,222,15,grey);
+    left(brand+(isVan?'    /    大型 MPV    /    增程式':'    /    中大型车    /    纯电动'),603,222,15,grey);
     left('经销商报价',603,261,15,grey);
-    left(zun?'76.60 – 101.60 万':'21.59 – 29.99 万',601,295,29,red,800);
+    left(price[0]+' – '+price[2]+' 万',601,295,29,red,800);
     left('厂商指导价    '+price[s.trim]+' 万    '+trim[s.trim],603,329,14,grey);
     score();
     for(const [i,t] of s.tabs.entries()){
@@ -132,7 +131,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
       box(a,t.y,t.w,43,5,chosen?'#fff7dc':'#fff',chosen?'#e9ae0c':'#a7b4c2',1.3);
       box(a+1,t.y,t.w-2,chosen?4:2+pulse,2,chosen?'#ffc20d':teal);
       dot(a+15,t.y+23,4,chosen?'#ffb800':teal);
-      mid(i?'尊戒':'大米 R71',t.x-3,t.y+23,16,black,700);
+      mid(i?carFleet.van.brand:carFleet.sport.brand,t.x-3,t.y+23,16,black,700);
       if(!chosen)at(a+t.w-18,t.y+23,1,()=>{
         path('M-6 6L4 -4L7 -5L6 -2L-4 7ZM-7 1L-1 7',null,teal,1.7);
       });
@@ -162,10 +161,10 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
   }
   function article(){
     const test=driving||phase==='wreck';
-    title(test?'懂车王实测':'尊戒 M86 · 实测报告',49,188);
-    if(test)left('尊戒 M86    /    制动测试',235,188,16,grey);
+    title(test?'懂车王实测':carFleet.van.model+' · 实测报告',49,188);
+    if(test)left(carFleet.van.model+'    /    制动测试',235,188,16,grey);
     else if(!ended)left('实测视频',320,188,16,grey);
-    right('2026 款    领航版',1228,188,15,grey);
+    right(year+'    '+trim[2],1228,188,15,grey);
     rule(217);
     if(!test){
       left('制动踏板支架',50,252,15,grey);
@@ -194,8 +193,8 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
         }
         c.restore();
       }
-      if(s.model)v800Studio.draw(frame,0,0,w);
-      else su7Studio.drawFrame(frame,s.paint,0,0,w);
+      if(s.model)carFleet.shuttle.draw(frame,0,0,w);
+      else carFleet.studio.drawFrame(frame,s.paint,0,0,w);
       c.scale(s.dir,1);
       if(s.model&&!s.turning&&(warning||broken||s.run==='charge')){
         const hot=warning||s.run==='charge';
@@ -506,7 +505,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
       left(blocked?'原片缓冲中':'原片已下架',x+62,y+33,17,'#fff',650);
       return;
     }
-    v800Studio.draw(12,x+54,y+50,94);
+    carFleet.shuttle.draw(12,x+54,y+50,94);
     dot(x+119,y+21,4,active||deleting?red:teal);
     left(active?'实测录像':deleting?'正在删除原片':'原片已保留',x+130,y+22,15,black,650);
     num('00:0'+Math.min(6,Math.floor(s.age))+' / 00:06',x+115,y+44,14,grey,500);
@@ -520,7 +519,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     box(l,y,w,158,9,'#fff','#cfd7df');
     box(l+1,y,w-2,5,2,done?teal:yellow);
     left('车友圈',margin,y+26,16,black,800);
-    left('尊戒 M86',margin+71,y+26,14,grey);
+    left(carFleet.van.model,margin+71,y+26,14,grey);
     right(done?'已发布':'草稿',l+w-19,y+26,14,done?teal:grey,600);
     rule(y+44,margin,w-34);
     const top=y+54,tw=164,th=91;
@@ -537,7 +536,7 @@ function drawCarPage(g,s,{width:carWidth,index:frame,x:carX,base},recording,pose
     num('0.5×',margin+28,top+13,12,'#fff',600,'center');
     c.restore();
     const bx=margin+180;
-    left('尊戒 连续制动实测',bx,y+68,18,black,750);
+    left(carFleet.van.brand+'连续制动实测',bx,y+68,18,black,750);
     left('踏板支架',bx,y+95,15,grey);
     left('断裂',bx+71,y+95,15,red,750);
     right('懂车分  '+s.score.toFixed(2),l+w-18,y+95,14,grey);
@@ -580,7 +579,7 @@ function drawCarFighters(g){
       rage:'谁给尊戒打的差评？！',
       camera:'拍内饰！别拍支架！',
       retract:'恶意评测，物理撤稿。',
-      seal:'尊贵座驾，无需刹车。',
+      seal:'豪华座驾，无需刹车。',
       pursue:'柔性形变，继续追责！',
       buffer:'这段先让它转会儿。',
       cut:'把刚才那三脚剪掉！',

@@ -210,16 +210,16 @@ const routePlay=(()=>{
     const retry=game?.number===2&&game.trial?.checkpoint===2&&!game.drive;
     // Only explicit trial entries opt into the two-stage marshal. Keep
     // the selected encounter when restarting or navigating back to this tab.
-    const marshal=n===2&&(!!drivePreview||!!course||['#marshal','#track','#s800'].includes(location.hash));
-    const road={marshal,preview:!!drivePreview&&drivePreview!=='s800',
-      checkpoint:course==='s800'||drivePreview==='s800'||retry?2:1,track:course==='track'};
+    const marshal=n===2&&(!!drivePreview||!!course||['#marshal','#track','#saloon','#s800'].includes(location.hash));
+    const road={marshal,preview:!!drivePreview&&drivePreview!=='saloon',
+      checkpoint:course==='saloon'||drivePreview==='saloon'||retry?2:1,track:course==='track'};
     game=n===1?createToutiao(media.image):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
     game.bladeEffects=createRouteEffects(game);
     if(ride){
       game.takeLog?.(ride.record);
       if(ride.ready&&!ride.finished)game.arrival=ride;
     }
-    if(drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='s800');
+    if(drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='saloon');
     if(game.echo)game.echo.bind(pointer,action=>{
       if(action==='reload')start(3);
       if(action==='back')leave();
@@ -472,13 +472,14 @@ const routePlay=(()=>{
       platforms:g.platforms,buttons:g.buttons,bullets:g.bullets,scene:g.status(),outro:(g.drive||g.arrival)?.status()};
   }
   function preview(){
-    const key=location.hash.slice(1);
+    const hash=location.hash.slice(1);
+    const key=hash==='s800'?'saloon':hash==='s800drive'?'saloondrive':hash;
     if(key==='hotrank')start(1);
     else if(key==='driveout')start(2,false,false,true);
-    else if(key==='s800drive')start(2,false,false,'s800');
+    else if(key==='saloondrive')start(2,false,false,'saloon');
     else if(key==='todoubao')start(2,false,false,'short');
     else if(key==='level2')start(2);
-    else if(key==='marshal'||key==='s800'||key==='track')start(2,false,false,false,key);
+    else if(key==='marshal'||key==='saloon'||key==='track')start(2,false,false,false,key);
     else if(key==='level3')start(3);
     else if(key==='level4')start(4);
     else if(key==='liveboss')start(4,true);

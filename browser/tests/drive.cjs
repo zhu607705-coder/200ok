@@ -22,7 +22,7 @@ async function play(browser,width,height,touch=false,quiet=false){
     if(touch)await el.tap();else await el.click();
   };
   let s=await step(0);
-  assert.equal(s.station,2);assert(s.outro.preview);
+  assert.equal(s.station,2);assert(s.outro.preview);assert.equal(s.outro.car,'大米 R71');
   assert.equal(await p.locator('.run-modal:visible,.run-touch:visible').count(),0);
   assert.equal(await p.evaluate(()=>localStorage.getItem('200ok.opened-levels.v1')),null);
   if(!quiet){
@@ -52,9 +52,9 @@ async function play(browser,width,height,touch=false,quiet=false){
     assert.equal(s.outro.shot,'report');
     s=await step(104);assert.equal(s.station,3);assert(!s.outro);
     if(width===1280){
-      await p.goto(root+'?luxury#s800drive');s=await step(113);
+      await p.goto(root+'?luxury#saloondrive');s=await step(113);
       assert.equal(s.outro.car,'尊戒 L86');assert.equal(s.outro.on,'roof');
-      await shot('s800');
+      await shot('saloon');
       s=await step(225);assert.equal(s.station,3);assert.equal(s.scene.testDrive.car,'尊戒 L86');
     }
   }

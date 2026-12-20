@@ -41,7 +41,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     if(i===3)break;
     if(i===1)await runCars(p);
   }
-  // The alternate showroom still has the original orbit and L86 handoff.
+  // The alternate showroom still has the original orbit and flagship handoff.
   {
     await p.goto(url+'#marshal');
     let s=await step(1);
@@ -76,7 +76,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       assert.equal(frames.size,30);
       await click('rotate');assert(!s.scene.rotating);
       await drag(-119);assert.equal(s.scene.frame,0);
-      console.log('R71',frames.size,'angles, all paints, drag and orbit OK');
+      console.log('大米',frames.size,'angles, all paints, drag and orbit OK');
     }
     s=await require('./marshal.cjs')(p);
     assert.equal(s.phase,'won');
