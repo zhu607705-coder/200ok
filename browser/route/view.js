@@ -45,26 +45,27 @@ function drawFighters(g){
     const x=a.x,y=a.y;
     const invisible=a.inv>.2&&Math.floor(a.inv*16)%2===1;
     c.save();
+    const sc=a.scale?a.scale/.8:1;
     const bright=g.dark&&a.y>100;
-    const tint=c.createRadialGradient(x,y-31,2,x,y-31,48);
+    const tint=c.createRadialGradient(x,y-31*sc,2,x,y-31*sc,48*sc);
     tint.addColorStop(0,bright?'#071025e8':'#ffffffeb');tint.addColorStop(1,bright?'#07102500':'#ffffff00');
-    dot(x,y-31,48,tint);
-    if(a.on){c.beginPath();c.ellipse(x,y,19,3,0,0,Math.PI*2);c.fillStyle='#18283e34';c.fill()}
+    dot(x,y-31*sc,48*sc,tint);
+    if(a.on){c.beginPath();c.ellipse(x,y,19*sc,3*sc,0,0,Math.PI*2);c.fillStyle='#18283e34';c.fill()}
     if(a.action&&a.windup){
       c.save();c.setLineDash([5,5]);
       if(a.action==='shot'){
-        line(x,y-32,a.tx,a.ty,'#ff573ba1',1.6);
+        line(x,y-32*sc,a.tx,a.ty,'#ff573ba1',1.6);
         dot(a.tx,a.ty,4,'#f25e39');
       }else{
         const w=a.action==='rush'?235:99;
         line(x,y-22,x+w*a.face,y-22,'#f0503b',2);
         box(x+(a.face===1?0:-w),y-47,w,47,4,'#f043301a');
       }
-      c.restore();label('!',x,y-94,20,'#f43f27','center',850,mono);
+      c.restore();label('!',x,y-94*sc,20,'#f43f27','center',850,mono);
     }
     if(a.guard>0||a.lock>0){
       c.strokeStyle=a.lock?'#8aafff':'#20ccc2';c.lineWidth=2;c.beginPath();
-      c.arc(x,y-31,39,0,Math.PI*2);c.stroke();
+      c.arc(x,y-31*sc,39*sc,0,Math.PI*2);c.stroke();
     }
     c.globalAlpha=invisible?.55:1;
     arenaRig.draw(a,bright);
@@ -80,7 +81,7 @@ function drawFighters(g){
       path(`M${len-6} -4.5 L${len+9} 0 L${len-6} 4.5 ${len-3} 0 Z`,ink,deep,1);
       c.restore();
     }else{
-      drawCursorWeapon(c,a,a.y<85?.775:1,g.t??g.time,{style:a.attackPose||'idle',
+      drawCursorWeapon(c,a,a.scale?sc:(a.y<85?.775:1),g.t??g.time,{style:a.attackPose||'idle',
         progress:a.attackProgress,night:!!bright,rotation:a.attackPose==='castWave'?a.waveAngle:undefined,
         hot:a.attackPose==='castWave'&&a.ultimateWave});
     }
