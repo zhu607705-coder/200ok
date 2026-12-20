@@ -3,7 +3,7 @@
 const networkControls=(()=>{
   const pointers=new Map();
   const stick=makeStick(v=>drag=v,()=>valley.act('jump'),()=>valley.act('dive'));
-  const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',ArrowDown:'dive',KeyW:'up',ArrowUp:'up',Space:'jump',KeyJ:'attack',KeyK:'strong'};
+  const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',ArrowDown:'dive',KeyW:'jump',ArrowUp:'jump',Space:'jump',KeyJ:'attack',KeyK:'strong'};
   function clear(){
     stick.clear();pointers.clear();pressed.clear();drag=0;
     if(valley.active){valley.data.charge=null;valley.clearBuffer()}
@@ -15,25 +15,29 @@ const networkControls=(()=>{
     return valley.active&&!siteUI.active;
   }
   function route(){
-    const key=location.hash.slice(1);
-    if(['offline','feishu'].includes(key)&&!siteUI.active)enter(key);
+    const key=location.hash.slice(1)||document.body.dataset.story||'';
+    if(['offline','feishu','offline-boss','offline-rage'].includes(key)&&!siteUI.active)enter(key);
     else if(valley.active){clear();valley.leave();}
   }
   function keydown(e){
     if(!active()||e.altKey||e.ctrlKey||e.metaKey)return;
     e.stopImmediatePropagation();
     const name=actions[e.code];
-    if(!name&&e.code!=='Escape')return;
+    if(!name&&e.code!=='Escape'&&e.code!=='KeyR')return;
     e.preventDefault();if(e.repeat)return;
     if(e.code==='Escape'){clear();valley.leave();return;}
+    if(e.code==='KeyR'){enter(document.body.dataset.story==='offline-boss'?'offline-boss':valley.data.stage==='rage'?'offline-rage':'offline');return;}
     enableAudio();
-    if(name==='left'||name==='right'||name==='up')pressed.add(name);
+    if(name==='left'||name==='right')pressed.add(name);
+    else if(name==='dive'){pressed.add('down');valley.act('dive');}
     else if(name==='strong')valley.act('attack',true);
     else valley.act(name);
   }
   function up(e){
     if(!active())return;
-    pressed.delete(actions[e.code]);
+    const name=actions[e.code];
+    pressed.delete(name);
+    if(name==='dive')pressed.delete('down');
   }
   function press(e){
     if(siteUI.active)return;
@@ -43,7 +47,7 @@ const networkControls=(()=>{
     if(y<layout.shell){
       const nav=navAt(x,y);
       if(nav===0||x>W-33){clear();valley.leave();}
-      else if(nav===2)enter(valley.data.stage==='feishu'?'feishu':'offline');
+      else if(nav===2)enter(document.body.dataset.story==='offline-boss'?'offline-boss':valley.data.stage==='feishu'?'feishu':'offline');
       else if(Math.abs(x-W+58)<19)valley.toggleSound();
       return;
     }
@@ -52,7 +56,8 @@ const networkControls=(()=>{
     const a=valley.data,q=a.hero;
     const u=550+(x-W/2)/valley.ux(),h=(valley.ground()-y)/valley.scale();
     const close=(cx,ch,sx=90,sy=90)=>Math.abs(u-cx)<sx&&Math.abs(h-ch)<sy;
-    const focus=a.stage==='cable'&&close(250,50,142) ||
+    const focus=a.stage==='intro'&&close(valley.flyCrossAt().x,valley.flyCrossAt().h,110,110) ||
+      a.stage==='cable'&&close(250,50,142) ||
       a.stage==='wifi'&&[0,1,2].some(i=>{
         const pt=valley.lockAt(i);return !a.locks[i]&&close(pt.x,pt.h);
       }) || valley.isBattle()&&close(a.dino.x,a.dino.h+40,130,108) ||
@@ -67,10 +72,6 @@ const networkControls=(()=>{
     const f=[...pointers.values()].find(pointer=>pointer.key==='attack');
     if(!f||q.dive||q.cast>0||q.recover>0||['story','farewell','reconnect','defeat'].includes(a.stage)){
       a.charge=null;return;
-    }
-    if(!f.btn){
-      const target=550+(f.x-W/2)/valley.ux();
-      if(Math.abs(target-q.x)>4)q.face=target>q.x?1:-1;
     }
     a.charge=f.hard?1:Math.min(1,(gameTime-f.start)/.30);
     if(a.charge===1&&!f.chimed){
@@ -105,8 +106,7 @@ const networkControls=(()=>{
     pointers.delete(e.pointerId);
     if(f.key==='attack')valley.data.charge=null;
     if(f.key==='attack'&&e.type==='pointerup'){
-      const aim=f.btn?undefined:550+(e.offsetX-W/2)/valley.ux();
-      valley.act('attack',f.hard||gameTime-f.start>=.30,aim);
+      valley.act('attack',f.hard||gameTime-f.start>=.30);
     }else if(f.key==='jump'&&e.type==='pointerup')valley.act('jump');
   }
   window.addEventListener('blur',()=>{if(active())clear();});
