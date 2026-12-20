@@ -84,7 +84,7 @@ function instruction(){
  const showWave=W>=540&&L.stage!=='reflow'&&L.feed?.event?.key!=='signal';
  if(showWave){
   const hot=shots.state().cool;
-  label(layout.touch?'长按发波':'K / 右键发波',W-12,y,W<790?11:13,hot?'#7086a1':'#126b94','right',600);
+  label(iaido.single?'按住蓄力':layout.touch?'长按发波':'K / 右键发波',W-12,y,W<790?11:13,hot?'#7086a1':'#126b94','right',600);
   if(hot)line(W-68,y+13,W-68+56*(1-hot/23),y+13,'#126b94',2)
  }
  const reserved=showWave?80:0;
@@ -277,7 +277,7 @@ function drawActor(){
  c.restore();
  const aim=shots.aim,face=aim?.face||(p.swing?p.bladeFace:p.face);
  const style=tabCursor.attack||'idle';
- drawCursorWeapon(c,{x:p.x,y:p.y,face,on:p.on},s,redSignal()?L.feed.event.stopTime:gameTime,{style,
+ drawCursorWeapon(c,{x:p.x,y:p.y,face,on:p.on,hitFlash:p.hitFlash,iai:p.iai},s,redSignal()?L.feed.event.stopTime:gameTime,{style,
   progress:tabCursor.progress,
   rotation:aim&&!p.dive?Math.atan2(Math.sin(aim.angle),face*Math.cos(aim.angle)):undefined});
  if(p.on==='link1')hand(p.x+25*s,p.y-82*s+Math.sin(clock/8)*2,.77*s);

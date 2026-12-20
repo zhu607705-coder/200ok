@@ -128,6 +128,7 @@ const headlineMarks=(()=>{
   const poses={shout,echo,spin,army,slash,pop};
   function draw(id,x,y,time,face=1,scale=1,hurt=0,flash=false){
     c.save();c.translate(x,y);c.scale(face*scale,scale*(1-.2*hurt));
+    if(hurt){c.translate(-5*hurt,0);c.rotate(-.23*hurt)}
     c.textBaseline='middle';c.textAlign='center';
     poses[id](time%2.65,time*11,flash?'#f78a82':carmine,hurt,face);
     c.restore();

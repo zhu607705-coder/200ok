@@ -474,9 +474,10 @@ function createToutiao(image) {
 
   function resolveSlash() {
     if (!p.dive && (p.slash <= 0 || p.attackAge < .025 || p.attackAge > .12)) return;
-    const hx = p.x + slashDir.x * 46;
+    const extra=iaido.bonus(p)*24;
+    const hx = p.x + slashDir.x * (46+extra);
     const hy = p.y - 30 + slashDir.y * 42;
-    const rx = p.dive?24:slashDir.y !== 0 ? 44 : 54;
+    const rx = p.dive?24:slashDir.y !== 0 ? 44 : 54+extra;
     const ry = p.dive?17:slashDir.y !== 0 ? 52 : 38;
 
     const overlaps = (bx, by, bw, bh) =>
@@ -508,7 +509,7 @@ function createToutiao(image) {
       if (m.enter>0 || hitThisSwing.has(m.id)) continue;
       if (overlaps(m.x - 24, m.y - 44, 48, 46)) {
         hitThisSwing.add(m.id);
-        m.hp -= 1;
+        m.hp -= iaido.bonus(p)===1?2:1;
         m.flash = .15;
         m.hurt = .22;
         const knockDir = Math.sign(m.x - p.x) || p.face;

@@ -155,14 +155,14 @@ function damage(from,amount=1){
  if(!level.feed&&p.hp===1&&!level.protection){
   level.protection=true;hint('新手保护已开启，保留最后一格血。',100);dispatch('protection');
  }
- level.healthGlow=17;p.hitFlash=5;
+ iaido.cancel(p);level.healthGlow=17;p.hitFlash=5;
  shots.emit('hurt',p.x,p.y-30*layout.scale,Math.sign(p.x-from)||1);
  tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
  if(p.hp===0){level.finished=true;level.feed.lost=true}
 }
 function hitBug(b,source='blade'){
  const p=player;
- b.hp--;b.hurt=10;b.flash=2;b.hitBy=level.slashId;
+ b.hp=Math.max(0,b.hp-(source==='blade'&&iaido.bonus(p)===1?2:1));b.hurt=10;b.flash=2;b.hitBy=level.slashId;
  b.x=clamp(b.x+Math.sign(b.x-p.x||p.face)*5*layout.scale,16,W-16);
  const plunge=source==='dive';
  if(source!=='wave')p.impactPose=plunge?'slashDown':p.swingStyle;
@@ -225,7 +225,7 @@ function fightBug(b,lo,hi,swarm=false){
  const dx=b.x-p.x;
  const extra=swarm?4:0;
  const vertical=p.y>=b.y-(16+extra)*s&&p.y<=b.y+46*s;
- const reach=p.swingStyle==='slashUp'?Math.abs(dx)<35*s:dx*p.bladeFace>=-14*s&&Math.abs(dx)<=geometry().reach;
+ const reach=p.swingStyle==='slashUp'?Math.abs(dx)<35*s:dx*p.bladeFace>=-14*s&&Math.abs(dx)<=geometry().reach+iaido.bonus(p)*53*s;
  const swing=p.swing>0&&p.swing<p.swingFrames&&p.swing>=p.swingFrames-6;
  if(vertical&&swing&&b.hitBy!==level.slashId&&reach)hitBug(b);
  else if(!incognito.active()&&b.hp&&!b.hurt&&vertical&&Math.abs(dx)<(21+extra)*s)damage(b.x)

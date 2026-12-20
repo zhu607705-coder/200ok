@@ -88,13 +88,19 @@ function actor(g,p,fraction,ghost=false){
  const x=mix(p.px,p.x,fraction),y=mix(p.py,p.y,fraction);
  cursorV13.render(g,p,fraction,ghost);
  if(ghost)return;
+ if(iaido.shown(p.iai)){iaido.draw(g,p,1,clock/60,true);return}
  const sl=p.slash;
+ if(iaido.single&&p.kind==='human')iaido.sheath(g,p,1,p.face,true);
  g.save();g.translate(x,y);g.scale(p.face,1);
- if(sl||p.recoil){
-  g.save();g.translate(5,-39);
-  const angle=sl?sl.d*Math.PI/2+mix(-1.18,.87,clamp((sl.age+1)/5,0,1)):p.angle+Math.pow(p.recoil/14,4)*.42;
-  g.rotate(angle);font(g,12);label(g,'+',10,0,gold);label(g,'-=====>',35,0,paper);g.restore()
- }
+ const cut=sl&&clamp((sl.age+1)/5,0,1);
+ const angle=sl?sl.d*Math.PI/2+(p.backhand?mix(.87,-1.18,cut):mix(-1.18,.87,cut)):
+    p.recoil?p.angle+Math.pow(p.recoil/14,4)*.42:-.42;
+ const blade=(hand,rot,len,back)=>{
+  g.save();g.translate(9*hand,-39);g.scale(hand,1);g.rotate(rot);
+  cursorV13.sword(len,clock/60,{ctx:g,night:true,back,cast:!!p.recoil&&hand===1,attack:!!sl});g.restore()
+ };
+ if(!iaido.single||p.kind!=='human')blade(-1,.47,33,!p.backhand);
+ blade(1,angle,sl?60:44,p.backhand);
  if(p.stun){font(g,15);label(g,'!',0,-110,ember)}
  g.restore();
 }
@@ -122,10 +128,26 @@ function drawFx(g){
   }
   g.restore()
  }
- for(const p of particles){
-  const fade=p.age/p.life;
-  font(g,Math.round(p.size));
-  glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color)
+ if(particles.length){
+  const buckets=drawFx.b||(drawFx.b=Array.from({length:33},()=>[]));
+  let minS=32,maxS=0;
+  for(let i=0;i<particles.length;i++){
+   const p=particles[i];
+   const sz=Math.min(32,Math.max(7,Math.round(p.size)));
+   if(sz<minS)minS=sz;
+   if(sz>maxS)maxS=sz;
+   buckets[sz].push(p);
+  }
+  for(let sz=minS;sz<=maxS;sz++){
+   const list=buckets[sz];
+   if(!list.length)continue;
+   font(g,sz);
+   for(let i=0;i<list.length;i++){
+    const p=list[i],fade=p.age/p.life;
+    glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color);
+   }
+   list.length=0;
+  }
  }
  g.restore()
 }

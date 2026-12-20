@@ -146,6 +146,93 @@
  #run-hud .coupon-showroom [data-select-mobile] {display:flex;padding:4px 8px;color:#fff;border:1px solid #9fb8af}
  .coupon-touch {display:flex;gap:12px;position:absolute;bottom:16px;left:15px;right:15px;pointer-events:none}
  #run-hud .coupon-touch button {pointer-events:auto;background:#e8f3eef0;border:1px solid #668d80;border-radius:8px;width:54px;height:49px;font-size:24px}
- #run-hud .coupon-touch [data-maze-key=jump] {margin-left:auto}
+ #run-hud .coupon-touch [data-maze-key=blade] {margin-left:auto;display:grid;place-items:center;color:#ffd45a;background:#341925;border:2px solid #ff4c47;border-radius:50%}
+ #run-hud .coupon-touch button {width:min(54px,14vw);height:min(49px,14vw)}
 }
 @media (prefers-reduced-motion:reduce) {.coupon-loader img,.coupon-arrival,.coupon-thinking i {animation:none}}
+
+/* The store opens over the current conversation. Keep the desktop route alive. */
+#sites .coupon-reply [data-deals]{
+  background:#fff0f4;border-radius:10px;color:#df204b;margin:3px 18px 3px 0;
+  font-weight:650;padding:10px 15px;cursor:pointer
+}
+.game-deal-dialog{
+  width:min(420px,100vw);height:min(840px,94dvh);max-height:none;max-width:none;
+  border:0;border-radius:20px;box-shadow:0 20px 70px #09132c40;
+  padding:0;overflow:hidden;background:white;margin:auto;pointer-events:auto
+}
+.game-deal-dialog::backdrop{background:#15182d66;backdrop-filter:blur(5px)}
+.game-deal-dialog>div{height:100%;width:100%}
+@media(max-width:480px),(max-height:500px){.game-deal-dialog{height:100dvh;border-radius:0}}
+
+/* Keep the mode switch and the scan button reachable on short screens. */
+.coupon-modal{align-items:safe center}
+.coupon-login{align-self:safe center}
+.coupon-code-side{gap:13px}
+.maze-modes{display:flex;gap:3px;padding:3px;border-radius:12px;background:#f1f3f9}
+#run-hud .maze-modes button{font-size:14px;min-width:66px;padding:7px 12px;border-radius:9px;color:#545b6e}
+#run-hud .maze-modes [aria-pressed=true]{color:#fff;background:#355ad9;font-weight:700}
+#run-hud .maze-modes [data-variant=spring][aria-pressed=true]{background:#7243db}
+@media(max-height:570px){
+ .coupon-login{margin:6px 0;padding:10px 0}
+ .coupon-code-side{gap:6px}
+ .coupon-code-side h2:after{margin-top:3px}
+ .coupon-code canvas{width:94px}
+ #run-hud .coupon-code{padding:7px}
+ .coupon-scan-tip{font-size:13px}
+ .coupon-login-copy{padding-top:12px}
+ .coupon-login-copy li{margin-top:7px}
+}
+#run-hud [data-switch-maze]{padding:3px 9px;border:1px solid #cfd7ee;border-radius:5px}
+#run-hud [data-switch-maze][hidden]{display:none}
+@media(max-width:620px){.coupon-maze-bar strong{margin-right:auto}}
+
+.coupon-maze .coupon-maze-bar{
+  border-radius:12px;padding:6px 9px;gap:10px;background:#fcfdfef5;
+  flex-wrap:nowrap;box-shadow:0 3px 12px #0e24451a;white-space:nowrap
+}
+.coupon-maze-bar .maze-height,.coupon-maze-bar .maze-count{
+  display:inline-flex;flex:none;font:bold 13px ui-monospace,monospace;align-items:center;
+  color:#086557;background:#dbf6ee;padding:6px 8px;border-radius:7px
+}
+.coupon-maze-bar .maze-count{background:#fff0cf;color:#8a4700}
+.coupon-maze-bar .maze-count.complete{background:#ffce57;color:#512100}
+
+#run-hud .coupon-maze .coupon-maze-bar button{
+  border-radius:7px;padding:6px 10px;border:1px solid #d5dfea;
+  font-size:13px;min-height:32px;background:white
+}
+#run-hud .coupon-maze .coupon-maze-bar button[aria-pressed=true]{background:#007764;color:white;border-color:#007764}
+@media(max-width:700px){
+  .coupon-maze .coupon-maze-bar{gap:5px;left:5px;right:5px;padding:5px}
+  .coupon-maze-bar strong{display:none}
+
+  .coupon-maze-bar .maze-height,.coupon-maze-bar .maze-count{padding:6px;font-size:12px}
+  #run-hud .coupon-maze .coupon-maze-bar button{padding:5px 7px;font-size:12px}
+}
+@media(max-width:354px){
+  .coupon-maze .coupon-maze-bar{gap:3px}
+  #run-hud .coupon-maze .coupon-maze-bar button{padding:5px}
+}
+#run-hud .coupon-maze [data-rescue]{
+ position:absolute;right:14px;top:66px;min-height:38px;padding:6px 12px;border-radius:8px;
+ background:#ffcf62;color:#442600;box-shadow:0 3px 10px #111a2d40;font-weight:750
+}
+@media(max-width:580px){
+ #run-hud .coupon-maze [data-rescue]{top:105px}
+}
+
+.coupon-maze .coupon-maze-bar{box-shadow:none;border:none;left:10px;right:10px;top:9px;gap:7px;background:transparent;padding:0}
+.coupon-maze-bar .maze-height,.coupon-maze-bar .maze-count{background:#182538eb;color:#7af7d7}
+.coupon-maze-bar .maze-count{color:#ffd780;margin-right:auto}
+.coupon-maze-bar strong{background:#182538eb;color:white;border-radius:7px;padding:5px 9px;font-size:13px}
+#run-hud .coupon-maze .coupon-maze-bar button{background:#182538eb;color:white;border:none}
+#run-hud .coupon-maze .coupon-maze-bar button[aria-pressed=true]{background:#008775}
+@media(max-width:700px){.coupon-maze .coupon-maze-bar{gap:4px;left:6px;right:6px}}
+@media(max-height:570px){.coupon-code-side{gap:4px}.coupon-code canvas{width:78px}.coupon-login{padding:7px 0}}
+
+#run-hud .coupon-touch .one-blade svg{display:none}
+#run-hud .coupon-touch .one-blade:before{
+ content:"";height:27px;width:5px;background:linear-gradient(#fff8cf 3%,#ff3148 68%,#ffc680 69% 78%,#eee 79%);
+ transform:rotate(42deg);border-radius:4px 0 0 0
+}

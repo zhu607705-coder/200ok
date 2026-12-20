@@ -6,6 +6,73 @@ function createSiteDesk(root, pages, ico, select) {
   const surface = root.querySelector('.webviews');
   const all = ['toutiao', 'douyin', 'doubao'];
   const minimized = new Set();
+  const damage = new Map();
+  function repair(id){
+    const frame=pages[id]?.frame;
+    if(!frame)return;
+    const d=damage.get(id);
+    if(!d)return;
+    d.hit?.cancel();d.fall?.cancel();d.layer.remove();d.fix.remove();
+    frame.querySelector('.window-head').inert=false;
+    frame.classList.remove('torn-window');
+    damage.delete(id);
+  }
+  function cut(id){
+    const frame=pages[id]?.frame;
+    if(!frame||frame.hidden||mode==='single'||pointer)return;
+    let d=damage.get(id);
+    if(d?.n===3){repair(id);return}
+    if(!d){
+      const layer=document.createElement('canvas');
+      layer.className='window-fracture';layer.setAttribute('aria-hidden','true');
+      const fix=document.createElement('button');
+      fix.className='window-repair';fix.type='button';fix.textContent='↶  装回标题栏';
+      fix.hidden=true;fix.onclick=()=>repair(id);
+      frame.append(layer,fix);
+      d={layer,fix,n:0};damage.set(id,d);
+    }
+    const n=++d.n,w=frame.clientWidth,h=frame.clientHeight;
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    d.hit?.cancel();
+    if(!reduce)d.hit=frame.animate([{transform:'rotate(0)'},{transform:'rotate('+((n===2?-1:1)*n*1.65)+'deg) scale(.973)',offset:.18},{transform:'rotate(-.8deg)',offset:.52},{transform:'rotate(0)'}],{duration:430,easing:'ease-out'});
+    const layer=d.layer;
+    layer.width=w*2;layer.height=h*2;
+    const ctx=layer.getContext('2d');ctx.scale(2,2);
+    for(let j=0;j<n;j++){
+      const x=j===0?w*.27:j===1?w*.81:w*.54;
+      for(let i=0;i<8;i++){
+        const a=Math.PI*i/7;
+        ctx.save();ctx.translate(x,2);ctx.rotate(a);
+        const l=Math.min(146,w*.26)*(.55+.36*Math.sin(i*9))*(1+j*.2);
+        ctx.beginPath();ctx.moveTo(0,0);
+        ctx.lineTo(l*.26,6);ctx.lineTo(l*.42,-2);ctx.lineTo(l*.69,5);ctx.lineTo(l,0);
+        ctx.moveTo(l*.42,-2);ctx.lineTo(l*.53,-12);ctx.lineTo(l*.79,-15);
+        ctx.strokeStyle='#ffffffec';ctx.lineWidth=3.4;ctx.stroke();
+        ctx.strokeStyle='#173354';ctx.lineWidth=1.15;ctx.stroke();ctx.restore();
+      }
+    }
+    if(typeof tone==='function')tone(1060-120*n,90,.15);
+    if(n!==3)return;
+    d.fix.hidden=false;
+    const head=frame.querySelector('.window-head');
+    head.inert=true;frame.classList.add('torn-window');
+    if(!reduce){
+      const y=h-42;
+      d.fall=head.animate([
+        {top:"0px",transform:"none"},{top:"0px",transform:'translateY(7%) rotate(7deg)',offset:.16},
+        {top:"0px",transform:'translateY('+y+'px) rotate(-3deg)',offset:.69},
+        {top:"0px",transform:'translateY('+(y-32)+'px) rotate(2deg)',offset:.82},
+        {top:"0px",transform:'translateY('+y+'px) rotate(-1deg)'}
+      ],{duration:850,easing:'ease-in',fill:'forwards'});
+      d.fall.onfinish=()=>d.fall?.cancel();
+    }
+  }
+  window.addEventListener('keydown',e=>{
+    if(mode==='single'||root.hidden||!surface.getClientRects().length||e.repeat||
+      e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+    if(e.code==='KeyJ'){e.preventDefault();cut(active)}
+    if(e.code==='KeyZ')repair(active);
+  });
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const rects = new Map();
   let mode = 'single',
@@ -23,6 +90,7 @@ function createSiteDesk(root, pages, ico, select) {
   gate.innerHTML=`${ico('search',20)}<span>追踪来源</span>${ico('right',14)}`;
   const visible = () => order.filter((id) => open.includes(id) && !minimized.has(id));
   function reset() {
+    for(const id of damage.keys())repair(id);
     mode = 'single';
     minimized.clear();
     order = all.slice();
@@ -40,6 +108,7 @@ function createSiteDesk(root, pages, ico, select) {
     frame.setAttribute('aria-label', p.title + '窗口');
     frame.innerHTML = `<div class="window-head">
       <div class="window-drag" title="拖动窗口，双击最大化">${p.logo}<strong>${p.title}</strong><i></i></div>
+      <button type="button" class="window-strike" title="挥剑攻击窗口（J）" aria-label="挥剑攻击窗口"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 18l5-5M3 10l7 7M6 12L15 3l3-1-1 4-9 8"/></svg></button>
       <button data-action="split" class="window-layout" title="排列窗口" aria-label="排列窗口" aria-controls="view-layout" aria-expanded="false">${ico('panes',16)}</button>
       <button data-frame="min" title="最小化" aria-label="最小化${p.title}"><svg width="13" height="13" viewBox="0 0 12 12"><path d="M1 6h10" stroke="currentColor"/></svg></button>
       <button data-frame="max" title="最大化" aria-label="最大化${p.title}"><svg width="13" height="13" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1" stroke="currentColor" fill="none"/></svg></button>
@@ -47,6 +116,7 @@ function createSiteDesk(root, pages, ico, select) {
     </div><div class="window-content"></div>
     <div class="window-size" title="拖动缩放窗口" aria-hidden="true"></div>`;
     p.frame = frame;
+    frame.querySelector('.window-strike').onclick=()=>cut(id);
     frame.querySelector('.window-content').append(p.el);
     surface.append(frame);
   }
@@ -164,6 +234,7 @@ function createSiteDesk(root, pages, ico, select) {
     layout();
   }
   function change(next, restart = false) {
+    if(next==='single'||restart)for(const id of damage.keys())repair(id);
     if(next==='single'&&mode!=='single')priorMode=mode;
     if (next === 'stack' && (restart || !rects.size)) {
       minimized.clear();

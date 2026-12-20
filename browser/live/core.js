@@ -436,9 +436,12 @@ function makeLiveCore(){
         arc(0,0,76,start,2.18,i?red:cyan,3);
         arc(0,0,76,start+2.3,.28,i?red:cyan,3);
       }
+      c.save();
+      const impact=clamp(flash/.17,0,1);
+      c.rotate(-impact*.18);c.scale(1+.18*impact,1-.2*impact);
       at(-offset,-3,1,()=>path(mark,cyan));
       at(offset,4,1,()=>path(mark,red));
-      path(mark,flash>0?'#fff2a7':white);
+      path(mark,flash>0?'#fff2a7':white);c.restore();
       for(let i=0;i<6;i++){
         const phase=Math.floor(v*13)+i*3;
         const yy=Math.sin(phase*43)*59;

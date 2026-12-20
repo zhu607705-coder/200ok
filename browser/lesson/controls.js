@@ -29,7 +29,16 @@ function replay(){
 const buttons=new Set(),touches=new Map();
 let lastTap=-100,wasOnLink=false,queued=null;
 const held=key=>buttons.has(key)||[...touches.values()].includes(key);
+function releaseBlade(){
+ if(lockedInTrain()||redSignal()||level.finished||level.stage==='reflow'||level.stage==='airdrop'){iaido.cancel(player);return}
+ const face=player.iai?.face;
+ if(iaido.release(player,tone)){
+  if(!player.iai){action('hit',face);return}
+  queued=null;strike(false,false,face)
+ }
+}
 function clearInput(){
+ iaido.cancel(player);
  shots.clear();buttons.clear();touches.clear();thumb.clear();queued=null;lastTap=-100;wasOnLink=false;
  if(player)player.jumpBuffer=0;
 }
@@ -71,6 +80,7 @@ function action(key,aimFace,aimUp=false){
   else p.jumpBuffer=7
  }
  if(key==='hit'||key==='pogo'){
+  iaido.cancel(player);
   const down=key==='pogo'||held('down');
   const up=(held('up')||thumb.raised||aimUp)&&!down;
   const face=aimFace||Number(held('right'))-Number(held('left'))||p.face;
@@ -88,10 +98,14 @@ listen(window,'keydown',e=>{
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  e.preventDefault();if(e.repeat)return;
  soundOn();if(lockedInTrain()){level.feed.event.warning=18;return}
- if(key==='wave'){if(redSignal())foulSignal();else shots.keyboard();return}
- buttons.add(key);action(key)
+ if(key==='wave'){iaido.cancel(player);if(redSignal())foulSignal();else shots.keyboard();return}
+ buttons.add(key);
+ if(key==='hit'&&iaido.single&&!held('down')&&!held('up')&&!level.finished&&!redSignal()&&!['airdrop','reflow'].includes(level.stage)){
+  iaido.begin(player);return
+ }
+ action(key)
 });
-listen(window,'keyup',e=>{if(e.code==='KeyK')shots.releaseKey();buttons.delete(bindings[e.code])});
+listen(window,'keyup',e=>{if(e.code==='KeyJ'&&buttons.has('hit'))releaseBlade();if(e.code==='KeyK')shots.releaseKey();buttons.delete(bindings[e.code])});
 function navAction(x,y){
  if(y>=layout.shell)return false;
  if(incognito.press(x,y))return true;
@@ -118,7 +132,7 @@ function overLink(x,y){
 listen(canvas,'contextmenu',e=>e.preventDefault());
 listen(canvas,'pointerdown',e=>{
  if(e.button===2||(e.button===0&&e.ctrlKey)){
-  e.preventDefault();soundOn();
+  e.preventDefault();soundOn();iaido.cancel(player);
   if(redSignal())foulSignal();else if(e.offsetY>layout.shell&&e.offsetY<layout.floor)shots.begin(e,false);
   return
  }
@@ -141,11 +155,21 @@ listen(canvas,'pointerdown',e=>{
  lastTap=-100;
  if(level.stage==='links'&&player.on==='link1')return;
  if(redSignal()){foulSignal();return}
+ const face=Math.abs(player.x-x)>6?Math.sign(x-player.x):player.face;
+ if(iaido.single&&!['airdrop','reflow'].includes(level.stage)&&!held('down')&&!held('up')&&!thumb.raised&&!(e.pressure>=.66&&e.pressure<1)){
+  if(iaido.begin(player,face)){player.iai.pointer=e.pointerId;canvas.setPointerCapture(e.pointerId)}
+  return
+ }
  if(e.pointerType==='touch'||e.pointerType==='pen'){shots.begin(e,true);return}
- action('hit',Math.abs(player.x-x)>6?Math.sign(x-player.x):player.face)
+ action('hit',face)
 });
 listen(canvas,'dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
-for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>{thumb.end(e);shots.end(e)});
+for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>{
+ if(player.iai?.pointer===e.pointerId&&player.iai.phase!=='cut'){
+  if(e.type==='pointerup')releaseBlade();else iaido.cancel(player)
+ }
+ thumb.end(e);shots.end(e)
+});
 listen(canvas,'pointermove',e=>{
  shots.point(e);
  if(thumb.move(e)||shots.move(e))return;
@@ -172,6 +196,8 @@ function simulate(ms){
     const next=queued;queued=null;strike(false,next.up,next.face);
   }
   if(player.on!=='link1')wasOnLink=false;
+  if(lockedInTrain()||redSignal()||level.finished)iaido.cancel(player);
+  else iaido.tick(player,tone);
   tick();carry-=dt;
   const f=level.feed,finale=f?.finale;
   if(embedded&&f?.depart?.ready){
@@ -198,7 +224,7 @@ listen(window,'blur',blurGame);
 listen(document,'visibilitychange',blurGame);
 listen(window,'resize',()=>{resizeGame();draw()});
 const describe=()=>JSON.stringify({
- stage:level.stage,pose:tabCursor.pose(),wave:shots.state(),plugin:{active:incognito.active(),safe:incognito.safe(),frames:level.hatTicks},pack:level.pack,pair:level.pair,nextPair:level.nextPair,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
+ stage:level.stage,weapon:iaido.weapon,pose:tabCursor.pose(),wave:shots.state(),plugin:{active:incognito.active(),safe:incognito.safe(),frames:level.hatTicks},pack:level.pack,pair:level.pair,nextPair:level.nextPair,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
  clip:tabCursor.frame,player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,
  protection:player.hp===1&&!level.feed,pogo:level.adPogo,unlocked,freeze:level.stop,
  surfaces:surfaces(),trigger:geometry().trigger,jump:geometry().jump,feed:level.feed,finished:level.finished

@@ -12,7 +12,7 @@ const newsActor=(()=>{
   const scale=()=>innerHeight<475?.56:compact()?.72:.90;
   const typing=el=>el?.matches?.('input,textarea,select,[contenteditable=true]');
   function setHandoff(busy){control=busy?'doubao':'player';cancelShot();}
-  function release(){charge=null;keys.clear();axis=0;touch.clear();stick.clear();buffer.clear();if(hero)hero.jumpBuffer=0}
+  function release(){iaido.cancel(hero);charge=null;keys.clear();axis=0;touch.clear();stick.clear();buffer.clear();if(hero)hero.jumpBuffer=0}
   function jump(){
     if(!hero)return;
     if(hero.on!=='base'){hero.jumpBuffer=6;return}
@@ -106,7 +106,7 @@ const newsActor=(()=>{
   function tick(){
     const t=1/60,h=hero;
     if(freeze>0){freeze-=t;return}
-    time+=t;fx.step();
+    time+=t;iaido.tick(h,tone);fx.step();
     h.winding=power();
     if(h.jumpBuffer>0){
       if(h.on)jump();
@@ -192,6 +192,7 @@ const newsActor=(()=>{
       if(keys.has('KeyS')&&!hero.on){leapDown();return}
       if(hero.diving||wave&&hero.cast<=0)return;
       const up=keys.has('KeyW'),dir=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))||hero.face;
+      if(iaido.single&&!up){iaido.begin(hero,dir);return}
       buffer.press(hero.cast,()=>{
         if(wave||hero.diving||control!=='player'||typing(document.activeElement))return;
         const k=scale();
@@ -205,6 +206,14 @@ const newsActor=(()=>{
   window.addEventListener('keydown',key,true);
   window.addEventListener('keyup',e=>{
     keys.delete(e.code);
+    if(e.code==='KeyJ'&&active&&hero.iai){
+      const dir=hero.iai.face;
+      if(!typing(e.target)&&control==='player'&&iaido.release(hero,tone)){
+        const target={x:hero.x+dir*(72+62*iaido.bonus(hero))*scale(),y:hero.y-32*scale()};
+        if(!newsLevel.strikeAt(target,true))attack(target.x,target.y,null,'melee')
+      }
+      return
+    }
     if(e.code!=='KeyK'||charge===null)return;
     if(!active||typing(e.target)||control!=='player'){charge=null;return}
     const target=focusPoint();

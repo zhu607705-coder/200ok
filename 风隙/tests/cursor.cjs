@@ -15,7 +15,7 @@ const {pathToFileURL}=require('node:url');
   const start=()=>p.evaluate(()=>reset());
   const me=async()=>(await state()).players[0];
   const tap=code=>p.keyboard.press(code);
-  for(const k of ['i','q','p','t','r','m','f','k','j','l','c','v','ArrowLeft','ArrowUp','ArrowRight','ArrowDown','z','b','Escape','Backquote']){
+  for(const k of ['i','q','p','t','r','m','f','k','j','l','c','ArrowLeft','ArrowUp','ArrowRight','ArrowDown','z','b','Escape','Backquote']){
    await tap(k);await step(1)
   }
   assert.equal((await me()).last,'就绪');
@@ -59,6 +59,13 @@ const {pathToFileURL}=require('node:url');
   await start();await p.mouse.down({button:'left'});await step(34);await p.mouse.up({button:'left'});
   assert.equal((await state()).waves.length,0);assert.ok((await state()).recent.length>=2);
   console.log('PASS held attacks and per-shot aim snapshots');
+  await start();await tap('v');
+  await p.mouse.move(820,530);await p.mouse.down();await step(46);
+  assert.equal(await p.evaluate(()=>players[0].iai.phase),'ready');
+  assert.equal((await me()).attack,null);
+  await p.mouse.up();await step(1);assert((await me()).attack);
+  assert(await p.evaluate(()=>slashBox(players[0]).w>50));
+  await tap('v');assert.equal(await p.evaluate(()=>iaido.single),false);
   await start();await p.click('#zoom');await step(2);
   const z=(await state()).camera;assert.equal(z.zoom,3.5);
   await p.mouse.click(900,174,{button:'right'});await step(1);

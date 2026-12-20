@@ -115,7 +115,22 @@ const poses = {
     {base:20.5,lean:-4.8,sway:2.2,compression:.87,spread:5,lift:2.7,steps:[[[4,21],[6,24]],[[-5,21],[-8,24]]]}
   ],
   brace:[{base:20.9,lean:4.4,sway:1,compression:.78,spread:4,lift:2,steps:[[[4,21],[3,24]],[[-4,22],[-6,24]]]}],
-  flinch:[{base:19,lean:-5,sway:1,compression:.9,spread:2,lift:2,steps:[[[4,20],[6,23]],[[-2,21],[-4,23]]]}]
+  // Three separate silhouettes on impact: fold, recoil, plant a foot.
+  flinch:[
+    {base:20.2,lean:4.8,sway:1.2,compression:.70,spread:5,lift:2,steps:[[[4,21],[6,24]],[[-3,20],[-4,23]]]},
+    {base:18.4,lean:-8,sway:2,compression:.90,spread:2,lift:5,steps:[[[5,19],[7,22]],[[-2,21],[-6,24]]]},
+    {base:20.3,lean:-3.7,sway:1.4,compression:.81,spread:3,lift:1,steps:[[[4,21],[7,24]],[[-3,21],[-6,24]]]}
+  ],
+  tumble:[
+    {base:17,lean:-9,sway:1,compression:.77,spread:4,lift:2,steps:[[[6,18],[7,22]],[[3,19],[1,22]]]},
+    {base:18,lean:-4,sway:1,compression:.91,spread:4,lift:4,steps:[[[4,20],[8,22]],[[-1,20],[-3,23]]]}
+  ],
+  pursue:[
+    {base:20,lean:7,sway:3,compression:.8,spread:6,lift:1,running:true,steps:[[[5,21],[7,24]],[[-5,21],[-10,22]]]},
+    {base:18,lean:6,sway:2,compression:.87,spread:5,lift:2,running:true,steps:[[[2,21],[-2,24]],[[-3,19],[-8,17]]]},
+    {base:20,lean:7,sway:3,compression:.8,spread:6,lift:1,running:true,steps:[[[-5,21],[-10,22]],[[5,21],[7,24]]]},
+    {base:18,lean:6,sway:2,compression:.87,spread:5,lift:2,running:true,steps:[[[-3,19],[-8,17]],[[2,21],[-2,24]]]}
+  ]
 };
 // Sample the joints before rasterizing the glyphs. Only the short strike
 // clips are tweened. Reuse the samples for both fighters and every replay.
@@ -158,6 +173,7 @@ function cloakOutline({ lean, compression, spread, lift, running }) {
   return corners.map(([x,y]) => [x - y / 13 * lean, y * compression]);
 }
 
+const cellKey=(x,y)=>(x+64)*131072+Math.round((y+64)*1024);
 function drawSegment(a, b, radius, shade, grid) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
@@ -165,7 +181,7 @@ function drawSegment(a, b, radius, shade, grid) {
   for (let y = Math.floor(Math.min(a[1], b[1]) - radius); y <= Math.ceil(Math.max(a[1], b[1]) + radius); y++) {
     for (let x = Math.floor(Math.min(a[0], b[0]) - radius); x <= Math.ceil(Math.max(a[0], b[0]) + radius); x++) {
       const t = lengthSquared ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / lengthSquared)) : 0;
-      if (Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) <= radius) grid.set(x + "," + y, {x,y,shade});
+      if (Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) <= radius) grid.set(cellKey(x, y), {x,y,shade});
     }
   }
 }
@@ -240,13 +256,17 @@ function makeGlyphFrame(pose) {
       }
       if (!shade) continue;
       const row = y + pose.base;
-      grid.set(x + "," + row, {x, y:row, shade});
+      grid.set(cellKey(x, row), {x, y:row, shade});
     }
   }
-  return [...grid.values()].map(cell => ({
-    ...cell,
-    edge: [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => !grid.has((cell.x + dx) + "," + (cell.y + dy)))
-  }));
+  const out = [];
+  for (const cell of grid.values()) {
+    const cx = cell.x, cy = cell.y;
+    const edge = !grid.has(cellKey(cx + 1, cy)) || !grid.has(cellKey(cx - 1, cy)) ||
+      !grid.has(cellKey(cx, cy + 1)) || !grid.has(cellKey(cx, cy - 1));
+    out.push({ x:cx, y:cy, shade:cell.shade, edge });
+  }
+  return out;
 }
 
 const shapes=Object.fromEntries(Object.keys(poses).map(name=>[name,[]]));
@@ -263,7 +283,16 @@ function sample(name,index,action){
  return {name,index,pose,action};
 }
 function select(p){
- if(p.stun>0&&!p.attackPose)return sample('flinch',0);
+ const draw=p.iai;
+ if(draw&&draw.phase==='cut'){
+  const index=draw.age<2?0:draw.age<6?2:draw.age<11?3:draw.age<15?4:draw.age<18?5:draw.age<21?6:7;
+  return sample(p.ground<0?'slashAir':'slash1',index,'drawCut');
+ }
+ if(draw&&draw.age>=12)return sample('windup',Math.min(2,Math.floor((draw.age-12)/11)));
+ if((p.hitFrames>0||p.stun>0)&&!p.attackPose){
+  if(p.ground<0)return sample('tumble',p.hitFrames>5?0:1);
+  return sample('flinch',p.hitFrames>9?0:p.hitFrames>4?1:2);
+ }
  if(p.winding>0&&p.ground>=0&&!p.attackPose){
   const index=Math.min(2,Math.floor(3*p.winding));
   return sample('windup',index);
@@ -276,6 +305,8 @@ function select(p){
     prog<.1?0:prog<.17?1:prog<.33?2:prog<.46?3:prog<.59?4:prog<.72?5:prog<.86?6:7;
   return sample(key,index,p.attackPose);
  }
+ if(!p.dash&&p.ground>=0&&p.pursuit>0&&p.face*p.vx>75)
+  return sample('pursue',Math.floor(frame/4)%4);
  const name=p.dash?'dash':p.ground<0?(Math.abs(p.vy)<(p.apexSpeed||95)?'apex':p.vy<0?'jump':'fall'):p.land>=5?'brace':p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
  return sample(name,index);
@@ -284,6 +315,7 @@ function attach(p,pose){
  return {x:p.x+p.face*pose.lean*1.12,y:p.y+(pose.base-24.45-3.35)*4.05}
 }
 function init(p){
+ p.hitFrames=p.pursuit=p.lastFlash=0;
  const anchor=attach(p,idlePose);
  p.cloth=Array.from({length:count+1},(_,i)=>{
    const x=anchor.x-p.face*i*3.12,y=anchor.y+i*.99;
@@ -292,6 +324,14 @@ function init(p){
  p.fabricV=0;p.fabricY=0;
 }
 function step(p){
+ // Timers are visual only. Never steal input, advance during a hit stop,
+ // or move the contact box to simulate a lunge.
+ const flash=p.flash||0;
+ p.hitFrames=flash>p.lastFlash?11:Math.max(0,(p.hitFrames||0)-1);
+ p.lastFlash=flash;
+ if(p.hitFrames)p.pursuit=0;
+ else if(p.dash||p.attackPose==='slash1'||p.attackPose==='slash2'||p.action==='rush')p.pursuit=18;
+ else if(p.pursuit)p.pursuit--;
  const {pose}=select(p),root=attach(p,pose);
  if(!p.cloth||Math.abs(root.x-p.cloth[0].x)>90)init(p);
  const points=p.cloth,dt=1/120;
@@ -335,6 +375,10 @@ function step(p){
    spray(tail.x,tail.y,-p.face*(.3+run*.8),-.3-rand()*.4,28+rand()*18,p.id===1?mist:warm,-.005,'~:;.+',10);
  }
 }
+const usedCloth=new Set();
+const clothPos=new Float64Array(18);
+const swordGuardPath=new Path2D('M-12 -2H-9V2H-12ZM1 -7L6 -10L8 -8L6 -4V4L8 8L6 10L1 7Z');
+const swordEdgePath=new Path2D('M4 -7L6 -6V6L4 7L2 0Z');
 function render(g,p,f,ghost=false,zoom=1){
  const {name,index,pose}=select(p);
  const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
@@ -344,7 +388,18 @@ function render(g,p,f,ghost=false,zoom=1){
  const bob=(name==='run'&&index===2?-1.6:0)+squish;
  const lean=p.recoil?-p.recoil*.34:p.stun?-3:0;
  const rows=shapes[name][index];
- const shine=p.flash>1;
+ const shine=p.hitFrames>8;
+ if(!ghost&&(name==='pursue'||name==='dash'||name==='tumble'||name==='flinch')){
+  const hurt=name==='flinch'||name==='tumble';
+  const n=hurt?12:9;
+  for(let i=0;i<n;i++){
+   const u=((i*7+frame)%n)/n;
+   g.globalAlpha=a*(1-u)*.83;
+   const dx=hurt?9+u*31:-16-u*38;
+   const dy=hurt?-38+(i%5-2)*(7+u*6):-18-i*3;
+   label(g,hurt?'*+x!/'[i%5]:'-:=;/'[i%5],dx*dir,dy,hurt?'#ffad97':ink.rim)
+  }
+ }
  g.save();g.translate(x,y);g.scale(zoom,zoom);
  font(g,5.55);
  const draw=(col,row,shade,edge,id)=>{
@@ -356,27 +411,34 @@ function render(g,p,f,ghost=false,zoom=1){
   const face=shade.startsWith('crown')||shade==='hair';
   const mark=foot?'i;lj+'[Math.abs(id)%5]:fade&&n<20?'.':edge?';:+i'[n%4]:
    face?'=#@'[n%3]:'=+#@m#0vx'[n%9];
-  label(g,mark,col,row,shine?'#fffbee':ink[shade])
+  label(g,mark,col,row,shine?(edge?'#ff766c':'#ffe8c8'):ink[shade])
  };
  const nodes=p.cloth;
  if(!ghost&&nodes){
   // Interpolate the width across the moving spine of the fabric. Only
   // characters are painted, leaving genuine gaps on the trailing edge.
-  const height=pose.compression||1;
-  const positions=nodes.map(n=>[mix(n.ox,n.x,f)-x,mix(n.oy,n.y,f)-y+bob*.62]);
-  const used=new Set();
+  const height=pose.compression||1,yOff=bob*.62;
+  for(let idx=0;idx<=count;idx++){
+   const nd=nodes[idx];
+   clothPos[idx*2]=mix(nd.ox,nd.x,f)-x;
+   clothPos[idx*2+1]=mix(nd.oy,nd.y,f)-y+yOff;
+  }
+  usedCloth.clear();
   for(let i=count;i>0;i--){
-   const [x1,y1]=positions[i-1],[x2,y2]=positions[i];
+   const x1=clothPos[(i-1)*2],y1=clothPos[(i-1)*2+1],x2=clothPos[i*2],y2=clothPos[i*2+1];
    const steps=Math.max(1,Math.round(Math.hypot(x2-x1,y2-y1)/2.84));
    for(let k=0;k<steps;k++){
     const v=1-k/steps,u=(i-1+v)/count;
     const cx=mix(x1,x2,v),cy=mix(y1,y2,v);
     const half=(17-u*9+Math.sin(u*Math.PI)*1.6)*height;
-    for(let j=-Math.floor(half/4);j<=Math.floor(half/4);j++){
-     const yy=cy+j*4.04,xx=cx+dir*j*1.05*(1-u);
-     const key=Math.round(xx/2.75)+','+Math.round(yy/3.96);
-     if(used.has(key)||yy>-7)continue;
-     used.add(key);
+    const lim=Math.floor(half/4);
+    for(let j=-lim;j<=lim;j++){
+     const yy=cy+j*4.04;
+     if(yy>-7)continue;
+     const xx=cx+dir*j*1.05*(1-u);
+     const key=((Math.round(xx/2.75)+512)<<12)|((Math.round(yy/3.96)+512)&0xfff);
+     if(usedCloth.has(key))continue;
+     usedCloth.add(key);
      draw(xx,yy,j>0&&u<.38?'cloak':'cloakShade',i===count||Math.abs(j*4)+4>half,i*31+j*7+k);
     }
    }
@@ -390,5 +452,37 @@ function render(g,p,f,ghost=false,zoom=1){
  }
  g.restore()
 }
-return {init,step,render,select};
+function asciiSword(len,time,{hot=false,attack=false,night=false,ctx,back=false,cast=false}={}){
+  const ink=night?'#fff3d8':'#241a2e';
+  const edge=cast?(hot?'#f89024':'#00a8b7'):back?'#f69c08':'#e71d3e';
+  const deep=cast?'#0d4164':back?'#953c10':'#7d1635';
+  const metal=night?'#37263d':'#12192c';
+  const l=Math.max(6,len-7);
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  // Tsuba, braided grip, narrow spine and the negative-space point.
+  ctx.fillStyle=metal;ctx.fillRect(-10,-2.35,18,4.7);
+  ctx.strokeStyle=edge;ctx.lineWidth=1.6;
+  for(let j=-9;j<=0;j+=3.5){
+    ctx.beginPath();ctx.moveTo(j,-1.7);ctx.lineTo(j+2,1.7);ctx.stroke();
+  }
+  ctx.fillStyle=ink;ctx.fill(swordGuardPath);
+  ctx.fillStyle=edge;ctx.fill(swordEdgePath);
+  ctx.translate(6,0);
+  ctx.beginPath();ctx.moveTo(0,-3.7);ctx.quadraticCurveTo(l*.76,-2.5,l+1,-7);
+  ctx.lineTo(l-4,-1);ctx.quadraticCurveTo(l*.65,3.4,0,3.4);ctx.closePath();
+  ctx.fillStyle=metal;ctx.fill();ctx.strokeStyle=night?'#ffefe1':deep;ctx.lineWidth=.85;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,1);ctx.quadraticCurveTo(l*.7,1.5,l,-5.6);
+  ctx.lineTo(l-4,-.6);ctx.quadraticCurveTo(l*.6,3.8,0,3.3);ctx.closePath();
+  ctx.fillStyle=edge;ctx.fill();
+  ctx.beginPath();ctx.moveTo(1,.75);ctx.quadraticCurveTo(l*.7,1.8,l-2,-4.6);
+  ctx.strokeStyle=attack?'#ffffdb':'#ffefd5';ctx.lineWidth=attack?1.65:.95;ctx.stroke();
+  ctx.font='bold 4.4px Consolas,Menlo,monospace';ctx.fillStyle=back?'#ffda87':'#ffd7d3';
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  if(l>16)ctx.fillText(back?'//+':'#=/ ',2,-1.3,l*.46);
+  if(attack&&l>25){
+    ctx.fillStyle='#fff4bb';ctx.fillRect(l*.6,-1,l*.16,1);
+  }
+  ctx.restore();
+}
+return {init,step,render,select,sword:asciiSword};
 })();

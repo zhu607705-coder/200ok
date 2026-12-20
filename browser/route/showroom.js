@@ -113,14 +113,24 @@ const carFleet=(()=>{
     const ctx=tex.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(img,f.x,f.y,f.w,f.h,0,0,f.w,f.h);
     try{
-      const pixels=ctx.getImageData(0,0,f.w,f.h),a=pixels.data;
-      for(let i=0;i<a.length;i+=4){
-        const r=a[i],g=a[i+1],b=a[i+2],chroma=Math.min(g,b)-r;
-        if(!a[i+3]||chroma<8||b-g>30)continue;
-        const strength=clamp((chroma-8)/25,0,1);
+      const pixels=ctx.getImageData(0,0,f.w,f.h),a=pixels.data,len=a.length,warm=paint===1;
+      for(let i=0;i<len;i+=4){
+        if(!a[i+3])continue;
+        const g=a[i+1],b=a[i+2];
+        if(b-g>30)continue;
+        const r=a[i],chroma=(g<b?g:b)-r;
+        if(chroma<8)continue;
+        const raw=(chroma-8)*.04,strength=raw>=1?1:raw;
         const shine=.57*g+.43*b;
-        const hue=paint===1?[shine+chroma*.79,r+.41*chroma,r+.08*chroma]:[shine*.87,shine*.92,shine*.98];
-        for(let j=0;j<3;j++)a[i+j]+=strength*(hue[j]-a[i+j]);
+        if(warm){
+          a[i]=r+strength*(shine+chroma*.79-r);
+          a[i+1]=g+strength*(r+.41*chroma-g);
+          a[i+2]=b+strength*(r+.08*chroma-b);
+        }else{
+          a[i]=r+strength*(shine*.87-r);
+          a[i+1]=g+strength*(shine*.92-g);
+          a[i+2]=b+strength*(shine*.98-b);
+        }
       }
       ctx.putImageData(pixels,0,0);
     }catch{

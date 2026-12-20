@@ -12,6 +12,7 @@ function createBladeFx(overlay=null){
   // The original palette is for a night sky. Preserve separate hot cores and
   // dark strokes against white without recolouring the rest of the page.
   const ink={
+    '#401529':'#401529','#f51a32':'#f51a32','#f09915':'#f09915',
     '#528aa7':'#063d66','#72d7ee':'#008bb8','#c6eef5':'#05529c',
     '#fffefa':'#005b7b','#ffe6ab':'#ee6c27','#e5412b':'#b3310f',
     '#ff9e38':'#ed6d18','#ffeeb2':'#b3450c','#7ad5ff':'#0078b7',
@@ -19,12 +20,29 @@ function createBladeFx(overlay=null){
     '#fffade':'#ae3200','#ffba7b':'#e76300','#ff7649':'#db4a21','#e16850':'#91360a',
     '#e3f1fc':'#284f70','#90b7cf':'#2684ae','#779cb9':'#344b5c','#a8d4db':'#137e91'
   };
+  // Canvas filters composite each glyph separately. Resolve the night colours once.
+  const nightInk=Object.create(null);
+  const invHexCache=Object.create(null);
+  function invHex(hex){
+    let out=invHexCache[hex];
+    if(!out){
+      out=invHexCache[hex]='#'+(0xffffff-parseInt(hex.slice(1),16)).toString(16).padStart(6,'0');
+    }
+    return out;
+  }
+  for(const [source,hex] of Object.entries(ink)){
+    nightInk[source]=invHex(hex);
+  }
+  const fontTable=Array.from({length:40},(_,n)=>'bold '+Math.max(7,n)+'px Menlo,Consolas,monospace');
+  let palette=ink;
   function font(g,n){
-    g.font='bold '+Math.max(7,n)+'px Menlo,Consolas,monospace';
+    const sz=Math.max(7,n|0);
+    g.font=sz<40?fontTable[sz]:'bold '+sz+'px Menlo,Consolas,monospace';
     g.textAlign='center';g.textBaseline='middle';
   }
   function label(g,str,x,y,color){
-    g.fillStyle=ink[color]||color;
+    if(str===' ')return;
+    g.fillStyle=palette[color]||color;
     g.fillText(str,x,y);
   }
   'use strict';
@@ -315,10 +333,26 @@ function drawFx(g){
   }
   g.restore()
  }
- for(const p of particles){
-  const fade=p.age/p.life;
-  font(g,Math.round(p.size));
-  glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color)
+ if(particles.length){
+  const buckets=drawFx.b||(drawFx.b=Array.from({length:33},()=>[]));
+  let minS=32,maxS=0;
+  for(let i=0;i<particles.length;i++){
+   const p=particles[i];
+   const sz=Math.min(32,Math.max(7,Math.round(p.size)));
+   if(sz<minS)minS=sz;
+   if(sz>maxS)maxS=sz;
+   buckets[sz].push(p);
+  }
+  for(let sz=minS;sz<=maxS;sz++){
+   const list=buckets[sz];
+   if(!list.length)continue;
+   font(g,sz);
+   for(let i=0;i<list.length;i++){
+    const p=list[i],fade=p.age/p.life;
+    glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color);
+   }
+   list.length=0;
+  }
  }
  g.restore()
 }
@@ -348,8 +382,11 @@ function drawFx(g){
     else if(guard)tone(910,660,.05);
     else if(!landing)tone(kind==='bounce'?197:145,48,.08);
   }
-  function drawImpacts(g){
+  function drawImpacts(g,night=false){
+    const altShard=night?invHex('#ffb93b'):'#ffb93b';
+    const crossCore=night?'#000000':'#ffffff';
     for(const a of impacts){
+      const mainInk=night?invHex(a.ink):a.ink;
       const u=a.age/a.life,fade=(1-u)**1.55,slam=a.kind==='slam';
       g.save();g.translate(a.x,a.y);g.scale(a.dir*a.size,a.size);
       if(!slam)g.rotate(a.angle);
@@ -357,23 +394,23 @@ function drawFx(g){
       if(!calm.matches){
         const radius=8+44*(1-(1-u)**3);
         g.globalAlpha=alpha*fade*.78;
-        g.lineWidth=3*(1-u)+.7;g.strokeStyle=a.ink;
+        g.lineWidth=3*(1-u)+.7;g.strokeStyle=mainInk;
         g.beginPath();g.ellipse(0,0,radius*1.14,radius*(slam?.19:.74),0,0,TAU);g.stroke();
         // Strong near the contact, brief and directional at the far edge.
         for(let j=0;j<8;j++){
           const theta=slam?-Math.PI*(j+.5)/8:(j-3.5)*.35+(j%3===0?Math.PI:0);
           const tip=(28+((j*19)%29))*(.55+u),start=tip*(.15+.85*u);
           g.save();g.rotate(theta);
-          g.fillStyle=j%2?a.ink:'#ffb93b';
+          g.fillStyle=j%2?mainInk:altShard;
           g.beginPath();g.moveTo(start,-2.3*fade);g.lineTo(tip,0);g.lineTo(start,2.3*fade);g.closePath();g.fill();
           g.restore();
         }
       }
       if(!slam){
         g.globalAlpha=alpha*fade;
-        g.fillStyle=a.ink;
+        g.fillStyle=mainInk;
         g.beginPath();g.arc(0,0,8*fade,0,TAU);g.fill();
-        drawImpactCross(g,{x:0,y:0,life:a.life-a.age,maxLife:a.life,ang:-.48,len:calm.matches?18:39,thick:6,ink:a.ink});
+        drawImpactCross(g,{x:0,y:0,life:a.life-a.age,maxLife:a.life,ang:-.48,len:calm.matches?18:39,thick:6,ink:mainInk},crossCore);
       }
       g.restore();
     }
@@ -389,7 +426,7 @@ function drawFx(g){
       for(let i=0;i<(calm.matches?2:7);i++){
         const th=a+(rand()-.5)*1.15;
         spray(x/z+dir*21*Math.cos(th),y/z+21*Math.sin(th),
-          dir*6*Math.cos(th),6*Math.sin(th),5+i*.7,cool,0,'+/-·',9);
+          dir*6*Math.cos(th),6*Math.sin(th),5+i*.7,['#401529','#f51a32','#f09915'],0,'+#/=x',9);
       }
       return;
     }
@@ -459,13 +496,18 @@ function drawFx(g){
     if(!windingUp)full=false;
     else if(power()===1)chargePeak();
   }
-  function draw(g){
+  function draw(g,night=false){
     g.save();
-    g.scale(scale(),scale());
+    palette=night?nightInk:ink;
+    const z=scale();
+    g.scale(z,z);
     drawTraces(g,1);drawFx(g);
-    drawImpacts(g);
+    // Invert solid impact colors directly in sRGB to avoid per-shape full-canvas Skia filter passes.
+    drawImpacts(g,night);
+    const clashInk=night?invHex('#088fac'):'#088fac';
+    const clashCore=night?'#000000':'#ffffff';
     for(const a of arcs)if(a.kind==='clash'){
-      drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:'#088fac'});
+      drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:clashInk},clashCore);
     }
     g.restore();
   }

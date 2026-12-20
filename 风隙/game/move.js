@@ -24,7 +24,8 @@ function note(p,msg){p.last=msg;events.push({frame,id:p.id,msg});if(events.lengt
 function area(p){return {x:p.x,y:p.y-34,w:18,h:34}}
 function slashBox(p){
  const {d,xdir}=p.slash;
- return d===0?{x:p.x+xdir*29,y:p.y-35,w:25,h:29}:
+ const ext=iaido.bonus(p)*43;
+ return d===0?{x:p.x+xdir*(29+ext),y:p.y-35,w:25+ext,h:29}:
   {x:p.x+xdir*6,y:p.y+(d<0?-80:16),w:31,h:30};
 }
 function overlap(a,b){return Math.abs(a.x-b.x)<=a.w+b.w&&Math.abs(a.y-b.y)<=a.h+b.h}
@@ -45,6 +46,8 @@ function launch(p,v,what){
 }
 function move(p,input){
  const {x,y,pressed,held,released}=input;
+ if(p.dash||p.stun||pressed.has('wave')||pressed.has('dash'))iaido.cancel(p);
+ else iaido.tick(p,()=>whoosh('clash'));
  p.px=p.x;p.py=p.y;
  if(p.recover>0)p.recover--;
  else p.stamina=Math.min(3,p.stamina+1/66);
@@ -75,6 +78,8 @@ function move(p,input){
   p.dash=0;p.invul=0;p.face=aim&&Math.abs(aim.x)>.08?Math.sign(aim.x):x||p.face;
   const vertical=y||(aim&&Math.abs(aim.y)>.63?Math.sign(aim.y):0);
   const d=vertical<0?-1:vertical>0&&air?1:0;
+  p.backhand=d===0&&clock-(p.lastCut??-60)<35&&!p.backhand;
+  p.lastCut=clock;
   p.slash={id:++seq,d,xdir:p.face,age:0,contact:false};
   if(d===1){p.downAt=-1;p.jumpBuffer=0;p.vy=Math.max(p.vy,4)}
   note(p,['上挑','横斩','下劈'][d+1]);effect('slash',p.x,p.y-36,p.slash.xdir,d,p.id);
@@ -309,6 +314,11 @@ function tick(){
   move(p,inputs[p.id-1]);
  }
  items();resolve(inputs);
- players.forEach(cursorV13.step);
+ for(const p of players){
+  const sl=p.slash;
+  p.attackPose=sl?(sl.d>0?'slashDown':sl.d<0?'slashUp':p.backhand?'slash2':'slash1'):p.recoil?'castWave':null;
+  p.attackProgress=sl?sl.age/13:p.recoil?1-p.recoil/14:0;
+  cursorV13.step(p)
+ }
  if(mode!=='solo'&&players.every(p=>p.hp===0))winner='draw';
 }

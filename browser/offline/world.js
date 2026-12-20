@@ -25,29 +25,35 @@ const valley=(()=>{
   function notice(str,life=2){state.tip=str;state.tipUntil=state.t+life;}
   function stage(name){
     clearBuffer();
-    state.stage=name;state.age=0;state.tip='';state.tipUntil=0;
+    iaido.cancel(state.hero);state.stage=name;state.age=0;state.tip='';state.tipUntil=0;
     canvas.dispatchEvent(new CustomEvent('offline-stage',{detail:{stage:name}}));
   }
   function place(x,h=0,on='floor'){
     const q=state.hero;
-    Object.assign(q,{x,h,on,vx:0,v:0,airJump:1,dive:false,cast:0,grace:0,recover:0,diveLeft:0});
+    Object.assign(q,{x,h,on,vx:0,v:0,airJump:1,airHangs:2,dive:false,airSlash:false,crouch:false,cast:0,grace:0,recover:0,diveLeft:0});
   }
-  function start(name='cable'){
+  const preview=document.body.dataset.story==='inbox';
+  function start(name='intro'){
+    messenger.close();
     clearBuffer();
     if(!state)saved=snapshot();
     releaseAll();
     boss=null;pointer=null;waves=[];sparks=[];charging=null;
-    state={stage:'cable',age:0,t:0,hero:{face:1},life:7,inv:0,signal:0,locks:[false,false,false],
+    state={stage:'intro',age:0,t:0,hero:{face:1},life:7,inv:0,signal:0,locks:[false,false,false],
       bridge:0,key:false,second:false,stagger:0,score:0,hazards:[],cloudTimer:0,
-      particles:[],markers:[],road:0,tip:'',tipUntil:0,plug:0,shake:0,wave:[],pat:0};
-    place(94);
-    player={x:X(94),y:ground(),vy:0,vx:0,face:1,on:'floor',cast:0,diving:false};
-    if(name==='feishu'&&owned)enterFeishu();
+      particles:[],rings:[],impacts:[],slashes:[],popups:[],markers:[],road:0,tip:'',tipUntil:0,plug:0,shake:0,wave:[],pat:0,
+      revealAt:-9,lagFreeze:0,lagWarn:0,lagSnap:null,lagTrail:null,nextLag:9,hitstop:0};
+    place(180);
+    player={x:X(180),y:ground(),vy:0,vx:0,face:1,on:'floor',cast:0,diving:false};
+    if(name==='feishu'&&(owned||preview))enterFeishu();
+    else if(name==='offline-boss'||name==='boss'){state.signal=3;beginFight(false);}
+    else if(name==='offline-rage'||name==='rage'){state.signal=3;beginFight(true);}
     bladeFx.clear();tabCursor.init();
     canvas.focus({preventScroll:true});
   }
   function leave(){
     if(!state)return;
+    messenger.close();
     state=null;lastBeat=-1;
     restore(saved);saved=null;
     // A navigation may have already selected a different station.
@@ -58,7 +64,7 @@ const valley=(()=>{
   }
   function sync(){
     const q=state.hero;
-    Object.assign(player,{x:X(q.x),y:Y(q.h),face:q.face,vx:q.vx*ux(),vy:-q.v*scale(),
+    Object.assign(player,{iai:q.iai,x:X(q.x),y:Y(q.h),face:q.face,vx:q.vx*ux(),vy:-q.v*scale(),
       on:q.on,diving:q.dive,cast:q.cast,lastAim:null,winding:state.charge||0,castDuration:q.heavy?.42:.32,
       slashStyle:q.heavy&&(isBattle()||state.stage==='feishu')?'castWave':q.upper?'slashUp':q.backhand?'slash2':'slash1'});
   }
@@ -96,12 +102,32 @@ const valley=(()=>{
   }
   function lockAt(i){
     const t=state.t;
-    return {x:[567,735,905][i]+Math.sin(t*1.55+i*2)*19,h:[205,277,352][i]+Math.cos(t*1.9+i)*9};
+    const freq=[.78,.66,.58][i], phase=[0,2.1,4.2][i], amp=[430,440,425][i];
+    const baseH=[155,225,265][i], hAmp=[65,75,80][i], hFreq=[1.56,1.32,1.24][i], hPhase=[.4,1.8,.9][i];
+    const x=550+Math.sin(t*freq+phase)*amp;
+    const vx=Math.cos(t*freq+phase)*amp*freq;
+    const h=baseH+(i===2?Math.cos(t*hFreq+hPhase):Math.sin(t*hFreq+hPhase))*hAmp;
+    return {x,h,vx};
+  }
+  function flyCrossAt(){
+    const t=state.t;
+    const x=550+Math.sin(t*1.35)*290;
+    const h=172+Math.sin(t*2.7)*56;
+    const vx=Math.cos(t*1.35)*290*1.35;
+    return {x,h,vx};
+  }
+  function shatterCross(pt){
+    const a=state;
+    a.swingHit=true;a.shake=.16;a.revealAt=a.t;
+    scatter(pt.x,pt.h,'red',24);scatter(pt.x,pt.h,'teal',16);scatter(pt.x,pt.h,'gold',10);
+    sound(760,1480,.14,'square',.06);chime();
+    stage('cable');
+    notice('断网叉号已击碎！路由器已出现，靠近开关挥剑或重击水晶头。',2.8);
   }
   function cloudEnabled(i){
     if(state.stage==='meter')return i===3;
     if(state.stage==='diagnose')return i===0||i===3;
-    return i<2||state.locks[i-2];
+    return true;
   }
   function floors(){
     const list=[{id:'floor',x:550,h:0,w:1120}];
@@ -110,12 +136,11 @@ const valley=(()=>{
       if(state.signal>=2)list.push({id:'diagnostic',x:978,h:352,w:154});
       if(gateOpen())bridge.forEach(([x,h],i)=>list.push({id:'ip'+i,x,h,w:137}));
     }
-    if(state.stage==='feishu')list.push({id:'message',x:834,h:124,w:282});
     return list.concat(trackEdges.lines());
   }
   function restoreSignal(n){
     state.signal=n;chime();scatter(state.hero.x,state.hero.h+40);
-    if(n===1){stage('wifi');notice('云朵已通电，跳上去击打三个锁点。',2.6);}
+    if(n===1){stage('wifi');notice('云朵已通电，跳上去击落三只像素飞鸟！',2.6);}
     if(n===2){stage('dns');notice('DNS 已连通。踩下右侧的「运行诊断」。',2.4);}
     if(n===3){
       stage('story');place(250);
@@ -124,71 +149,152 @@ const valley=(()=>{
   }
   function jump(){
     const q=state.hero;
-    if(q.dive||q.recover>0||q.on===null&&q.grace<=0&&q.airJump<=0){jumpBuffer=6;return}
-    jumpBuffer=0;
-    const second=q.on===null&&q.grace<=0;
-    if(second)q.airJump--;
-    q.on=null;q.grace=0;q.dive=false;q.v=620;
-    bladeFx.emit(second?'jump2':'jump',X(q.x),Y(q.h),q.face);
+    const grounded=q.on!==null||q.grace>0;
+    if(grounded){
+      jumpBuffer=0;
+      q.on=null;q.grace=0;q.dive=false;q.recover=0;q.diveLeft=0;q.crouch=false;q.v=645;
+      bladeFx.emit('jump',X(q.x),Y(q.h),q.face);
+      sound(340,580,.08,'triangle',.055);
+      return;
+    }
+    if(q.airJump>0&&(!q.dive||q.diveLeft<.16)){
+      jumpBuffer=0;q.airJump--;
+      q.on=null;q.grace=0;q.dive=false;q.recover=0;q.diveLeft=0;q.v=625;
+      state.rings.push({x:q.x,h:q.h+4,age:0,max:.26,color:'teal',r0:8,r1:36});
+      scatter(q.x,q.h,'teal',8);
+      bladeFx.emit('jump2',X(q.x),Y(q.h),q.face);
+      sound(500,860,.095,'triangle',.06);
+      return;
+    }
+    jumpBuffer=6;
   }
-  function bounce(h){
+  function bounce(h,vel=740){
     const q=state.hero;
     player.impactPose='slashDown';
-    q.h=h;q.v=740*Math.sqrt(perks().pogo);q.dive=false;q.recover=0;q.diveLeft=0;q.airJump=1;q.grace=0;q.on=null;
-    bladeFx.emit('bounce',X(q.x),Y(h),q.face,Math.PI/2);sound(810,1540,.18);
+    q.h=Math.max(q.h,h);q.v=vel*Math.sqrt(perks().pogo);q.dive=false;q.airSlash=false;q.recover=0;q.diveLeft=0;q.airJump=1;q.airHangs=2;q.grace=0;q.on=null;
+    state.rings.push({x:q.x,h:h,age:0,max:.26,color:'teal',r0:10,r1:46});
+    bladeFx.emit('bounce',X(q.x),Y(h),q.face,Math.PI/2);
+    sound(920,1680,.13,'triangle',.075);
+  }
+  function spawnSlash(dir,style,heavy=false){
+    const q=state.hero;
+    state.slashes.push({x:q.x,h:q.h+34,dir,style,heavy,age:0,max:style==='airDown'?.22:heavy?.22:.16});
+  }
+  function spawnPopup(x,h,text,color='teal'){
+    state.popups.push({x,h,text,color,age:0,max:.65});
+  }
+  function spawnImpact(x,h,color='teal',heavy=false){
+    state.impacts.push({x,h,age:0,max:heavy?.20:.13,ang:(Math.random()-.5)*.9,len:heavy?56:38,color});
   }
   function perks(){
-    const equipped=owned&&state.stage==='feishu';
+    const equipped=(owned||preview)&&state.stage==='feishu';
     return {speed:equipped?1.15:1,pogo:equipped?1.15:1,immune:equipped};
   }
   function attack(strong=false,aim,up=false){
     const a=state,q=a.hero;
     if(q.cast>1e-6||q.dive||q.recover>1e-6)return;
-    if(aim!==undefined&&Math.abs(aim-q.x)>4)q.face=aim>=q.x?1:-1;
-    q.upper=up&&!strong;
-    q.backhand=!q.upper&&!strong&&a.t-(q.lastCut??-1)<.65&&q.backhand===false;
-    if(!strong)q.lastCut=a.t;
-    q.cast=strong?.42:.32;q.heavy=strong;q.facing=q.face;q.swept=false;a.swingHit=false;
+    // Ranged sword wave auto-aims at Dinosaur!
     if(strong && (isBattle()||a.stage==='feishu')){
+      q.upper=false;q.airSlash=false;q.cast=.36;q.heavy=true;q.facing=q.face;q.swept=false;a.swingHit=false;
       fireWave();
       return;
     }
+    // Mid-air Normal Attack (Direct Left-Click or J while jumping!):
+    // Sweeps top-to-bottom downward arc + gives upward recoil hover hang-time!
+    if(q.on===null&&q.h>12){
+      q.upper=false;q.airSlash=true;
+      q.comboStep=(a.t-(q.lastCut??-9)<.75)?((q.comboStep||0)%3)+1:1;
+      q.backhand=q.comboStep===2;
+      q.lastCut=a.t;
+      q.cast=.28;q.heavy=false;q.facing=q.face;q.swept=false;a.swingHit=false;
+      if((q.airHangs??2)>0){
+        q.airHangs=(q.airHangs??2)-1;
+        q.v=Math.max(q.v*.35,235);
+        a.rings.push({x:q.x,h:q.h+2,age:0,max:.22,color:'teal',r0:6,r1:28});
+      }
+      spawnSlash(q.face,'airDown',q.comboStep===3);
+      sound(740,220,.085,'triangle',.06);
+      return;
+    }
+    q.airSlash=false;q.upper=false;
+    q.comboStep=(a.t-(q.lastCut??-9)<.75)?((q.comboStep||0)%3)+1:1;
+    q.backhand=q.comboStep===2;
+    q.lastCut=a.t;
+    q.cast=q.comboStep===3?.34:.26;
+    q.heavy=false;q.facing=q.face;q.swept=false;a.swingHit=false;
+    spawnSlash(q.face,q.comboStep===2?'slash2':'slash1',q.comboStep===3);
+    sound(q.comboStep===3?500:660,q.comboStep===3?160:260,.08,'triangle',.055);
   }
   function bladeActive(){
     const q=state.hero;
-    return q.cast>=.15 && q.cast<=.25 && !(q.heavy&&(isBattle()||state.stage==='feishu'));
+    return q.cast>=.07 && q.cast<=.26 && !(q.heavy&&(isBattle()||state.stage==='feishu'));
   }
   function strikeContact(){
     const a=state,q=a.hero,strong=q.heavy;
     if(!bladeActive()||a.swingHit)return;
-    if(!q.swept){q.swept=true;bladeFx.emit('slash',X(q.x),Y(q.h+34),q.facing,q.upper?-1:0);}
-    const reaches=(x,h,range=91)=>q.upper?Math.abs(x-q.x)<=45&&Math.abs(q.h+76-h)<53:
-      (x-q.x)*q.facing>=-12 && Math.abs(x-q.x)<=range+(strong?22:0)&&Math.abs(q.h+36-h)<54;
-    if(a.stage==='cable'){
+    if(!q.swept){q.swept=true;bladeFx.emit('slash',X(q.x),Y(q.h+34),q.facing,0);}
+    const airDown=!!q.airSlash;
+    const reaches=(x,h,range=94)=>airDown
+      ? ((x-q.x)*q.facing>=-32 && Math.abs(x-q.x)<=range+14 && h<=q.h+58 && h>=q.h-88)
+      : ((x-q.x)*q.facing>=-14 && Math.abs(x-q.x)<=range+(strong?22:0) && Math.abs(q.h+36-h)<58);
+
+    if(a.stage==='feishu'){
+      const power=iaido.bonus(q),s=scale();
+      a.swingHit=messenger.strike(X(q.x),Y(q.h+36),q.upper?0:q.facing*(86+62*power)*s,
+        q.upper?-82*s:0,power,q.backhand);
+      return;
+    }
+    if(airDown&&['wifi','dns','diagnose','feishu'].includes(a.stage)){
+      for(const [cx,ch] of a.stage==='feishu'?[[623,48]]:cacti){
+        if((cx-q.x)*q.facing>=-28&&Math.abs(q.x-cx)<=68&&q.h>=ch-12&&q.h<=ch+88){
+          a.swingHit=true;bounce(Math.max(q.h,ch+10),620);
+          spawnImpact(cx,ch,'teal',false);scatter(cx,ch,'teal',12);
+          return;
+        }
+      }
+    }
+    if(a.stage==='intro'){
+      const pt=flyCrossAt();
+      if(reaches(pt.x,pt.h,112)){
+        if(airDown)bounce(Math.max(q.h,pt.h+6),580);
+        shatterCross(pt);
+      }else if(q.cast<.16)notice('跳起靠近空中飞行的像素 × 挥剑击碎它！',1.6);
+    }else if(a.stage==='cable'){
       if((strong&&reaches(204,30))||reaches(293,38)){
         a.swingHit=true;
         bladeFx.emit('hit',X(strong?204:293),Y(34),q.facing);
         a.plug=1;a.connectedAt=a.t;a.heavy=strong;
         sound(180,730,.13);scatter(255,40,'gold');restoreSignal(1);
-      }else if(q.cast<.17)notice(strong?'靠近水晶头，面朝插口重击。':'走到开关旁，朝它挥剑。');
+      }else if(q.cast<.16)notice(strong?'靠近水晶头，面朝插口重击。':'走到开关旁，朝它挥剑。');
     }else if(a.stage==='wifi'){
       let best=Infinity,index=-1;
       for(let i=0;i<3;i++){
-        const {x,h}=lockAt(i),distance=Math.hypot(x-q.x,h-q.h-36);
-        if(!a.locks[i]&&reaches(x,h,98)&&distance<best){best=distance;index=i;}
+        const {x,h}=lockAt(i),distance=Math.hypot(x-q.x,h-q.h-(airDown?0:36));
+        if(!a.locks[i]&&reaches(x,h,104)&&distance<best){best=distance;index=i;}
       }
       if(index>=0){
-        a.swingHit=true;a.locks[index]=true;a.lockTimes??=[];a.lockTimes[index]=a.t;const pos=lockAt(index);
-        bladeFx.emit('hit',X(pos.x),Y(pos.h),q.facing,q.upper?-Math.PI/2:0);
+        a.swingHit=true;a.locks[index]=true;a.lockTimes??=[];a.lockTimes[index]=a.t;a.fillTimes??=[];a.fillTimes.push(a.t);const pos=lockAt(index);
+        if(airDown)bounce(Math.max(q.h,pos.h+6),580);
+        spawnImpact(pos.x,pos.h,'teal',false);
+        bladeFx.emit('hit',X(pos.x),Y(pos.h),q.facing,0);
         scatter(pos.x,pos.h);sound(620+index*108,880+index*150,.24);
         if(a.locks.every(Boolean))restoreSignal(2);
-      }else if(q.cast<.17)notice('靠近锁点，朝它挥剑。',1.2);
+      }else if(q.cast<.16)notice('靠近像素飞鸟，朝它挥剑！',1.2);
     }else if(a.stage==='farewell'&&a.pat>=1&&reaches(a.friend,158,95))reconnect();
   }
   function fireWave(){
-    const q=state.hero;
-    const w={x:X(q.x)+q.face*30*ux(),y:Y(q.h+36),vx:960*ux()*q.face,vy:0};
-    bladeFx.begin(w);state.wave.push(w);
+    const a=state,q=a.hero;
+    const ox=X(q.x)+q.face*26*ux(), oy=Y(q.h+36);
+    let dx=q.face, dy=0;
+    if(isBattle()&&a.dino){
+      const tx=X(a.dino.x), ty=Y(a.dino.h+46);
+      const len=Math.hypot(tx-ox,ty-oy)||1;
+      dx=(tx-ox)/len; dy=(ty-oy)/len;
+    }
+    const spd=980*ux();
+    const w={x:ox,y:oy,vx:dx*spd,vy:dy*spd,ang:Math.atan2(dy,dx)};
+    bladeFx.begin(w);a.wave.push(w);
+    sound(420,920,.10,'triangle',.06);
   }
   function act(name,strong=false,aim){
     const a=state,q=a.hero;
@@ -255,10 +361,12 @@ const valley=(()=>{
   function move(){
     const a=state,q=a.hero,boost=perks();
     const dir=drag||Number(pressed.has('right'))-Number(pressed.has('left'));
+    q.crouch=q.on==='floor'&&pressed.has('down')&&!q.dive;
     const weak=a.stage==='feishu'&&q.x>396&&q.x<700;
-    const control=q.dive?.16:q.recover>0?.32:1;
+    const control=q.dive?.16:q.recover>0?.32:q.crouch?.42:1;
     q.vx+=clamp(dir*350*boost.speed*(weak&&!boost.immune?.48:1)*control-q.vx,-76,76);
     if(dir&&q.cast<=0)q.face=dir;
+    q.prevX=q.x;q.prevH=q.h;
     q.x=clampX(q.x+q.vx*dt);
     q.pass=Math.max(0,(q.pass||0)-dt);
     q.grace=Math.max(0,(q.grace||0)-dt);
@@ -282,6 +390,25 @@ const valley=(()=>{
       const ceiling=(ground()-Math.min(layout.shell-3,68*scale()))/scale();
       if(q.h>ceiling){q.h=ceiling;q.v=Math.min(0,q.v);}
       if(q.v<0){
+        if(a.stage==='intro'&&q.dive){
+          const pt=flyCrossAt();
+          if(Math.abs(q.x-pt.x)<46&&Math.abs(q.h-pt.h)<46){
+            bounce(pt.h+8);shatterCross(pt);return;
+          }
+        }
+        if(a.stage==='wifi'&&q.dive){
+          for(let i=0;i<3;i++){
+            if(a.locks[i])continue;
+            const pt=lockAt(i);
+            if(Math.abs(q.x-pt.x)<44&&Math.abs(q.h-pt.h)<44){
+              bounce(pt.h+8);
+              a.locks[i]=true;a.lockTimes??=[];a.lockTimes[i]=a.t;a.fillTimes??=[];a.fillTimes.push(a.t);
+              scatter(pt.x,pt.h);sound(620+i*108,880+i*150,.24);
+              if(a.locks.every(Boolean))restoreSignal(2);
+              return;
+            }
+          }
+        }
         if(a.stage==='wifi'||a.stage==='dns'||a.stage==='diagnose'||a.stage==='feishu'){
           for(const [x,h] of a.stage==='feishu'?[[623,48]]:cacti){
             if(Math.abs(q.x-x)<35&&prev>=h&&q.h<=h){
@@ -309,32 +436,99 @@ const valley=(()=>{
     stage(second?'rage':'run');
     a.stagger=second?24:0;a.score=second?700:0;
     a.life=7;a.inv=1;a.hazards=[];a.swarm=0;a.nextObstacle=.9;
-    a.dino={x:906,h:0,face:1,act:'pace',elapsed:0,cycle:0};
-    a.wave=[];place(210);bladeFx.clear();lastBeat=-1;
+    a.lagFreeze=0;a.lagWarn=0;a.lagSnap=null;a.lagTrail=null;a.nextLag=second?7.5:10.5;
+    a.dino={x:906,h:0,face:-1,act:'pace',elapsed:0,cycle:0,kbVx:0,knockback:0,flash:0,jitter:0,hitCd:0,windupHits:0,interrupted:0,armor:0,comboTaken:0,comboReset:0};
+    a.wave=[];a.rings=[];a.impacts=[];a.slashes=[];a.popups=[];a.hitstop=0;place(210);bladeFx.clear();lastBeat=-1;
   }
-  function injure(){
-    const a=state;
-    if(a.inv>0||!isBattle())return;
-    a.inv=1.46;a.shake=.15;a.life--;
-    bladeFx.emit('hurt',X(a.hero.x),Y(a.hero.h+30),-a.hero.face);
-    scatter(a.hero.x,a.hero.h+30,'red',20);
+  function snapLagState(){
+    const a=state,q=a.hero,d=a.dino;
+    return {
+      hero:{x:q.x,h:q.h,face:q.face},
+      dino:{x:d.x,h:d.h,face:d.face,act:d.act},
+      hazards:a.hazards.map(t=>({...t})),
+      midSnapped:false
+    };
+  }
+  function injure(pushDir=0){
+    const a=state,q=a.hero;
+    if(a.inv>0||a.lagFreeze>0||!isBattle())return;
+    iaido.cancel(q);a.inv=1.46;a.shake=.15;a.life--;tabCursor.flinch();
+    if(pushDir){q.vx=pushDir*330;q.v=Math.max(q.v,260);q.on=null;}
+    bladeFx.emit('hurt',X(q.x),Y(q.h+30),-q.face);
+    scatter(q.x,q.h+30,'red',20);
     sound(290,65,.2,'sawtooth');
     if(!a.life){stage('defeat');a.hazards=[];a.wave=[];bladeFx.clear();}
   }
-  function stagger(n){
-    const a=state,d=a.dino;
-    if(!isBattle()||d.hurt>0)return;
-    d.hurt=.24;a.stagger=Math.min(48,a.stagger+n);
-    if(n===2)bladeFx.emit('hit',X(d.x),Y(d.h+41),a.hero.face,a.hero.upper?-Math.PI/2:0);
-    if(n>=2)a.impactPause=n===4?4:3;
-    a.shake=.07;
-    scatter(d.x,d.h+40,'gold',20);sound(650,1020,.11);
+  function stagger(n,src='melee'){
+    const a=state,d=a.dino,q=a.hero;
+    if(!isBattle()||d.hitCd>0)return;
+    const pushDir=Math.sign(d.x-q.x)||q.face||1;
+    const isFinisher=src==='melee'&&q.comboStep===3;
+    const heavyHit=n>=4||src==='pogo'||isFinisher;
+    const armored=d.armor>0;
+    d.hitCd=.05;
+    d.flash=.24;
+    d.jitter=heavyHit?.18:.12;
+    a.stagger=Math.min(48,a.stagger+n);
+    a.shake=heavyHit?.16:src==='melee'?.10:.05;
+    if(src!=='wave')a.hitstop=heavyHit?4:3;
+
+    const hitX=src==='pogo'?d.x:d.x-pushDir*22, hitH=src==='pogo'?d.h+82:d.h+48;
+    spawnImpact(hitX,hitH,'teal',heavyHit);
+    a.rings.push({x:hitX,h:hitH,age:0,max:.24,color:'teal',r0:12,r1:heavyHit?66:46});
+    scatter(hitX,hitH,'teal',heavyHit?26:16);
+    spawnPopup(hitX,hitH+26,src==='pogo'?'POGO -'+n:isFinisher?'重斩 -'+n:'-'+n,'teal');
+    if(n>=2)bladeFx.emit('hit',X(hitX),Y(hitH),q.face,0);
+    sound(heavyHit?130:165,heavyHit?42:58,.11,'sine',.14);
+    sound(heavyHit?480:380,heavyHit?110:130,.08,'sawtooth',.065);
+    sound(heavyHit?920:700,heavyHit?1480:1080,.095,'triangle',.06);
+
+    if(src==='melee')q.vx=-pushDir*(isFinisher?250:175);
+    if(src!=='wave'){d.comboTaken=(d.comboTaken||0)+1;d.comboReset=1.7;}
+
+    if(!armored){
+      const kb=src==='pogo'?400:isFinisher?340:src==='melee'?220:115;
+      d.kbVx=pushDir*kb;
+      if(src!=='wave')scatter(d.x,4,'gray',heavyHit?16:8);
+
+      const interruptible=['chargeTell','stompTell','breath','swarm'].includes(d.act);
+      if(interruptible){
+        d.windupHits=(d.windupHits||0)+(src==='pogo'?2:isFinisher?1.5:n>=2?1:.5);
+        if(d.windupHits>=2){
+          d.windupHits=0;
+          d.act='stunned';d.elapsed=0;
+          d.kbVx=pushDir*460;d.knockback=.40;d.interrupted=1.05;
+          d.armor=3.2;d.comboTaken=0;
+          a.shake=.20;a.hitstop=5;
+          a.rings.push({x:d.x,h:d.h+54,age:0,max:.34,color:'teal',r0:16,r1:84});
+          scatter(d.x,d.h+48,'teal',28);scatter(d.x,4,'gray',14);
+          sound(520,170,.18,'square',.07);sound(920,1420,.15,'triangle',.08,.04);
+          notice('打断击退！守门人眩晕！',1.5);
+        }
+      }else if(heavyHit){
+        d.knockback=src==='pogo'?.34:.26;
+        if(d.act==='rush'&&src==='pogo'){
+          d.act='stunned';d.elapsed=0;d.interrupted=1.05;d.armor=3.0;d.comboTaken=0;
+          sound(520,170,.18,'square',.07);
+          notice('下劈截停冲撞！守门人击退眩晕！',1.5);
+        }
+      }
+      if(d.comboTaken>=3&&d.act!=='stunned'){
+        d.armor=2.8;d.comboTaken=0;
+        a.rings.push({x:d.x,h:d.h+44,age:0,max:.30,color:'red',r0:16,r1:72});
+        sound(220,440,.14,'sawtooth',.06);
+        notice('守门人霸体反击！注意闪避！',1.4);
+      }
+    }else{
+      scatter(hitX,hitH,'red',10);
+    }
+
     if(a.stagger>=48){
       finishGuard();
     }else if(!a.second&&a.stagger>=24){
       a.stagger=24;a.score=700;a.second=true;
-      stage('rage');a.hazards=[];a.nextObstacle=1.5;
-      a.inv=1.1;a.shake=.18;d.act='pace';d.elapsed=0;d.cycle=0;d.h=0;
+      stage('rage');a.hazards=[];a.nextObstacle=1.5;a.lagFreeze=0;a.lagWarn=0;a.lagSnap=null;a.lagTrail=null;a.nextLag=7.5;
+      a.inv=1.1;a.shake=.18;d.act='pace';d.elapsed=0;d.cycle=0;d.h=0;d.kbVx=0;d.knockback=0;d.armor=0;d.comboTaken=0;d.windupHits=0;
       notice('HI 00700   /   守门人暴走',1.55);
       sound(110,880,.34,'square',.042);
     }
@@ -349,7 +543,7 @@ const valley=(()=>{
     if(a.age>=a.nextObstacle){
       const k=a.swarm++;
       if(!a.second&&k%2===1){
-        const tier=[135,225,50][Math.floor(k/2)%3];
+        const tier=[135,225,52][Math.floor(k/2)%3];
         spawn('bird',1160,tier,-262,{base:tier});
       }else{
         const h=k%4===0?48:79;
@@ -362,17 +556,24 @@ const valley=(()=>{
       t.age+=dt;t.x+=t.vx*dt;
       if(t.kind==='sand'&&Math.floor(t.age*60)%3===0)scatter(t.x,6,'gold',2);
       if(t.kind==='bird'){
-        t.h=t.base+Math.sin(t.age*7)*9;
-        if(t.dive)t.h-=Math.sin(clamp((t.age-.52)/2.2,0,1)*Math.PI)*(t.base-23);
+        t.h=t.base+Math.sin(t.age*7)*8;
+        if(t.dive)t.h-=Math.sin(clamp((t.age-.52)/2.2,0,1)*Math.PI)*(t.base-38);
       }
       const top=t.h+t.height;
-      if(Math.abs(t.x-q.x)>t.w/2+12||q.h>top+4||q.h+58<t.h||t.dead)continue;
+      if(bladeActive()&&q.airSlash&&!a.swingHit&&!t.dead&&(t.x-q.x)*q.facing>=-28&&Math.abs(q.x-t.x)<t.w/2+66&&q.h>=t.h-10&&q.h<=top+80){
+        a.swingHit=true;bounce(Math.max(q.h,top+6),590);
+        spawnImpact(t.x,top,'teal',false);scatter(t.x,top,'teal',14);
+        if(t.kind==='bird'||t.kind==='error')t.dead=true;
+        continue;
+      }
+      const heroTop=q.h+(q.crouch?28:58);
+      if(Math.abs(t.x-q.x)>t.w/2+12||q.h>top+4||heroTop<t.h||t.dead)continue;
       if(q.on==='packet'+t.id)continue;
       if(q.dive&&q.v<0&&Math.abs(q.x-t.x)<t.w*.42+5&&q.h>=top-20){
-        bounce(top+5);scatter(t.x,top,'teal');t.dead=true;
+        bounce(top+5,740);scatter(t.x,top,'teal');t.dead=true;
       }else if(bladeActive()&&!a.swingHit&&(t.x-q.x)*q.facing>0&&t.kind==='bird'){
         a.swingHit=true;
-        t.dead=true;scatter(t.x,t.h,'gold');
+        t.dead=true;spawnImpact(t.x,t.h,'teal',false);scatter(t.x,t.h,'teal',12);sound(760,1220,.08);
       }else injure();
     }
     a.hazards=a.hazards.filter(t=>!t.dead&&t.x>-155&&t.x<1380&&t.age<7);
@@ -381,17 +582,69 @@ const valley=(()=>{
     const d=state.dino;
     d.elapsed=0;d.act=act;d.from=d.x;d.goal=clamp(state.hero.x,85,1015);
     d.face=d.x>state.hero.x?-1:1;
+    d.windupHits=0;
   }
   function combat(){
     const a=state,d=a.dino,q=a.hero;
+    if(a.lagFreeze>0){
+      a.lagFreeze=Math.max(0,a.lagFreeze-dt);
+      if(a.lagSnap&&!a.lagSnap.midSnapped&&a.lagFreeze<=.25){
+        const mid=snapLagState();
+        mid.hero.x=(a.lagSnap.hero.x+mid.hero.x)*.5;
+        mid.hero.h=(a.lagSnap.hero.h+mid.hero.h)*.5;
+        mid.dino.x=(a.lagSnap.dino.x+mid.dino.x)*.5;
+        mid.dino.h=(a.lagSnap.dino.h+mid.dino.h)*.5;
+        mid.midSnapped=true;
+        a.lagSnap=mid;
+        sound(190,120,.05,'square',.035);
+      }
+      if(a.lagFreeze<=0){
+        if(a.lagSnap){
+          a.lagTrail={
+            hx0:a.lagSnap.hero.x,hh0:a.lagSnap.hero.h,hx1:q.x,hh1:q.h,
+            dx0:a.lagSnap.dino.x,dh0:a.lagSnap.dino.h,dx1:d.x,dh1:d.h,
+            age:0,max:.34
+          };
+        }
+        a.lagSnap=null;
+        a.inv=Math.max(a.inv,.26);
+        scatter(q.x,q.h+24,'teal',10);scatter(d.x,d.h+40,'red',10);
+        sound(260,920,.09,'square',.045);
+      }
+    }else if(a.lagWarn>0){
+      a.lagWarn-=dt;
+      if(a.lagWarn<=0){
+        a.lagFreeze=.50;
+        a.lagSnap=snapLagState();
+        a.nextLag=a.age+(a.second?10.0:12.5);
+        sound(150,85,.10,'square',.045);
+      }
+    }else if(a.age>=a.nextLag&&['pace','rush','breath','swarm'].includes(d.act)){
+      a.lagWarn=.42;
+      sound(760,420,.08,'square',.03);
+    }
+
     a.road+=(a.second?334:234)*dt;
     if(!a.second)a.score=Math.min(699,Math.floor(a.age*23+a.stagger*15));
-    d.elapsed+=dt;d.hurt=Math.max(0,(d.hurt||0)-dt);
+    d.elapsed+=dt;
+    d.hitCd=Math.max(0,(d.hitCd||0)-dt);
+    d.flash=Math.max(0,(d.flash||0)-dt);
+    d.jitter=Math.max(0,(d.jitter||0)-dt);
+    d.knockback=Math.max(0,(d.knockback||0)-dt);
+    d.interrupted=Math.max(0,(d.interrupted||0)-dt);
+    d.armor=Math.max(0,(d.armor||0)-dt);
+    if(d.comboReset>0){d.comboReset-=dt;if(d.comboReset<=0)d.comboTaken=0;}
+    if(Math.abs(d.kbVx||0)>4){
+      d.x=clamp(d.x+d.kbVx*dt,76,1024);
+      d.kbVx*=Math.pow(.0004,dt);
+      if(d.h<=2&&Math.floor(a.t*60)%3===0)scatter(d.x,4,'gray',2);
+    }else d.kbVx=0;
     const t=d.elapsed;
     const next=()=>{d.cycle++;actDino('pace');};
     switch(d.act){
       case 'pace':
-        d.face=1;d.x+=(870+34*Math.sin(a.age*3)-d.x)*.045;
+        d.face=q.x<d.x?-1:1;
+        if(d.knockback<=0)d.x+=(870+34*Math.sin(a.age*3)-d.x)*.045;
         if(t>1.36){
           const action=a.second?['stompTell','swarm','breath','chargeTell'][d.cycle%4]:'chargeTell';
           actDino(action);
@@ -404,17 +657,21 @@ const valley=(()=>{
         }
         break;
       case 'chargeTell':
-        if(t>.76){d.act='rush';d.elapsed=0;scatter(d.x,6,'gray',26);sound(422,90,.32);}
+        d.face=q.x<d.x?-1:1;
+        if(t>.84){d.from=d.x;d.goal=clamp(q.x+d.face*96,61,1039);d.act='rush';d.elapsed=0;scatter(d.x,6,'gray',26);sound(422,90,.32);}
         break;
       case 'rush':{
         const k=Math.min(1,t/.72);
-        d.x=d.from+(d.goal-d.from)*k;
+        d.x=clamp(d.from+(d.goal-d.from)*k,76,1024);
         if(Math.floor(t*60)%3===0)scatter(d.x,4,'gray',2);
         if(k>=1)actDino('rest');
         break;
       }
       case 'rest':
-        if(t>1.32){actDino('return');d.face=1;}
+        if(t>1.35){actDino('return');d.face=1;}
+        break;
+      case 'stunned':
+        if(t>1.05){actDino('return');d.face=1;}
         break;
       case 'return':{
         const k=Math.min(1,t/.92);
@@ -424,7 +681,8 @@ const valley=(()=>{
         break;
       }
       case 'stompTell':
-        if(t>.62){d.act='stomp';d.elapsed=0;scatter(d.x,5,'gray');}
+        d.face=q.x<d.x?-1:1;
+        if(t>.68){d.from=d.x;d.goal=clamp(q.x,85,1015);d.act='stomp';d.elapsed=0;scatter(d.x,5,'gray');}
         break;
       case 'stomp':{
         const k=Math.min(1,t/.93);
@@ -448,25 +706,54 @@ const valley=(()=>{
         if(t>3.78)next();
         break;
     }
-    const dx=Math.abs(d.x-q.x),top=d.h+88;
-    if(q.dive&&q.v<0&&dx<37&&q.h<=top+6&&q.h>=top-20){
-      bounce(top+3);stagger(4);
-    }else if(bladeActive()&&!a.swingHit&&(q.upper?dx<57&&q.h<top&&q.h+112>d.h:
-        (d.x-q.x)*q.facing>=-9&&dx<113&&q.h<top+6&&q.h+53>d.h)){
-      a.swingHit=true;stagger(2);
+
+    const crouched=['chargeTell','stompTell'].includes(d.act);
+    const bodyHW=35, bodyH=crouched?78:88;
+    const dx=Math.abs(d.x-q.x), top=d.h+bodyH;
+    const side=q.x<d.x?-1:q.x>d.x?1:-d.face;
+
+    const fallingOntoTop=q.v<0&&dx<bodyHW+8&&(q.prevH??q.h)>=top-22&&q.h<=top+6;
+    if(q.dive&&q.v<0&&dx<bodyHW+10&&q.h<=top+12&&q.h>=top-26){
+      bounce(top+4,740);stagger(4,'pogo');
+    }else if(bladeActive()&&q.airSlash&&!a.swingHit&&(d.x-q.x)*q.facing>=-32&&dx<bodyHW+94+43*iaido.bonus(q)&&q.h>=d.h-8&&q.h<=top+76){
+      a.swingHit=true;
+      q.v=Math.max(q.v,540);q.airJump=1;q.airHangs=2;q.on=null;
+      a.rings.push({x:q.x,h:q.h+4,age:0,max:.24,color:'teal',r0:10,r1:42});
+      stagger(iaido.bonus(q)===1?4:q.comboStep===3?3:2,'melee');
+    }else if(fallingOntoTop){
+      q.h=top+4;q.v=440;q.vx=side*230;q.on=null;q.airJump=1;q.airHangs=2;
+      sound(260,420,.07,'triangle',.05);scatter(q.x,top,'gray',6);
+    }else if(bladeActive()&&!q.airSlash&&!a.swingHit&&(d.x-q.x)*q.facing>=-8&&dx<bodyHW+98+43*iaido.bonus(q)&&q.h<top+28&&q.h+70>d.h-10){
+      a.swingHit=true;stagger(iaido.bonus(q)===1?4:q.comboStep===3?3:2,'melee');
     }
     if(!isBattle())return;
-    if(['rush','stomp','return'].includes(d.act)&&dx<52&&q.h<top-8&&q.h+52>d.h)injure();
+
+    const hitAttack=['rush','stomp','return'].includes(d.act);
+    if(dx<bodyHW+14&&q.h<top-10&&q.h+52>d.h){
+      q.x=clampX(d.x+side*(bodyHW+15));
+      if(q.vx*side<0)q.vx=0;
+      if(hitAttack)injure(side);
+    }
     if(isBattle())hazards();
   }
   function wavesStep(){
     const a=state;
     a.wave=a.wave.filter(w=>{
-      w.x+=w.vx*dt;
-      if(isBattle()&&Math.abs(w.x-X(a.dino.x))<63*ux()&&Math.abs(w.y-Y(a.dino.h+46))<56*scale()){
-        bladeFx.end(w);stagger(1);return false;
+      if(a.stage==='feishu'&&messenger.strike(w.x,w.y,w.vx*dt,0,0,false,true)){
+        bladeFx.end(w);return false;
       }
-      if(w.x<0||w.x>W){bladeFx.end(w,'fade');return false;}
+      w.x+=w.vx*dt;w.y+=(w.vy||0)*dt;
+      if(isBattle()&&Math.abs(w.x-X(a.dino.x))<68*ux()&&Math.abs(w.y-Y(a.dino.h+46))<64*scale()){
+        bladeFx.end(w);stagger(1,'wave');return false;
+      }
+      if(isBattle()){
+        for(const hz of a.hazards){
+          if(!hz.dead&&hz.kind==='bird'&&Math.abs(w.x-X(hz.x))<44*ux()&&Math.abs(w.y-Y(hz.h+hz.height/2))<38*scale()){
+            hz.dead=true;bladeFx.end(w);scatter(hz.x,hz.h,'teal',12);sound(760,1180,.08);return false;
+          }
+        }
+      }
+      if(w.x<0||w.x>W||w.y<layout.shell||w.y>H){bladeFx.end(w,'fade');return false;}
       bladeFx.sample(w);return true;
     });
   }
@@ -524,14 +811,23 @@ const valley=(()=>{
   }
   function enterFeishu(){
     stage('feishu');place(128);state.life=7;state.signal=3;state.wave=[];
-    bladeFx.clear();chime();
+    state.particles=[];state.hazards=[];state.inv=0;
+    bladeFx.clear();chime();sync();
+    tabCursor.init();tabCursor.step();messenger.open();
     canvas.dispatchEvent(new CustomEvent('station-enter',{detail:{station:6,name:'飞输'}}));
   }
   function step(){
     const a=state,q=a.hero;
+    if(a.stage==='feishu'&&(!messenger.playing||messenger.tick()))return;
+    if(a.hitstop>0){
+      a.hitstop--;
+      for(const list of [a.rings,a.impacts,a.slashes,a.popups])if(list){for(const o of list)o.age+=dt*.5;}
+      return;
+    }
     if(a.impactPause>0){a.impactPause--;return}
     a.t+=dt;a.age+=dt;gameTime+=dt;
     a.shake=Math.max(0,a.shake-dt);a.inv=Math.max(0,a.inv-dt);
+    iaido.tick(q,tone);
     q.cast=Math.max(0,q.cast-dt);q.recover=Math.max(0,q.recover-dt);player.cast=q.cast;
     buffer.tick(dt,()=>!q.dive&&Math.max(q.cast,q.recover)<=1e-6);
     if(jumpBuffer>0){
@@ -554,6 +850,11 @@ const valley=(()=>{
       e.x+=e.vx*dt;e.h+=e.vy*dt;e.vy-=550*dt;e.life-=dt;
     }
     a.particles=a.particles.filter(e=>e.life>0);
+    if(a.rings){for(const r of a.rings)r.age+=dt;a.rings=a.rings.filter(r=>r.age<r.max);}
+    if(a.impacts){for(const im of a.impacts)im.age+=dt;a.impacts=a.impacts.filter(im=>im.age<im.max);}
+    if(a.slashes){for(const sl of a.slashes){sl.age+=dt;sl.x=q.x;sl.h=q.h+34;}a.slashes=a.slashes.filter(sl=>sl.age<sl.max);}
+    if(a.popups){for(const pp of a.popups){pp.age+=dt;pp.h+=46*dt;}a.popups=a.popups.filter(pp=>pp.age<pp.max);}
+    if(a.lagTrail){a.lagTrail.age+=dt;if(a.lagTrail.age>=a.lagTrail.max)a.lagTrail=null;}
     sync();tabCursor.step();
   }
   function info(){
@@ -562,9 +863,9 @@ const valley=(()=>{
       player:state.hero,test:state.test,charging:state.charge??0,shots:state.wave.length,activeBlade:bladeActive(),signal:state.signal,locks:state.locks,night:isNight(),key:state.key,
       points:[0,1,2].map(lockAt),bridge:state.bridge,platforms:floors(),dino:state.dino,hazards:state.hazards,
       stagger:state.stagger,hp:state.life,score:state.score,pat:state.pat,
-      music:soundOn&&state.stage==='rage',reward:owned,perks:perks(),hint:state.tip};
+      music:soundOn&&state.stage==='rage',reward:owned,inbox:messenger.status(),perks:perks(),hint:state.tip};
   }
   return {get active(){return Boolean(state)},get data(){return state},get owned(){return owned},
     get sound(){return soundOn},toggleSound(){soundOn=!soundOn;},start,step,leave,act,info,
-    sync,clearBuffer,perks,floors,X,Y,ground,scale,ux,clouds,cacti,bridge,cloudEnabled,lockAt,isNight,isBattle,touchMode};
+    sync,clearBuffer,perks,floors,X,Y,ground,scale,ux,clouds,cacti,bridge,cloudEnabled,lockAt,flyCrossAt,isNight,isBattle,touchMode};
 })();

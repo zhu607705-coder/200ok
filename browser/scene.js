@@ -102,13 +102,13 @@ function shellControls({narrow,short,shell,refreshX,navY}) {
   });
   return parts;
 }
-function drawChrome() {
+function drawChrome(broken=false) {
   const {short,narrow,shell}=layout;
   box(0,0,W,short?28:narrow?36:41,0,'#dfe7f5');
   if(!narrow)line(W-80,(shell+41)/2-10,W-80,(shell+41)/2+10,'#dadce0');
   box(0,shell-1,W,1,0,'#d5dae3');
   drawNav();
-  if(typeof openedTabRects==='function'){
+  if(!broken&&typeof openedTabRects==='function'){
     for(const t of openedTabRects()){
       box(t.x,t.y,t.w,t.h,[9,9,0,0],'#eaf0fa','#c5d2e8',1);
       dot(t.x+14,t.y+t.h/2,5,t.color);
@@ -267,14 +267,16 @@ function draw() {
   c.fillStyle=WHITE;c.fillRect(0,0,W,H);
 
   if(valley.active){desertView.draw();return;}
-  drawChrome();
+  tabFrame.begin();
+  drawChrome(tabFrame.off());
   drawNewTab();
-  for(const tile of tiles)if(tile.phase==='attached')drawElement(tile);
+  for(const tile of tiles)if(tile.phase==='attached'&&!tabFrame.hidden(tile.id))drawElement(tile);
+  tabFrame.edge();
   for(const tile of tiles)if(tile.phase!=='attached'){
     if(loose(tile)&&tile.id>=6&&widthUnits(tile)===1){
       dot(tile.x,tile.y,dropRadius(),'#edf3fc');
     }
-    drawElement(tile);
+    if(tile.strip)tabFrame.strip(tile);else drawElement(tile);
   }
   drawStory();
   drawBossWorld();
@@ -295,5 +297,6 @@ function draw() {
   drawSword();
   c.restore();
   bladeFx.draw(c);
+  c.restore();
   moveStick.draw(c);
 }

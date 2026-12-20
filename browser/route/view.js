@@ -69,22 +69,10 @@ function drawFighters(g){
     }
     c.globalAlpha=invisible?.55:1;
     arenaRig.draw(a,bright);
-    if(rival){
-      c.save();c.translate(x+9*a.face,y-29);c.scale(a.face,1);
-      const u=a.slash>0?clamp(1-a.slash/(a.slashDur||.21),0,1):0;
-      const track=bladeTrack('slash1',u,a.on===null);
-      if(a.slash>0)drawBladeArc(c,'slash1',u,ink,deep,g.dark,0,a.on===null,66);
-      c.rotate(a.windup?-1.2:a.slash>0?track.sweep*(1-track.settle)-.52*track.settle:-.52);
-      const len=a.slash>0?57:35;
-      line(-6,0,len,0,deep,3.2);line(4,-5,4,5,ink,2.4);
-      line(7,0,len-3,0,g.dark?'white':ink,1.5);
-      path(`M${len-6} -4.5 L${len+9} 0 L${len-6} 4.5 ${len-3} 0 Z`,ink,deep,1);
-      c.restore();
-    }else{
-      drawCursorWeapon(c,a,a.scale?sc:(a.y<85?.775:1),g.t??g.time,{style:a.attackPose||'idle',
-        progress:a.attackProgress,night:!!bright,rotation:a.attackPose==='castWave'?a.waveAngle:undefined,
-        hot:a.attackPose==='castWave'&&a.ultimateWave});
-    }
+    drawCursorWeapon(c,a,a.scale?sc:(a.y<85?.775:1),g.t??g.time,{style:a.attackPose||'idle',
+      rest:rival&&a.windup?-1.2:undefined,progress:a.attackProgress,night:!!bright,
+      rotation:a.attackPose==='castWave'?a.waveAngle:undefined,
+      hot:a.attackPose==='castWave'&&a.ultimateWave});
     c.restore();
     if(g.number===4||g.trial?.cinematic)return;
     const side=a.attackPose==='slashUp'?-a.face:y<97?1:0;

@@ -92,13 +92,17 @@ const rivals=(()=>{
  }
  function wound(b,parry=false,plunge=false){
   if(b.hurt||!b.hp)return;
-  b.hits++;b.hp--;b.hurt=15;b.flash=4;b.hitBy=level.slashId;
+  const power=iaido.bonus(player);
+  // Preserve the last boss's rage transition and the two-hit opening rule.
+  const heavy=power===1&&!plunge&&player.swing>0&&b.phase==='open'&&b.hits===0;
+  const damage=heavy?Math.min(2,b.hp):1;
+  b.hits+=damage;b.hp-=damage;b.hurt=15;b.flash=4;b.hitBy=level.slashId;
   level.feed.event.count=b.max-b.hp;
   player.hit=true;
   if(plunge||player.swing>0)player.impactPose=plunge?'slashDown':player.swingStyle;
   const angle=plunge?Math.PI/2:player.swingStyle==='slashUp'?-Math.PI/2:player.swingStyle==='slash2'?.4:-.14;
   shots.emit(plunge?'bounce':parry?'parry':'hit',b.x,b.y-24*layout.scale,player.bladeFace||player.face,angle);
-  level.stop=parry?.087:.043;
+  level.stop=parry?.087:heavy?.075:.043;
   if(parry){b.parries++;player.inv=Math.max(player.inv,12);b.reward=30;}
   crack(b,parry?10:6,roster[b.kind].color);
   if(!b.hp){
@@ -176,7 +180,7 @@ const rivals=(()=>{
   const dx=b.x-p.x,dy=card.y-p.y,ground=Math.abs(dy)<20*s;
   const rising=p.swingStyle==='slashUp';
   const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=(rising?-94:-12)*s&&dy<=(rising?9:49)*s;
-  const reach=d=>rising?Math.abs(d)<40*s:Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
+  const reach=d=>rising?Math.abs(d)<40*s:Math.abs(d)<(82+66*iaido.bonus(p))*s&&d*p.bladeFace>=-10*s;
   const blade=swing&&reach(dx);
   const mirror=b.kind===12,clone=card.x-b.lane*card.w;
   const dive=p.dive&&p.vy>0&&dy>0&&dy<50*s&&Math.abs(dx)<28*s;
@@ -235,30 +239,39 @@ const rivals=(()=>{
   const boss=id===kingId,moth=id===mirrorId,open=pose==='open';
   const ink='#261733',tone=roster[id],red=ghost?'#9784b5':tone.color;
   const core=ghost?'#afa1c8':open||moth?'#43fbe4':tone.light;
-  const beat=Math.sin(clock*.22),run=pose==='rush',lifted=pose==='leap';
+  const beat=Math.sin(clock*.22),run=pose==='rush'||pose==='pursue',lifted=pose==='leap'||pose==='pursue';
+  const loaded=pose==='tell',slammed=pose==='shock';
   const paint=(x,y,w,h,col)=>box(x,y,w,h,0,flash?'#fff':col);
   const type=(str,x,y,sz,col)=>label(str,x,y,sz,col,'center',900,mono);
   c.save();c.translate(x,y);c.scale(k*face,k);
   if(ghost)c.globalAlpha*=.45;
-  if(pose==='tell')c.scale(1.08,.88+beat*.032);
-  if(open)c.rotate(.065*beat);
+  if(flash||pose==='hurt'){c.translate(-5,0);c.rotate(-.22);c.scale(.91,1.06)}
+  else if(loaded){c.translate(-4,0);c.scale(1.08,.80+beat*.032)}
+  else if(run){
+   c.transform(1,0,-.28,.85,0,0);
+   for(let i=0;i<4;i++)type(i%2?'==':'>:',-52-i*6,-12-i*8,10,red);
+  }else if(slammed)c.scale(1.15,.74);
+  else if(open){c.rotate(.065*beat);c.scale(1.04,.88)}
+  else if(lifted)c.rotate(.12);
   if(moth)c.translate(0,-10+4*beat);
   for(const d of [-1,1]){
    c.save();c.scale(d,1);
    if(moth){
-    c.translate(12,-25);c.rotate(.32*beat);
+    c.translate(12,-25);
+    c.rotate(loaded?-.68:run?.52:open?.76:.32*beat);
     path('M0 3L13 -19H21V-25H41V-8H36V0H25L34 8V19H23V24H12L0 12Z',ink);
     path('M5 2L17 -14H25V-20H36V-10H31V-5H20L8 7Z',red);
     path('M8 11H23V7H29V16H21V19H14Z','#b56cff');
     type('>>',24,-10,10,WHITE);
    }else{
-    const foot=lifted?6:run?4*d*beat:1.4*beat*d;
+    const foot=lifted?-8:run?6*d*beat:1.4*beat*d;
     for(let j=0;j<2;j++){
      const l=11+j*10;
      line(l,-15,l+6,-6+foot,ink,5);paint(l+3,-6+foot,10,5,ink);
      paint(l+6,-6+foot,6,2,red)
     }
-    c.translate(22,-21+3*d*beat);c.rotate(d*.13*beat+(open?.5:0));
+    c.translate(run?28:22,slammed?-12:lifted?-34:-21+3*d*beat);
+    c.rotate(loaded?-.94:run?-.25:lifted?-.72:d*.13*beat+(open?.76:0));
     paint(0,-5,13,11,ink);
     if(boss){
      paint(8,-19,21,29,ink);paint(5,-13,27,16,ink);
@@ -317,6 +330,25 @@ const rivals=(()=>{
   label('#'.repeat(b.hp),x+side-16,mid,12,'#ffebbd','right',900,mono);
   return true
  }
+ function cityLink(cx,cy,width,scale){
+  const radius=Math.min(width*.102,30*scale);
+  const offset=width*.366;
+  line(cx-offset,cy,cx+offset,cy,'#8a829c',2);
+  for(const [i,city] of twinCities.entries()){
+   const px=cx+(i===0?-offset:offset);
+   dot(px,cy,radius+2,city.ink);
+   dot(px,cy,radius,WHITE);
+   const size=radius-1.5;
+   if(city.image?.naturalWidth){
+    c.save();c.beginPath();c.arc(px,cy,size,0,TAU);c.clip();
+    c.drawImage(city.image,px-size,cy-size,2*size,2*size);
+    c.restore()
+   }
+   const tagY=cy+radius;
+   box(px-23*scale,tagY-8*scale,46*scale,16*scale,8*scale,city.ink);
+   label(city.name,px,tagY,10*scale,WHITE,'center',700)
+  }
+ }
  function render(){
   const f=level.feed,b=active();
   if(f.reclaim){
@@ -340,21 +372,8 @@ const rivals=(()=>{
     box(px,py,width,29*k,3,'#27496c','#6c92b6',1.3);
     label(title,px+9,py+14*k,11*k,'#eef7fd','left',650,sans,width*.64);
     label('03:00',px+width-8,py+14*k,12*k,'#ffe69f','right',780,mono);
-   }else if(b.kind===12){
-    const radius=Math.min(card.w*.13,37*k);
-    for(const shift of [-1,1]){
-     const px=card.x+shift*card.w*.24,py=y-33*k;
-     dot(px,py,radius,'#272449');dot(px,py,radius-3,'#8a80bf');
-     for(const q of [-1,0,1])line(px-radius*.58,py+q*radius*.28,px+radius*.58,py+q*radius*.28,'#b8b0dc',1);
-     label(shift<0?'纽约':'都柏林',px,y-8*k,9*k,WHITE,'center',700);
-    }
-   }else{
-    const cy=y-25*k;
-    for(const [i,imitated] of ['小猫舔脚…','小猫舔脚…','小猫舔脚…'].entries()){
-     const width=card.w*.27,px=left+i*(card.w-width)*.5;
-     box(px+2,cy,width,19*k,1,'#fbebe3','#e06b55',1);
-     label(imitated,px+width*.5,cy+9*k,10*k,'#a84537','center',700);
-    }
+   }else if(boss&&!out){
+    rankBarrage(f,b);
    }
   }
   const open=b.phase==='open';
@@ -371,7 +390,7 @@ const rivals=(()=>{
     const q=chasePoint(b,Math.max(0,u-j*.07));
     c.globalAlpha=.17;sprite(b.kind,q.x,q.y+f.scroll,k,b.dir,'leap')
    }
-   c.globalAlpha=1;sprite(b.kind,x,y,k,b.dir,'leap',false,false,b.rage);
+   c.globalAlpha=1;sprite(b.kind,x,y,k,b.dir,'pursue',false,false,b.rage);
    const cx=clamp(mark.x,68,W-68),cy=clamp(py-88*k,feedHead()+17,layout.floor-16);
    box(cx-47,cy-12,94,24,5,'#28172c');
    label('追击 · 第 '+b.next+' 层',cx,cy,12,WHITE,'center',700);
@@ -446,7 +465,7 @@ const rivals=(()=>{
      label('#',Math.cos(a)*80*k,-30*k+Math.sin(a)*68*k,16,feedRed,'center',900)
     }
    }
-   sprite(b.kind,0,0,k,b.dir,b.phase,false,b.flash>0,b.rage);
+   sprite(b.kind,0,0,k,b.dir,b.hurt>0?'hurt':b.phase,false,b.flash>0,b.rage);
    const w=b.max*12,top=-(boss?90:moth?79:67)*k;
    for(let i=0;i<b.max;i++)box(i*12-w/2,top,10,5,1,i<b.hp?hue:'#c5c9d1');
    c.restore()
@@ -462,10 +481,12 @@ const rivals=(()=>{
    c.restore()
   }
   const msg=out?'击破！':b.phase==='recover'?(b.tagged?'未破防':'重新架防'):enter?'热榜入侵  /  '+r.name:b.reward?'完美反击':b.phase==='rage'?'强占榜首！':open?(moth?'青眼是真身':'破防 · 剩 '+(2-b.hits)+' 击'):b.phase==='swap'?'分身交换':b.block?'护甲格挡':r.move;
-  const tx=clamp(card.x,83,W-83),ty=clamp(y-112*k,feedHead()+19,layout.floor-17);
-  const w=msg.length*14+35;
+  const linked=f.main&&moth&&b.floor===b.index;
+  const tx=clamp(card.x,83,W-83),ty=clamp(y-(linked?124:112)*k,feedHead()+19,layout.floor-17);
+  if(linked)cityLink(tx,ty,card.w,k);
+  const w=Math.min(msg.length*14+35,linked?card.w*.48:Infinity);
   box(tx-w/2,ty-14,w,28,5,open?'#007e70':'#28172c');
-  label(msg,tx,ty,14,WHITE,'center',750);
+  label(msg,tx,ty,14,WHITE,'center',750,sans,w-10);
   box(tx-w/2,ty+12,w*(open?1-u:u),3,1,open?'#1ee1a0':'#ff4b3f');
   c.restore()
  }

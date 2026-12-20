@@ -935,9 +935,15 @@ function makeLiveClimb() {
       const accent = m.col || (m.theme === 'beat' ? pink : purple);
       const sc = m.micro ? .50 : .74;
       at(x, m.y - (m.micro ? 10 : 16), sc, () => {
-        box(-20, -15, 40, 30, 7, m.stun > 0 ? '#ffeac5' : '#1b1830', accent, 1.8);
-        box(-14, -9, 28, 17, 4, '#0d0c1c');
-        label(m.micro ? '×' : '404', dx * 2, 0, 13, accent, 'center', 800, mono);
+        const hurt = m.stun > 0;
+        c.save();
+        c.rotate(hurt ? -.35 : dx * .11);
+        c.scale(hurt ? 1.24 : 1, hurt ? .67 : 1);
+        const paw = Math.sin(t*15+m.p) * 3;
+        label(hurt ? '>xx<' : m.micro ? '/##\\' : 'M#404#M', dx*2, 0, 12, hurt?'#ffeac5':accent, 'center', 900, mono);
+        label(hurt ? '*!?' : '/^  ^'+String.fromCharCode(92), dx*3,-10,10,white,'center',800,mono);
+        for(const sign of [-1,1])label('V:',sign*10,11+sign*paw,9,accent,'center',700,mono);
+        c.restore();
         for (let i = 0; i < m.maxHp; i++) box(m.maxHp === 1 ? -6 : -12 + 14 * i, -23, 12, 3.5, 1.5, m.hp > i ? accent : '#2a2438');
       });
     }

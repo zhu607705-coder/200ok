@@ -396,3 +396,17 @@
 .desk-modes hr {border:0;border-top:1px solid #dfe4ec;margin:4px 8px}
 .desk-modes {max-height:calc(100% - 10px);overflow:auto}
 @media(max-width:540px){.window-drag i:last-child{display:none}}
+.window-head .window-strike{color:#1264c8}
+.window-fracture{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.site-window.torn-window{background:#1d2b40}
+.torn-window .window-head{
+ position:absolute;top:calc(100% - 42px);left:0;right:0;height:34px;transform:rotate(-1deg);
+ z-index:7;pointer-events:none;box-shadow:0 2px 8px #1c243999
+}
+.torn-window .window-content{grid-row:2}
+.site-window .window-repair{
+ position:absolute;top:2px;left:50%;transform:translateX(-50%);z-index:8;
+ color:white;background:#273c5c;border-radius:5px;padding:3px 12px;
+ height:29px;font-size:13px;white-space:nowrap;cursor:pointer
+}
+.site-window .window-repair[hidden]{display:none}

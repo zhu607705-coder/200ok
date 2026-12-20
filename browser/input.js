@@ -47,6 +47,7 @@ function openedTabRects(){
   }).filter(r=>r.x+r.w<W-ctrl*3-26);
 }
 function openedTabAt(x,y){
+  if(tabFrame.off())return null;
   return openedTabRects().find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)||null;
 }
 function openUnlockedTab(key){
@@ -65,11 +66,14 @@ window.addEventListener('keydown',e=>{
     if(e.repeat)return;
     enableAudio();
     if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
+    if(iaido.single&&!pressed.has('up')&&!pressed.has('down')&&(inBattle()||canCast())){
+      iaido.begin(player);return
+    }
     meleeStrike();
     return;
   }
   if(e.code==='KeyK'){
-    e.preventDefault();
+    iaido.cancel(player);e.preventDefault();
     if(e.repeat)return;
     enableAudio();
     if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
@@ -98,6 +102,7 @@ window.addEventListener('keydown',e=>{
   else pressed.add(action);
 });
 window.addEventListener('keyup',e=>{
+  if(e.code==='KeyJ'&&player?.iai&&iaido.release(player,tone))meleeStrike();
   if(e.code==='KeyK'&&keyCharging!==null){
     const heldTime=gameTime-keyCharging;
     keyCharging=null;
@@ -110,9 +115,10 @@ window.addEventListener('keyup',e=>{
   if(action)pressed.delete(action);
 });
 function hit(x,y) {
-  const control=tiles.findLast(t=>t.paint && t.phase==='attached' &&
+  const control=tiles.findLast(t=>t.paint && !tabFrame.hidden(t.id) && t.phase==='attached' &&
     Math.abs(x-t.x)<=t.halfW && Math.abs(y-t.y)<=t.halfH);
   if(control)return control.id;
+  if(tabFrame.hitTop(x,y))return 17;
   const icon=tiles.filter(t=>t.phase==='attached'&&t.id>=6 && !t.paint &&
     Math.abs(x-t.x)<Math.max(11,t.halfW??17) && Math.abs(y-t.y)<Math.max(16,t.halfH??18))
     .sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
@@ -143,7 +149,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
 
   if(e.button===2 || (e.button===0&&e.ctrlKey)){
-    if(inBattle())bossAction(true,{x:e.offsetX,y:e.offsetY});else requestUndo();
+    iaido.cancel(player);if(inBattle())bossAction(true,{x:e.offsetX,y:e.offsetY});else requestUndo();
     return;
   }
   if(e.button!==0)return;
@@ -157,6 +163,9 @@ canvas.addEventListener('pointerdown',e=>{
     charging=null;
     if(inBattle())bossAction(true,{x:e.offsetX,y:e.offsetY});else requestUndo();
     return;
+  }
+  if(iaido.single&&inBattle()&&!pressed.has('up')&&!pressed.has('down')){
+    f.mode='iaido';iaido.begin(player,x<player.x?-1:1);return;
   }
   const dino=dinoHit(x,y,4);
   if(dino || (inBattle()&&f.mouse) || ((canCast()||inBattle()) && (f.mouse || hit(x,y)!==null || e.pressure>=HARD))){
@@ -195,7 +204,7 @@ canvas.addEventListener('pointermove',e=>{
     if((canCast()||inBattle())&&e.pointerType==='mouse')pointAt(x,y);
     return;
   }
-  if(f.mode==='undo'||f.mode==='dive')return;
+  if(f.mode==='undo'||f.mode==='dive'||f.mode==='iaido')return;
   const dx=x-f.x,dy=y-f.y;
   if(f.mode==='fire'){
     registerForce(e);
@@ -213,6 +222,11 @@ function release(e){
   const f=fingers.get(e.pointerId);
   if(!f)return;
   fingers.delete(e.pointerId);
+  if(f.mode==='iaido'){
+    if(e.type!=='pointerup')iaido.cancel(player);
+    else if(iaido.release(player,tone))meleeStrike();
+    return
+  }
   if(f.mode==='move')drag=0;
   if(f.mode==='fire'){
     if(e.type==='pointerup')releaseCharge(heavy||gameTime-f.started>=HOLD);
@@ -225,7 +239,7 @@ function release(e){
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release);
 canvas.addEventListener('pointerleave',()=>hover=null);
 function releaseAll(){
-  meleeBuffer.clear();tileCut=null;
+  iaido.cancel(player);meleeBuffer.clear();tileCut=null;
   charging=null;keyCharging=null;heavy=false;
   moveStick.clear();fingers.clear();
   pressed.clear();

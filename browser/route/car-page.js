@@ -536,15 +536,14 @@ function drawCarFighters(g){
     c.save();
     if(e.on){c.beginPath();c.ellipse(x,y,19,3,0,0,Math.PI*2);c.fillStyle='#18283e34';c.fill()}
     if(e.inv>.2&&Math.floor(e.inv*16)%2===1)c.globalAlpha=.55;
+    c.translate(-face*7*clamp((e.hurt||0)/.11,0,1),0);
     arenaRig.draw(e,false);
     at(x+face*10,y-30,1,()=>{
       c.scale(face,1);
-      const u=e.slash>0?clamp(1-e.slash/.22,0,1):0;
-      const sweep=stunned?.34:wind?-1.2:e.slash>0?-1.26+u*1.85:-.46;
-      if(e.slash>0)for(let i=0;i<6;i++){
-        const a=sweep-i*.17;
-        label(i%2?'#':'/',Math.cos(a)*63,Math.sin(a)*63,17,rage?red:dark,'center',900,mono);
-      }
+      const u=e.slash>0?clamp(1-e.slash/(e.slashDur||.21),0,1):0;
+      const style=e.slashStyle||'slash1';
+      const sweep=stunned?.34:wind?-1.2:e.slash>0?bladeTrack(style,u).sweep:-.46;
+      if(u&&!combatMotion.matches)drawBladeArc(c,style,u,rage?red:dark,red,false,0,false,53);
       c.rotate(sweep);
       label('+=',3,0,15,red,'center',900,mono);
       label(rage?'########':'######',29,0,13,dark,'center',950,mono);

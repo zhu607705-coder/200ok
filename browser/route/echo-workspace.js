@@ -127,10 +127,10 @@ function mountEchoWorkspace(g, commands) {
     if(composing||commands.state.charging||commands.state.won||inFight()&&!writing)return;
     const text=input.value.trim();
     if(!text)return;
-    input.value='';commands.ask(text);resume();syncSend();
+    commands.draft.set(text);input.value='';commands.ask(text);resume();syncSend();
   };
   bind(input,'compositionstart',()=>{composing=true});
-  bind(input,'compositionend',()=>{composing=false});
+  bind(input,'compositionend',()=>{composing=false;commands.draft.set(input.value)});
   const workTool='.db-tools [data-tool],.db-menu';
   const openTool=target=>{
     const b=target.closest('.db-tools [data-tool]');
@@ -140,11 +140,21 @@ function mountEchoWorkspace(g, commands) {
     const x=base.width>base.height?(box.left-base.left)/base.width:(box.top-base.top)/base.height;
     menu.style.setProperty('--tool-left',Math.max(300,Math.min(1050,x*1280))+'px');
   };
-  bind(port,'input',ev=>{ev.stopPropagation();if(ev.target===input)syncSend()});
+  bind(port,'input',ev=>{
+    ev.stopPropagation();
+    if(ev.target!==input)return;
+    if(!composing&&!ev.isComposing)commands.draft.set(input.value);
+    syncSend();
+  });
   bind(port,'keydown',ev=>{
     if(ev.target!==input)return;
     ev.stopPropagation();
     if(composing||ev.isComposing||ev.keyCode===229)return;
+    // A sent phrase is still playable. Backspace on the empty editor reopens
+    // its surviving cells without replacing a draft or intercepting composition.
+    if(ev.key==='Backspace'&&!input.value&&commands.draft.has()){
+      ev.preventDefault();input.value=commands.draft.trimLast();syncSend();return;
+    }
     if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();if(!ev.repeat)submit()}
     if(ev.key==='Escape'){ev.preventDefault();resume()}
   });
@@ -181,10 +191,10 @@ function mountEchoWorkspace(g, commands) {
     if(!b)return;
     if(b.dataset.followup!==undefined){
       const i=Number(b.dataset.followup);
-      enableAudio();commands.ask(commands.prompts[i].text,i);resume();
+      commands.draft.set(input.value);enableAudio();commands.ask(commands.prompts[i].text,i);resume();
     }else if(b.dataset.ask!==undefined){
       const [,route,text]=choices[skills.indexOf(b)];
-      enableAudio();commands.ask(text,route);resume();
+      commands.draft.set(input.value);enableAudio();commands.ask(text,route);resume();
     }else if(b.dataset.action==='sidebar'){
       if(links.some(l=>l.linked))return;
       if(page.classList.contains('ec-folded'))expand();
@@ -271,7 +281,7 @@ function mountEchoWorkspace(g, commands) {
     set($('.ec-answer'),answer);
     $('.ec-answer').style.width=width+'px';
     $('.ec-answer').classList.toggle('ec-streaming',state.printing);
-    set($('.ec-caption'),writing?'战斗已暂停 · 按 Esc 或点收起保留草稿':editing()?'输入中，战斗已暂停':state.caption);
+    set($('.ec-caption'),writing?'战斗暂停 · 输入搭桥，退格拆字，Esc 收起':editing()?'输入中，战斗已暂停':state.caption);
     $('.ec-caption').classList.toggle('ec-warn',charging&&!editing());
     $('.ec-stop-label').hidden=!charging;
     set($('.ec-stop-label'),'停止生成  '+remaining.toFixed(1)+'s');
@@ -324,5 +334,5 @@ function mountEchoWorkspace(g, commands) {
     }
     extra.forEach(el=>el.remove());board.remove();restore();
   }
-  return {inline,standalone,links,port,expand,get home(){return commands.state.route<0},editing,resume,bind:bindPointer,render,place,destroy,focus:focusEditor};
+  return {inline,standalone,links,port,expand,advanceDraft:commands.draft.advance,get home(){return commands.state.route<0},editing,resume,bind:bindPointer,render,place,destroy,focus:focusEditor};
 }

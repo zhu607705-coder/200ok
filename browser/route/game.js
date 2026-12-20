@@ -103,6 +103,7 @@ const routePlay=(()=>{
     hud.style.cssText=`width:${v.w}px;height:${v.h}px;--chrome:${v.top}px;--bar:${v.top===88?41:v.top===60?28:0}px;--touch:${v.bottom}px;transform:${v.rot?'translateX('+W+'px) rotate(90deg)':'none'}`;
     hud.classList.toggle('with-address',v.top>0);
     game.domChrome=v.top>0;
+    iaido.mount(game.domChrome?$('header'):null,!game.domChrome);
     game.touch=isTouch();pad.sync(game);
     const broadcast=game.number===4&&game.phase==='boss'&&!!game.sendGift;
     $('.news-address').hidden=(!!game.echo&&v.top===88)||broadcast||!game.domChrome;
@@ -165,7 +166,10 @@ const routePlay=(()=>{
         case 'forward':if(visit+1<visits.length)start(visits[++visit],false,true);break;
         case 'pause':if(!ended)pause(!paused);break;
         case 'help':if(!ended)pause(!paused||!help,true);break;
-        case 'restart':if(game.garage?.driving){game.garage.retry();break}start(game.number,false,false,game.number===3&&game.coupon?{coupon:game.coupon.model}:false);break;
+        case 'restart':
+          if(game.garage?.driving){game.garage.retry();break}
+          start(game.number,false,false,game.number===3&&game.coupon?{coupon:game.coupon.model,practice:game.coupon.practice}:false);
+          break;
         case 'continue':advance();break;
         case 'station':{
           const target=Number(button.dataset.station);
@@ -217,10 +221,11 @@ const routePlay=(()=>{
       checkpoint:course==='saloon'||drivePreview==='saloon'||retry?2:1,track:course==='track'};
     const liveFactory=['#classiclive','#liveboss'].includes(location.hash)?createClassicLive:createLive;
     if(couponModel){
-      const coupon=createCouponDesk(hud,couponModel,()=>start(3));
+      const coupon=createCouponDesk(hud,couponModel,()=>start(3),ride?.record?.interval,drivePreview?.practice);
       game={number:3,phase:'ready',coupon,couponRide:ride,release:coupon.release,act:coupon.act,leave(){}};
     }else{
       game=n===1?createToutiao(media.image):n===4?liveFactory(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
+      iaido.bind(game);
       game.bladeEffects=createRouteEffects(game);
       if(checkpoint)game.garage?.restore(checkpoint);
     }
@@ -251,6 +256,7 @@ const routePlay=(()=>{
   }
   function leave(back=true){
     if(!game)return;
+    iaido.mount();
     stream?.destroy();stream=null;typing=false;
     if(initialLabel)canvas.setAttribute('aria-label',initialLabel);
     else canvas.removeAttribute('aria-label');
@@ -258,7 +264,7 @@ const routePlay=(()=>{
     releaseAll();draw();
     if(back)restoreDesk?.();restoreDesk=null;
   }
-  function stopInput(){pad?.reset();orbit=null;pointers.clear();game?.garage?.release();game?.release()}
+  function stopInput(){game?.release();game?.garage?.release();pad?.reset();orbit=null;pointers.clear()}
   function beginCouponSelection(){
     stopInput();
     const ride=game.drive;
@@ -288,18 +294,18 @@ const routePlay=(()=>{
     const guide=game.sendGift?'切换短视频收集火花和密钥。收藏星可以存档，暂停键让弹幕定格成跳板。进入直播间后，用点赞和礼物击破核心。':descriptions[id-1];
     $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${game.escort?game.garage.help():guide}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
-      <dt>J · 左键</dt><dd>横斩或空中斩，迎击时可弹反</dd>
+      <dt>J · 左键</dt><dd>双刀点按连斩，单刀按住蓄力、松开居合</dd>
       <dt>W + J</dt><dd>向上挑斩</dd>
       ${game.trial?'<dt>L · E</dt><dd>格挡或精准反击 · 贴身处决</dd>':''}
       <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===3?'<dt>Q · E</dt><dd>换一种提问 · 输入问题、停止生成或打开视频</dd>':''}${id===1?'<dt>F5 · E</dt><dd>缓存回血 · 交互进入链接</dd>':id===4?'<dt>Q · E · F5</dt><dd>切换频道 · 进出已解锁密室 · 缓存回血</dd>':''}${id===4?'<dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
       <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
     if(isTouch()&&!ended){
       if(id===1)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
-      $('.run-copy dl').innerHTML='<dt>左侧摇杆</dt><dd>左右移动，向上推配合挥剑上挑</dd><dt>右侧大剑</dt><dd>挥剑攻击</dd><dt>上箭头 / 倒剑</dt><dd>跳跃 / 下劈</dd><dt>双箭头 / 弧光</dt><dd>冲刺 / 发射剑波</dd>'+([1,4].includes(id)?'<dt>十字</dt><dd>消耗缓存回血</dd>':'');
+      $('.run-copy dl').innerHTML='<dt>左侧摇杆</dt><dd>左右移动，向上推配合挥剑上挑</dd><dt>右侧大剑</dt><dd>双刀连斩，单刀按住蓄力</dd><dt>上箭头 / 倒剑</dt><dd>跳跃 / 下劈</dd><dt>双箭头 / 弧光</dt><dd>冲刺 / 发射剑波</dd>'+([1,4].includes(id)?'<dt>十字</dt><dd>消耗缓存回血</dd>':'');
     }
     if(game.garage?.driving){$('.run-copy').textContent=game.garage.help()}
     else if(game.coupon){
-      $('.run-copy').textContent=id===2?'划选试驾车型，选择「问问豆姐」。':'左右移动，空格跳跃。空中再跳一次，或贴墙蹬跳。S 下穿平台。';
+      $('.run-copy').textContent=id===2?'划选试驾车型，选择「问问豆姐」。':'左右移动，空格跳跃。空中再跳一次，或贴墙蹬跳。S 下穿平台。左键或 J 出刀，V 切换双刀和居合。';
     }else if(game.trial&&isTouch()){
       $('.run-copy p').textContent=descriptions[1].replace('按 L','点盾牌').replace('按 E 或再按一次 J','点大剑或「处决」');
     }
@@ -312,7 +318,7 @@ const routePlay=(()=>{
     if(g.coupon&&!g.drive){
       c.clearRect(0,0,canvas.width,canvas.height);
       $('.run-touch').hidden=true;
-      g.coupon.layout(v.top);g.coupon.render?.();tabs(g);
+      g.coupon.layout(v.top);g.coupon.render?.(clamp(carry*60,0,1));tabs(g);
       return;
     }
     if(g.arrival&&(g.phase!=='ready'||g.echo.editing()))g.arrival=null;
@@ -363,6 +369,7 @@ const routePlay=(()=>{
       }
       render();return;
     }
+    if(!paused&&!ended)game.echo?.advanceDraft(seconds);
     if(!paused&&!ended&&!typing&&!game.echo?.editing()){
       carry+=seconds;
       while(carry>=1/60-1e-10){
@@ -385,7 +392,7 @@ const routePlay=(()=>{
           game.arrival.tick();
           if(game.arrival.finished)game.arrival=null;
         }
-        game.update(1/60);game.bladeEffects.tick();carry-=1/60;
+        game.stepIaido();game.update(1/60);game.bladeEffects.tick();carry-=1/60;
         if(game.number===2&&game.phase==='won')beginDrive();
         if(game.nextStation){start(game.nextStation);return}
         if(game.offline){leave(false);networkControls.enter();return}
@@ -396,6 +403,7 @@ const routePlay=(()=>{
   function release(ev){
     const key=pointers.get(ev.pointerId);
     if(key){
+      if(ev.type!=='pointerup'&&game?.p)iaido.cancel(game.p);
       game?.act(key,false);
 
       pointers.delete(ev.pointerId)
@@ -442,17 +450,23 @@ const routePlay=(()=>{
     canvas.addEventListener(name,pointer,true);
   const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyJ:'blade',KeyK:'wave',ShiftLeft:'dash',ShiftRight:'dash'};
   function keyboard(ev){
+    if(game?.coupon?.dealsOpen)return;
     if(!game)return;
     if(ev.target.closest?.('.stream-room,.car-comment')||game.echo?.editing())return;
     if(game.coupon){
       if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+      if(!paused&&game.coupon.phase==='maze'&&(ev.code==='KeyM'||ev.code==='KeyG'||(game.coupon.mapOpen&&ev.code==='Escape'))){
+        ev.preventDefault();ev.stopImmediatePropagation();
+        if(ev.type==='keydown'&&!ev.repeat)game.coupon.act(ev.code==='KeyG'?'guide':'map');
+        return;
+      }
       if(ev.code==='Escape'&&ev.type==='keydown'&&!ev.repeat){
         pause(!paused);ev.preventDefault();ev.stopImmediatePropagation();return;
       }
       if(game.coupon.phase!=='maze')return;
       if(ev.target.matches('button')&&['Space','Enter'].includes(ev.code))return;
       const key=bindings[ev.code];
-      if(!['left','right','jump','down'].includes(key))return;
+      if(!['left','right','jump','down','blade'].includes(key))return;
       ev.preventDefault();ev.stopImmediatePropagation();
       if(!paused&&!ev.repeat)game.coupon.act(key,ev.type==='keydown');
       return;
@@ -525,7 +539,7 @@ const routePlay=(()=>{
   function info(){
     const v=screen(),g=game;
     if(g.coupon)return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.coupon.phase,viewport:v,coupon:g.coupon.status(),outro:g.drive?.status()};
-    const actor=a=>({pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
+    const actor=a=>({weapon:a===g.p?iaido.weapon:undefined,iai:a.iai,pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
     if(g.number===4)return {tower:!!g.tower,mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
       coords:'1280x660. Origin top-left, feet anchors. x right, y down. Scale then translate. If rot, rotate clockwise.',viewport:v,
@@ -537,6 +551,7 @@ const routePlay=(()=>{
     const key=hash==='s800'?'saloon':hash==='s800drive'?'saloondrive':hash;
     if(key==='hotrank')start(1);
     else if(key==='coupon')start(2,false,false,'coupon');
+    else if(key==='maze'||(!key&&document.body.dataset.story==='maze'))start(3,false,false,{coupon:carFleet.sport.model,practice:true});
     else if(key==='driveout')start(2,false,false,true);
     else if(key==='saloondrive')start(2,false,false,'saloon');
     else if(key==='todoubao')start(2,false,false,'short');
