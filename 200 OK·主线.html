@@ -4393,23 +4393,12 @@ function drawChrome() {
 function drawControl(t) {
   const attached=t.phase==='attached';
   const r=dropRadius();
-  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   at(t.x,t.y,1,()=>{
-    if(attached){
-      t.paint(false);
-      if(isStair&&!boss){
-        const pulse=.45+.35*Math.sin(gameTime*4.2);
-        c.save();c.globalAlpha=pulse;
-        box(-t.halfW-3,-t.halfH-3,t.halfW*2+6,t.halfH*2+6,10,null,'#4285f4',2);
-        c.restore();
-      }
-      return;
-    }
+    if(attached){t.paint(false);return}
     const slot=t.phase==='docked'||t.phase==='docking'?stairSlot(t.id):null;
     const hw=slot?slot.hw:pieceHalf(t,r);
     c.rotate(t.spin);
-    const wide=hw>r;
-    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,slot?'#eef5ff':'#e1e9f5',slot?'#4285f4':'#c2cede',slot?1.6:1));
+    if(!slot&&hw>r)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,'#e1e9f5','#c2cede',1));
     const natural=t.id===26?Math.min(137.5,t.halfW):t.halfW;
     const factor=Math.min(hw/(natural+(t.id===17?9:0)),r/t.halfH);
     at(0,0,factor,()=>t.paint(true));
@@ -4430,14 +4419,10 @@ function drawElement(t) {
   const {scale,tileSize,short}=layout;
   const r=t.phase==='attached'?layout.radius:dropRadius();
   const attached=t.phase==='attached';
-  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   const slot=(t.phase==='docked'||t.phase==='docking')&&typeof stairSlot==='function'?stairSlot(t.id):null;
   if(t.id>=6){
     at(t.x,t.y,1,()=>{
       c.rotate(t.spin);
-      if(slot){
-        shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
-      }
       if(t.id<12) {
         const l=letters[t.id-6];
         const height=glyphHeights[t.id-6];
@@ -4451,16 +4436,7 @@ function drawElement(t) {
         if(t.id===15)at(0,0,attached?1:r/9,()=>{
           for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)dot(6*i,6*j,1.65,'#434951');
         });
-        if(t.id===16){
-          profile(0,0,attached?(short?12:16):slot?r*.74:r);
-          if(attached&&isStair&&!boss){
-            const pulse=.45+.35*Math.sin(gameTime*4.2);
-            const pr=short?12:16;
-            c.save();c.globalAlpha=pulse;
-            box(-pr-4,-pr-4,(pr+4)*2,(pr+4)*2,pr+4,null,'#4285f4',2);
-            c.restore();
-          }
-        }
+        if(t.id===16)profile(0,0,attached?(short?12:16):slot?slot.hh:r);
       }
     });
     return;
@@ -4472,20 +4448,9 @@ function drawElement(t) {
   }
   at(t.x,t.y,1,()=>{
     c.rotate(t.spin);
-    if(slot){
-      shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
-      dot(0,0,r*.78,t.id===5?'#d5e6ff':'#ffffff');
-      shortcut(t.id,0,0,r*.78);
-    }else{
-      dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
-      shortcut(t.id,0,0,r);
-      if(attached&&isStair&&!boss){
-        const pulse=.45+.35*Math.sin(gameTime*4.2);
-        c.save();c.globalAlpha=pulse;
-        box(-r-4,-r-4,(r+4)*2,(r+4)*2,r+4,null,'#4285f4',2);
-        c.restore();
-      }
-    }
+    const radius=slot?slot.hh:r;
+    dot(0,0,radius,t.id===5?'#d5e6ff':'#f1f3f4');
+    shortcut(t.id,0,0,radius);
   });
   if(attached)label(shortcutNames[t.id],t.x,yText,short?10:13,INK,'center',400,sans,tileSize-8);
 }
@@ -4518,17 +4483,21 @@ function drawSword(){
 function drawStory(){
   if(boss)return;
   const mobile=navigator.maxTouchPoints>0;
-  const dockedCount=tiles.filter(t=>isStairTile(t.id)&&(t.phase==='docked'||t.phase==='docking')).length;
   const near=searchReached&&isNearSearchLink();
-
-  // Use the tutorial's keycap and keep the stairs clear of instructions.
-  let msg;
-  if(entered)msg='正在打开今日头条…';
-  else if(searchReached)msg=near?'[E / F] 打开今日头条':'[空格] 跳回搜索栏';
-  else if(dockedCount===STAIR_IDS.length)msg=mobile?'[上推摇杆] 沿台阶跳上搜索栏':'[空格] 沿台阶跳上搜索栏';
-  else msg=(mobile?'[点按]':'[K / 左键]')+' 击落蓝框目标搭台阶　'+dockedCount+' / '+STAIR_IDS.length;
   const y=layout.logoY-(layout.short?17:22);
-  keyboardNote(msg,W/2,y,Math.min(510,W-30),near?'#1766d6':'#425c7c');
+  if(entered||searchReached){
+    const msg=entered?'正在打开今日头条…':near?'[E / F] 打开今日头条':'[空格] 跳回搜索栏';
+    keyboardNote(msg,W/2,y,Math.min(510,W-30),near?'#1766d6':'#425c7c');
+  }else if(!undoStack.length){
+    keyboardNote(mobile?'[点按] 击落网页元素':'[K / 左键] 击落网页元素',W/2,y,Math.min(510,W-30),'#69737f');
+  }
+  // Only mark the edge under the player or just below a landing.
+  for(const t of tiles){
+    if(t.phase!=='docked')continue;
+    const b=stairSlot(t.id),distance=b.topY-player.y;
+    if(distance<0||distance>24||player.vy<0||Math.abs(player.x-b.x)>b.hw+bodyHalf())continue;
+    line(b.x-b.hw,b.topY,b.x+b.hw,b.topY,'#68727e66',1.3);
+  }
 
   // Out-of-reach feedback.
   if(guideToast&&gameTime<guideToastUntil){
@@ -4646,12 +4615,12 @@ function dropRadius(){
 const widthUnits=t=>t.id===17||t.id===26?2.45:t.id===33&&t.halfW>25?1.95:1;
 const pieceHalf=(t,r)=>widthUnits(t)*r;
 const loose=t=>t.phase==='falling'||t.phase==='landed';
-const bodies=new Map();
+const bodies=new Map(),anchorsById=new Map();
 const {Engine,Bodies,Body,Composite,Sleeping}=Matter;
 let engine,pusher;
 
 function buildWorld(){
-  bodies.clear();
+  bodies.clear();anchorsById.clear();
   engine=Engine.create({enableSleeping:true,positionIterations:12,velocityIterations:10});
   engine.gravity.scale=.00158*actorScale();
   const wall={isStatic:true,friction:1,frictionStatic:5,restitution:.025};
@@ -4664,7 +4633,16 @@ function buildWorld(){
     isStatic:true,friction:.22,restitution:.05,chamfer:{radius:5*actorScale()}
   });
   Composite.add(engine.world,pusher);
-  for(const t of tiles)if(loose(t))spawnPiece(t);
+  for(const t of tiles){
+    if(loose(t))spawnPiece(t);
+    if(t.phase==='docked')anchorPiece(t);
+  }
+}
+function anchorPiece(t){
+  const slot=stairSlot(t.id);
+  const body=Bodies.rectangle(slot.x,slot.y,slot.hw*2,slot.hh*2,{isStatic:true,friction:.8});
+  anchorsById.set(t.id,body);
+  Composite.add(engine.world,body);
 }
 function spawnPiece(t){
   const r=dropRadius(),hw=pieceHalf(t,r);
@@ -4681,9 +4659,10 @@ function spawnPiece(t){
   Composite.add(engine.world,b);
 }
 function removePiece(t){
-  const b=bodies.get(t.id);
+  const b=bodies.get(t.id)||anchorsById.get(t.id);
   if(!b)return;
   Composite.remove(engine.world,b);
+  anchorsById.delete(t.id);
   bodies.delete(t.id);
   // Losing a support wakes the neighbours. Gravity decides which ones fall.
   for(const other of bodies.values())Sleeping.set(other,false);
@@ -4991,15 +4970,37 @@ function stairSlot(id) {
   if (!layout) return null;
   const r = dropRadius();
   const w = layout.width;
-  const sTop = layout.searchTop;
-  const step4Top = Math.max(sTop + layout.searchHeight + 16 * layout.scale, sTop + (layout.floor - sTop) * 0.17);
-  const span = Math.max(80, layout.floor - step4Top);
-  const hwNormal = Math.max(r * 1.45, 40 * actorScale());
-  if (id === 1)  { const topY = layout.floor - span * 0.28; return { step: 1, x: W/2 - w*0.35, topY, y: topY + r, hw: hwNormal }; }
-  if (id === 2)  { const topY = layout.floor - span * 0.56; return { step: 2, x: W/2 - w*0.14, topY, y: topY + r, hw: hwNormal }; }
-  if (id === 26) { const topY = layout.floor - span * 0.80; return { step: 3, x: W/2 + w*0.11, topY, y: topY + r, hw: pieceHalf({id:26}, r) }; }
-  if (id === 16) { const topY = step4Top;                    return { step: 4, x: W/2 + w*0.36, topY, y: topY + r, hw: hwNormal }; }
-  return null;
+  const i=STAIR_IDS.indexOf(id);
+  if(i<0)return null;
+  const iconsBottom=layout.anchors[0].y+layout.radius;
+  const rowBottom=iconsBottom+Math.max(15,22*layout.scale)+15;
+  // Keep the avatar clear of the last shortcut. On short screens there is
+  // space beside the row. On tall ones the avatar fits below the labels.
+  const beside=W>=700&&rowBottom-layout.searchTop>3.75*r;
+  const finalTop=W<590||beside?layout.searchTop+layout.searchHeight+16*layout.scale:
+    Math.min(rowBottom,layout.searchTop+3.8*r);
+  const span=Math.max(32,layout.floor-finalTop);
+  let topY=layout.floor-span*[.28,.56,.80,1][i];
+  if(id===26){
+    // Do not lay the detached address over a caption.
+    const clearY=layout.short?iconsBottom+2:rowBottom;
+    topY=Math.max(topY,Math.min(clearY,layout.floor-span*.56-26*layout.scale));
+  }
+  const radius=Math.max(7,Math.min(r,w*.085,span*.115));
+  const hw=id===26?Math.min(pieceHalf({id},r),w*.135):radius;
+  let hh=radius;
+  if(id===26){
+    const address=layout.anchors.find(a=>a.id===id);
+    hh=hw*address.halfH/Math.min(137.5,address.halfW);
+    // Where the two footprints overlap, keep enough headroom on the lower icon.
+    if(W<590)topY=Math.min(topY,layout.floor-span*.56-70*actorScale()-2*hh-1);
+  }
+  // Phones spawn just right of the thumb pad. Approach the first piece
+  // from the inside instead of spawning under its solid underside.
+  const offsets=W<590?[-.35,-.01,.17,-.167]:beside?[-.31,-.095,.16,.36]:[-.35,-.14,.11,.36];
+  const offset=beside&&id===16?Math.min(W/2-radius-4,2.5*layout.tileSize+layout.radius+radius+14):w*offsets[i];
+  const x=W/2+offset;
+  return {step:i+1,x,topY,y:topY+hh,hw,hh};
 }
 function detachTile(tile, vx, vy) {
   undoStack.push(tile.id);
@@ -5032,7 +5033,7 @@ function flyToStair(t) {
   t.x = slot.x;
   t.y = slot.y;
   t.phase = 'docked';
-  burst(t.x, t.y, '#4285f4');
+  anchorPiece(t);
   tone(520 + slot.step * 70, 740 + slot.step * 90, .11);
   notify('shortcut-land', t);
 }
@@ -5057,8 +5058,13 @@ function reset() {
   bladeFx.clear();
 }
 
-// Web elements are one-way platforms. A loose element keeps its moving top
+// Page text and the search bar are one-way. Docked objects have solid sides
+// and undersides. A loose element keeps its moving top
 // until it becomes part of a pile. Use the actual artwork bounds while attached.
+function dockedSurface(id){
+  const slot=stairSlot(id);
+  return {id,x:slot.x,y:slot.topY,w:slot.hw*2,bottom:slot.y+slot.hh};
+}
 function surfaces(x=player.x) {
   const result=[
     {id:'floor',x:W/2,y:layout.floor,w:W},
@@ -5069,8 +5075,7 @@ function surfaces(x=player.x) {
   for(const t of tiles){
     if(t.phase==='returning'||t.phase==='docking')continue;
     if(t.phase==='docked'){
-      const slot=stairSlot(t.id);
-      if(slot)result.push({id:t.id,x:slot.x,y:slot.topY,w:slot.hw*2});
+      result.push(dockedSurface(t.id));
       continue;
     }
     if(loose(t)){result.push(pieceSurface(t,x));continue;}
@@ -5123,7 +5128,10 @@ function resize() {
     if(tile.phase==='attached')continue;
     if(tile.phase==='docked'||tile.phase==='docking'){
       const slot=stairSlot(tile.id);
-      if(slot){tile.x=slot.x;tile.y=slot.y;tile.phase='docked';}
+      if(slot){
+        const anchor=layout.anchors.find(a=>a.id===tile.id);
+        Object.assign(tile,anchor,{x:slot.x,y:slot.y,phase:'docked'});
+      }
       next.push(tile);
       continue;
     }
@@ -5171,7 +5179,21 @@ function movePlayer(before) {
     const top=pieceSurface(support,p.x);
     p.y=top.y;
   }
+  // Resolve side contacts before gravity so a jump can clear the corner,
+  // while walking or swinging into the same edge stops the character.
+  const solids=tiles.filter(t=>t.phase==='docked').map(t=>dockedSurface(t.id));
+  const half=bodyHalf(),hood=70*scale;
+  const oldX=p.x;
   pushAcross(p.vx*dt);
+  for(const b of solids){
+    if(p.y<=b.y||p.y-hood>=b.bottom)continue;
+    const side=b.w/2+half;
+    if(Math.abs(p.x-b.x)>=side)continue;
+    // Also handles an object finishing its flight around a stationary player.
+    p.x=b.x+(oldX<b.x?-side:side);
+    p.vx=0;
+    if(p.on!==null&&p.on!=='floor'&&Math.abs(p.x-oldX)>half)p.on=null;
+  }
   const bases = surfaces();
   if(p.on!==null) {
     const b=bases.find(s=>s.id===p.on);
@@ -5208,10 +5230,15 @@ function movePlayer(before) {
   }
   p.vy+=(p.gravity||1660*scale)*dt;
   p.y+=p.vy*dt;
-  // Resolve the second half of relative motion if the player jumps into
-  // the underside of a falling body after its own integration step.
+  // Sweep the hood against fixed undersides, then deflect loose bodies.
   if(p.vy<0){
-    const r=dropRadius(), head=56*scale;
+    for(const b of solids){
+      if(Math.abs(p.x-b.x)>=b.w/2+half-.001)continue;
+      if(lastY-hood>=b.bottom&&p.y-hood<b.bottom){
+        p.y=b.bottom+hood;p.vy=0;
+      }
+    }
+    const r=dropRadius(),head=56*scale;
     for(const t of tiles){
       if(t.phase!=='falling'||Math.abs(t.x-p.x)>=pieceHalf(t,r)+bodyHalf())continue;
       const bottom=t.y+r;
@@ -17489,23 +17516,12 @@ function drawChrome() {
 function drawControl(t) {
   const attached=t.phase==='attached';
   const r=dropRadius();
-  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   at(t.x,t.y,1,()=>{
-    if(attached){
-      t.paint(false);
-      if(isStair&&!boss){
-        const pulse=.45+.35*Math.sin(gameTime*4.2);
-        c.save();c.globalAlpha=pulse;
-        box(-t.halfW-3,-t.halfH-3,t.halfW*2+6,t.halfH*2+6,10,null,'#4285f4',2);
-        c.restore();
-      }
-      return;
-    }
+    if(attached){t.paint(false);return}
     const slot=t.phase==='docked'||t.phase==='docking'?stairSlot(t.id):null;
     const hw=slot?slot.hw:pieceHalf(t,r);
     c.rotate(t.spin);
-    const wide=hw>r;
-    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,slot?'#eef5ff':'#e1e9f5',slot?'#4285f4':'#c2cede',slot?1.6:1));
+    if(!slot&&hw>r)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,'#e1e9f5','#c2cede',1));
     const natural=t.id===26?Math.min(137.5,t.halfW):t.halfW;
     const factor=Math.min(hw/(natural+(t.id===17?9:0)),r/t.halfH);
     at(0,0,factor,()=>t.paint(true));
@@ -17517,14 +17533,10 @@ function drawElement(t) {
   const {scale,tileSize,short}=layout;
   const r=t.phase==='attached'?layout.radius:dropRadius();
   const attached=t.phase==='attached';
-  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   const slot=(t.phase==='docked'||t.phase==='docking')&&typeof stairSlot==='function'?stairSlot(t.id):null;
   if(t.id>=6){
     at(t.x,t.y,1,()=>{
       c.rotate(t.spin);
-      if(slot){
-        shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
-      }
       if(t.id<12) {
         const l=letters[t.id-6];
         const height=glyphHeights[t.id-6];
@@ -17538,16 +17550,7 @@ function drawElement(t) {
         if(t.id===15)at(0,0,attached?1:r/9,()=>{
           for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)dot(6*i,6*j,1.65,'#434951');
         });
-        if(t.id===16){
-          profile(0,0,attached?(short?12:16):slot?r*.74:r);
-          if(attached&&isStair&&!boss){
-            const pulse=.45+.35*Math.sin(gameTime*4.2);
-            const pr=short?12:16;
-            c.save();c.globalAlpha=pulse;
-            box(-pr-4,-pr-4,(pr+4)*2,(pr+4)*2,pr+4,null,'#4285f4',2);
-            c.restore();
-          }
-        }
+        if(t.id===16)profile(0,0,attached?(short?12:16):slot?slot.hh:r);
       }
     });
     return;
@@ -17559,20 +17562,9 @@ function drawElement(t) {
   }
   at(t.x,t.y,1,()=>{
     c.rotate(t.spin);
-    if(slot){
-      shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
-      dot(0,0,r*.78,t.id===5?'#d5e6ff':'#ffffff');
-      shortcut(t.id,0,0,r*.78);
-    }else{
-      dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
-      shortcut(t.id,0,0,r);
-      if(attached&&isStair&&!boss){
-        const pulse=.45+.35*Math.sin(gameTime*4.2);
-        c.save();c.globalAlpha=pulse;
-        box(-r-4,-r-4,(r+4)*2,(r+4)*2,r+4,null,'#4285f4',2);
-        c.restore();
-      }
-    }
+    const radius=slot?slot.hh:r;
+    dot(0,0,radius,t.id===5?'#d5e6ff':'#f1f3f4');
+    shortcut(t.id,0,0,radius);
   });
   if(attached)label(shortcutNames[t.id],t.x,yText,short?10:13,INK,'center',400,sans,tileSize-8);
 }

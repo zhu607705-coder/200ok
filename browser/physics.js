@@ -9,12 +9,12 @@ function dropRadius(){
 const widthUnits=t=>t.id===17||t.id===26?2.45:t.id===33&&t.halfW>25?1.95:1;
 const pieceHalf=(t,r)=>widthUnits(t)*r;
 const loose=t=>t.phase==='falling'||t.phase==='landed';
-const bodies=new Map();
+const bodies=new Map(),anchorsById=new Map();
 const {Engine,Bodies,Body,Composite,Sleeping}=Matter;
 let engine,pusher;
 
 function buildWorld(){
-  bodies.clear();
+  bodies.clear();anchorsById.clear();
   engine=Engine.create({enableSleeping:true,positionIterations:12,velocityIterations:10});
   engine.gravity.scale=.00158*actorScale();
   const wall={isStatic:true,friction:1,frictionStatic:5,restitution:.025};
@@ -27,7 +27,16 @@ function buildWorld(){
     isStatic:true,friction:.22,restitution:.05,chamfer:{radius:5*actorScale()}
   });
   Composite.add(engine.world,pusher);
-  for(const t of tiles)if(loose(t))spawnPiece(t);
+  for(const t of tiles){
+    if(loose(t))spawnPiece(t);
+    if(t.phase==='docked')anchorPiece(t);
+  }
+}
+function anchorPiece(t){
+  const slot=stairSlot(t.id);
+  const body=Bodies.rectangle(slot.x,slot.y,slot.hw*2,slot.hh*2,{isStatic:true,friction:.8});
+  anchorsById.set(t.id,body);
+  Composite.add(engine.world,body);
 }
 function spawnPiece(t){
   const r=dropRadius(),hw=pieceHalf(t,r);
@@ -44,9 +53,10 @@ function spawnPiece(t){
   Composite.add(engine.world,b);
 }
 function removePiece(t){
-  const b=bodies.get(t.id);
+  const b=bodies.get(t.id)||anchorsById.get(t.id);
   if(!b)return;
   Composite.remove(engine.world,b);
+  anchorsById.delete(t.id);
   bodies.delete(t.id);
   // Losing a support wakes the neighbours. Gravity decides which ones fall.
   for(const other of bodies.values())Sleeping.set(other,false);

@@ -63,15 +63,37 @@ function stairSlot(id) {
   if (!layout) return null;
   const r = dropRadius();
   const w = layout.width;
-  const sTop = layout.searchTop;
-  const step4Top = Math.max(sTop + layout.searchHeight + 16 * layout.scale, sTop + (layout.floor - sTop) * 0.17);
-  const span = Math.max(80, layout.floor - step4Top);
-  const hwNormal = Math.max(r * 1.45, 40 * actorScale());
-  if (id === 1)  { const topY = layout.floor - span * 0.28; return { step: 1, x: W/2 - w*0.35, topY, y: topY + r, hw: hwNormal }; }
-  if (id === 2)  { const topY = layout.floor - span * 0.56; return { step: 2, x: W/2 - w*0.14, topY, y: topY + r, hw: hwNormal }; }
-  if (id === 26) { const topY = layout.floor - span * 0.80; return { step: 3, x: W/2 + w*0.11, topY, y: topY + r, hw: pieceHalf({id:26}, r) }; }
-  if (id === 16) { const topY = step4Top;                    return { step: 4, x: W/2 + w*0.36, topY, y: topY + r, hw: hwNormal }; }
-  return null;
+  const i=STAIR_IDS.indexOf(id);
+  if(i<0)return null;
+  const iconsBottom=layout.anchors[0].y+layout.radius;
+  const rowBottom=iconsBottom+Math.max(15,22*layout.scale)+15;
+  // Keep the avatar clear of the last shortcut. On short screens there is
+  // space beside the row. On tall ones the avatar fits below the labels.
+  const beside=W>=700&&rowBottom-layout.searchTop>3.75*r;
+  const finalTop=W<590||beside?layout.searchTop+layout.searchHeight+16*layout.scale:
+    Math.min(rowBottom,layout.searchTop+3.8*r);
+  const span=Math.max(32,layout.floor-finalTop);
+  let topY=layout.floor-span*[.28,.56,.80,1][i];
+  if(id===26){
+    // Do not lay the detached address over a caption.
+    const clearY=layout.short?iconsBottom+2:rowBottom;
+    topY=Math.max(topY,Math.min(clearY,layout.floor-span*.56-26*layout.scale));
+  }
+  const radius=Math.max(7,Math.min(r,w*.085,span*.115));
+  const hw=id===26?Math.min(pieceHalf({id},r),w*.135):radius;
+  let hh=radius;
+  if(id===26){
+    const address=layout.anchors.find(a=>a.id===id);
+    hh=hw*address.halfH/Math.min(137.5,address.halfW);
+    // Where the two footprints overlap, keep enough headroom on the lower icon.
+    if(W<590)topY=Math.min(topY,layout.floor-span*.56-70*actorScale()-2*hh-1);
+  }
+  // Phones spawn just right of the thumb pad. Approach the first piece
+  // from the inside instead of spawning under its solid underside.
+  const offsets=W<590?[-.35,-.01,.17,-.167]:beside?[-.31,-.095,.16,.36]:[-.35,-.14,.11,.36];
+  const offset=beside&&id===16?Math.min(W/2-radius-4,2.5*layout.tileSize+layout.radius+radius+14):w*offsets[i];
+  const x=W/2+offset;
+  return {step:i+1,x,topY,y:topY+hh,hw,hh};
 }
 function detachTile(tile, vx, vy) {
   undoStack.push(tile.id);
@@ -104,7 +126,7 @@ function flyToStair(t) {
   t.x = slot.x;
   t.y = slot.y;
   t.phase = 'docked';
-  burst(t.x, t.y, '#4285f4');
+  anchorPiece(t);
   tone(520 + slot.step * 70, 740 + slot.step * 90, .11);
   notify('shortcut-land', t);
 }
@@ -129,8 +151,13 @@ function reset() {
   bladeFx.clear();
 }
 
-// Web elements are one-way platforms. A loose element keeps its moving top
+// Page text and the search bar are one-way. Docked objects have solid sides
+// and undersides. A loose element keeps its moving top
 // until it becomes part of a pile. Use the actual artwork bounds while attached.
+function dockedSurface(id){
+  const slot=stairSlot(id);
+  return {id,x:slot.x,y:slot.topY,w:slot.hw*2,bottom:slot.y+slot.hh};
+}
 function surfaces(x=player.x) {
   const result=[
     {id:'floor',x:W/2,y:layout.floor,w:W},
@@ -141,8 +168,7 @@ function surfaces(x=player.x) {
   for(const t of tiles){
     if(t.phase==='returning'||t.phase==='docking')continue;
     if(t.phase==='docked'){
-      const slot=stairSlot(t.id);
-      if(slot)result.push({id:t.id,x:slot.x,y:slot.topY,w:slot.hw*2});
+      result.push(dockedSurface(t.id));
       continue;
     }
     if(loose(t)){result.push(pieceSurface(t,x));continue;}
@@ -195,7 +221,10 @@ function resize() {
     if(tile.phase==='attached')continue;
     if(tile.phase==='docked'||tile.phase==='docking'){
       const slot=stairSlot(tile.id);
-      if(slot){tile.x=slot.x;tile.y=slot.y;tile.phase='docked';}
+      if(slot){
+        const anchor=layout.anchors.find(a=>a.id===tile.id);
+        Object.assign(tile,anchor,{x:slot.x,y:slot.y,phase:'docked'});
+      }
       next.push(tile);
       continue;
     }
@@ -243,7 +272,21 @@ function movePlayer(before) {
     const top=pieceSurface(support,p.x);
     p.y=top.y;
   }
+  // Resolve side contacts before gravity so a jump can clear the corner,
+  // while walking or swinging into the same edge stops the character.
+  const solids=tiles.filter(t=>t.phase==='docked').map(t=>dockedSurface(t.id));
+  const half=bodyHalf(),hood=70*scale;
+  const oldX=p.x;
   pushAcross(p.vx*dt);
+  for(const b of solids){
+    if(p.y<=b.y||p.y-hood>=b.bottom)continue;
+    const side=b.w/2+half;
+    if(Math.abs(p.x-b.x)>=side)continue;
+    // Also handles an object finishing its flight around a stationary player.
+    p.x=b.x+(oldX<b.x?-side:side);
+    p.vx=0;
+    if(p.on!==null&&p.on!=='floor'&&Math.abs(p.x-oldX)>half)p.on=null;
+  }
   const bases = surfaces();
   if(p.on!==null) {
     const b=bases.find(s=>s.id===p.on);
@@ -280,10 +323,15 @@ function movePlayer(before) {
   }
   p.vy+=(p.gravity||1660*scale)*dt;
   p.y+=p.vy*dt;
-  // Resolve the second half of relative motion if the player jumps into
-  // the underside of a falling body after its own integration step.
+  // Sweep the hood against fixed undersides, then deflect loose bodies.
   if(p.vy<0){
-    const r=dropRadius(), head=56*scale;
+    for(const b of solids){
+      if(Math.abs(p.x-b.x)>=b.w/2+half-.001)continue;
+      if(lastY-hood>=b.bottom&&p.y-hood<b.bottom){
+        p.y=b.bottom+hood;p.vy=0;
+      }
+    }
+    const r=dropRadius(),head=56*scale;
     for(const t of tiles){
       if(t.phase!=='falling'||Math.abs(t.x-p.x)>=pieceHalf(t,r)+bodyHalf())continue;
       const bottom=t.y+r;

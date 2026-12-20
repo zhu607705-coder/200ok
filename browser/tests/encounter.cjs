@@ -22,7 +22,7 @@ async function test(browser, width, height) {
   }):null;
   const at = id => state.shortcuts.find(t=>t.id===id);
   await step(5);
-  // The two blue shortcuts dock to the fixed staircase on all widths.
+  // Two shortcuts, the avatar and the address field become solid after docking.
   // Gmail is a free body that can still move and support the dinosaur.
   const id = 0;
   assert.equal(state.page,'google-new-tab');

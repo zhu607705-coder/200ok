@@ -120,23 +120,12 @@ function drawChrome() {
 function drawControl(t) {
   const attached=t.phase==='attached';
   const r=dropRadius();
-  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   at(t.x,t.y,1,()=>{
-    if(attached){
-      t.paint(false);
-      if(isStair&&!boss){
-        const pulse=.45+.35*Math.sin(gameTime*4.2);
-        c.save();c.globalAlpha=pulse;
-        box(-t.halfW-3,-t.halfH-3,t.halfW*2+6,t.halfH*2+6,10,null,'#4285f4',2);
-        c.restore();
-      }
-      return;
-    }
+    if(attached){t.paint(false);return}
     const slot=t.phase==='docked'||t.phase==='docking'?stairSlot(t.id):null;
     const hw=slot?slot.hw:pieceHalf(t,r);
     c.rotate(t.spin);
-    const wide=hw>r;
-    if(wide)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,slot?'#eef5ff':'#e1e9f5',slot?'#4285f4':'#c2cede',slot?1.6:1));
+    if(!slot&&hw>r)shade(5,2,()=>box(-hw,-r,hw*2,r*2,7,'#e1e9f5','#c2cede',1));
     const natural=t.id===26?Math.min(137.5,t.halfW):t.halfW;
     const factor=Math.min(hw/(natural+(t.id===17?9:0)),r/t.halfH);
     at(0,0,factor,()=>t.paint(true));
@@ -157,14 +146,10 @@ function drawElement(t) {
   const {scale,tileSize,short}=layout;
   const r=t.phase==='attached'?layout.radius:dropRadius();
   const attached=t.phase==='attached';
-  const isStair=typeof isStairTile==='function'&&isStairTile(t.id);
   const slot=(t.phase==='docked'||t.phase==='docking')&&typeof stairSlot==='function'?stairSlot(t.id):null;
   if(t.id>=6){
     at(t.x,t.y,1,()=>{
       c.rotate(t.spin);
-      if(slot){
-        shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
-      }
       if(t.id<12) {
         const l=letters[t.id-6];
         const height=glyphHeights[t.id-6];
@@ -178,16 +163,7 @@ function drawElement(t) {
         if(t.id===15)at(0,0,attached?1:r/9,()=>{
           for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)dot(6*i,6*j,1.65,'#434951');
         });
-        if(t.id===16){
-          profile(0,0,attached?(short?12:16):slot?r*.74:r);
-          if(attached&&isStair&&!boss){
-            const pulse=.45+.35*Math.sin(gameTime*4.2);
-            const pr=short?12:16;
-            c.save();c.globalAlpha=pulse;
-            box(-pr-4,-pr-4,(pr+4)*2,(pr+4)*2,pr+4,null,'#4285f4',2);
-            c.restore();
-          }
-        }
+        if(t.id===16)profile(0,0,attached?(short?12:16):slot?slot.hh:r);
       }
     });
     return;
@@ -199,20 +175,9 @@ function drawElement(t) {
   }
   at(t.x,t.y,1,()=>{
     c.rotate(t.spin);
-    if(slot){
-      shade(5,2,()=>box(-slot.hw,-r,slot.hw*2,r*2,8,'#eef5ff','#4285f4',1.6),'#1a73e826');
-      dot(0,0,r*.78,t.id===5?'#d5e6ff':'#ffffff');
-      shortcut(t.id,0,0,r*.78);
-    }else{
-      dot(0,0,r,t.id===5?'#d5e6ff':'#f1f3f4');
-      shortcut(t.id,0,0,r);
-      if(attached&&isStair&&!boss){
-        const pulse=.45+.35*Math.sin(gameTime*4.2);
-        c.save();c.globalAlpha=pulse;
-        box(-r-4,-r-4,(r+4)*2,(r+4)*2,r+4,null,'#4285f4',2);
-        c.restore();
-      }
-    }
+    const radius=slot?slot.hh:r;
+    dot(0,0,radius,t.id===5?'#d5e6ff':'#f1f3f4');
+    shortcut(t.id,0,0,radius);
   });
   if(attached)label(shortcutNames[t.id],t.x,yText,short?10:13,INK,'center',400,sans,tileSize-8);
 }
@@ -245,17 +210,21 @@ function drawSword(){
 function drawStory(){
   if(boss)return;
   const mobile=navigator.maxTouchPoints>0;
-  const dockedCount=tiles.filter(t=>isStairTile(t.id)&&(t.phase==='docked'||t.phase==='docking')).length;
   const near=searchReached&&isNearSearchLink();
-
-  // Use the tutorial's keycap and keep the stairs clear of instructions.
-  let msg;
-  if(entered)msg='正在打开今日头条…';
-  else if(searchReached)msg=near?'[E / F] 打开今日头条':'[空格] 跳回搜索栏';
-  else if(dockedCount===STAIR_IDS.length)msg=mobile?'[上推摇杆] 沿台阶跳上搜索栏':'[空格] 沿台阶跳上搜索栏';
-  else msg=(mobile?'[点按]':'[K / 左键]')+' 击落蓝框目标搭台阶　'+dockedCount+' / '+STAIR_IDS.length;
   const y=layout.logoY-(layout.short?17:22);
-  keyboardNote(msg,W/2,y,Math.min(510,W-30),near?'#1766d6':'#425c7c');
+  if(entered||searchReached){
+    const msg=entered?'正在打开今日头条…':near?'[E / F] 打开今日头条':'[空格] 跳回搜索栏';
+    keyboardNote(msg,W/2,y,Math.min(510,W-30),near?'#1766d6':'#425c7c');
+  }else if(!undoStack.length){
+    keyboardNote(mobile?'[点按] 击落网页元素':'[K / 左键] 击落网页元素',W/2,y,Math.min(510,W-30),'#69737f');
+  }
+  // Only mark the edge under the player or just below a landing.
+  for(const t of tiles){
+    if(t.phase!=='docked')continue;
+    const b=stairSlot(t.id),distance=b.topY-player.y;
+    if(distance<0||distance>24||player.vy<0||Math.abs(player.x-b.x)>b.hw+bodyHalf())continue;
+    line(b.x-b.hw,b.topY,b.x+b.hw,b.topY,'#68727e66',1.3);
+  }
 
   // Out-of-reach feedback.
   if(guideToast&&gameTime<guideToastUntil){
