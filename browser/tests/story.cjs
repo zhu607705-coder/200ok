@@ -69,30 +69,16 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       await drag(-119);assert.equal(s.scene.frame,0);
       console.log('SU7',frames.size,'angles, all paints, drag and orbit OK');
     }
-    for(let j=0;j<8&&s.player.y<610;j++){
-      await p.keyboard.press('s');s=await step(340);
-    }
-    let held='';
-    await p.keyboard.down('j');
-    for(let k=0;k<210;k++){
-      s=await step(160);
-      if(s.phase!=='live')break;
-      const dx=s.enemy.x-s.player.x;
-      const dir=Math.abs(dx)>56?dx>0?'d':'a':'';
-      if(held!==dir){if(held)await p.keyboard.up(held);if(dir)await p.keyboard.down(dir);held=dir}
-      if(s.player.y-s.enemy.y>72&&k%4===0)await p.keyboard.press('Space');
-      if(s.enemy.y-s.player.y>79&&s.player.on)await p.keyboard.press('s');
-    }
-    if(held)await p.keyboard.up(held);
-    await p.keyboard.up('j');
-    console.log(s.phase,s.player.hp,s.enemy.hp,s.clock,s.scene);
+    s=await require('./marshal.cjs')(p);
     assert.equal(s.phase,'won');
     assert.equal(s.outro.preview,false);assert.equal(s.outro.paint,s.scene.paint);
+    assert.equal(s.outro.car,'尊界 S800');
     const inFlight=await step(700);
     assert.equal(inFlight.outro.shot,'jump');
     assert.equal(await p.locator('.run-modal:visible').count(),0);
     const desk=await step(5100);
     assert.equal(desk.station,3);assert.equal(desk.scene.testDrive.interval,83);
+    assert.equal(desk.scene.testDrive.car,'尊界 S800');
     assert.equal(desk.phase,'ready');assert(!desk.outro);
   }
   assert.deepEqual(errors,[]);

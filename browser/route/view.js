@@ -85,7 +85,7 @@ function drawFighters(g){
         hot:a.attackPose==='castWave'&&a.ultimateWave});
     }
     c.restore();
-    if(g.number===4)return;
+    if(g.number===4||g.trial?.cinematic)return;
     const side=a.attackPose==='slashUp'?-a.face:y<97?1:0;
     const hx=clamp(x+55*side,32,1248),hy=Math.max(15,y-(side?75:86));
     c.save();box(hx-27,hy-4,54,8,4,'#1d2638d9','#fff9',1);
@@ -105,7 +105,8 @@ function drawFighters(g){
       arenaRig.drawGhost(gh.snap,g.dark,alpha);
     }
   }
-  if(e&&!g.echo)drawOne(e,p);
+  if(g.trial)g.trial.before();
+  else if(e&&!g.echo)drawOne(e,p);
   drawOne(p,e);
   if(g.rings){
     for(const rg of g.rings){
@@ -144,6 +145,7 @@ function drawFighters(g){
     c.restore();
   }
   g.bladeEffects?.draw(c);
+  g.trial?.after();
   for(const part of g.particles){
     c.save();c.globalAlpha=clamp(part.life*4,0,1);
     label(part.mark,part.x,part.y,12,part.ink,'center',800,mono);

@@ -103,12 +103,12 @@ async function check(browser){
     await k.press('p');s=await step(12);assert(!s.player.buffered&&!s.player.slash,'stale press on unpause');
   }
 
-  await open('level2');
-  for(let i=0;i<3;i++){await k.press('s');s=await step(20)}
-  assert.equal(s.player.on,'floor');
-  for(let i=0;i<135&&!(s.enemy.action==='blade'&&s.enemy.windup<=.10);i++)s=await step(1);
-  assert.equal(s.enemy.action,'blade');await k.press('j');s=await step(2);
-  assert.equal(s.player.hp,12);assert.equal(s.enemy.hp,25);
+  await open('track');await k.press('j');s=await step(136);
+  assert.equal(s.scene.marshal.state,'tell');
+  const hp=s.enemy.hp;
+  await k.press('l');s=await step(14);
+  assert.equal(s.player.hp,12);assert.equal(s.enemy.hp,hp-4);
+  assert.equal(s.scene.marshal.posture,s.scene.marshal.maxPosture-27);
   assert(contact(s,'parry')&&s.player.hitstop>0);await shot('duel');
   assert.equal((await step(2)).clock,s.clock);
 

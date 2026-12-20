@@ -12781,6 +12781,7 @@ function createRoadMarshal(g,options={}){
     viewport(scale){s.ui=Math.min(1.68,Math.max(1,.86/scale))},
     hurt(){s.damageTaken++;s.streak=0},
     get gallery(){return !onCourse()},
+    get canOrbit(){return !onCourse()&&!s.sequence&&s.mode!=='broken'},
     get blocking(){return s.guarding},
     get cinematic(){return !!s.sequence},
     get confirmed(){return s.mode==='broken'&&close()},
@@ -18097,7 +18098,7 @@ const routePlay=(()=>{
     ev.preventDefault();ev.stopImmediatePropagation();
     if(game.drive)return;
     const point=game.echo?local(ev.clientX,ev.clientY):local(ev.offsetX,ev.offsetY);
-    const onCar=game.orbit&&(!game.trial||game.trial.gallery)&&point.x>=332&&point.x<=936&&point.y>101&&point.y<294;
+    const onCar=game.orbit&&(!game.trial||game.trial.canOrbit)&&point.x>=332&&point.x<=936&&point.y>101&&point.y<294;
     if(orbit?.id===ev.pointerId){
       if(ev.type==='pointermove'){
         game.orbit(point.x-orbit.x);orbit.x=point.x;

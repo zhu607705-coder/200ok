@@ -44,6 +44,7 @@ function makeStick(axis,jump,dive){
 function makeRoutePad(root, current, blocked) {
   const icons={
     blade:['挥剑','M4 20 9 15 M5 12 12 19 M8 13 17 3 22 2 21 7 11 16 Z'],
+    guard:['格挡与反击','M12 2 21 6V12Q21 18 12 22Q3 18 3 12V6ZM12 6V17'],
     jump:['跳跃','M5 12 12 5 19 12 M12 5V20 M6 20H18'],
     down:['下劈','M12 2V7 M6 7H18 M9 7V16L12 21 15 16V7 M3 15 5 17 M21 15 19 17'],
     dash:['冲刺','M2 9H8 M1 15H6 M9 5 15 12 9 19 M15 5 21 12 15 19'],
@@ -115,6 +116,8 @@ function makeRoutePad(root, current, blocked) {
     reset(){for(const pointerId of fingers.keys())release({pointerId});centre()},
     sync(g){
       root.querySelector('[data-move=heal]').hidden=![1,4].includes(g.number);
+      root.querySelector('[data-move=guard]').hidden=!g.trial;
+      root.classList.remove('can-finish');
       root.querySelector('[data-move=ultimate]').hidden=g.number!==4||!g.ultimate;
       root.classList.toggle('night-pad',!!g.dark);
     }

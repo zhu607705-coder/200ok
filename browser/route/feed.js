@@ -233,7 +233,7 @@
       if(a===g.p&&!jumped&&a.on==='test-roof'){
         jumped=true; a.on=null; a.vy=-1040; g.fx(a.x,a.y,amber,16); g.sound(770);
       } else if(front>65&&front<126&&a.y>580&&!victim.has(a)){
-        victim.add(a); g.hit(a,a===g.e?5:2,dir()*670,-480);
+        victim.add(a); g.hit(a,a===g.e?5:1,dir()*670,-480);
         g.fx(a.x,a.y-20,'#ff833f',25); g.shake=.16;
       }
     }

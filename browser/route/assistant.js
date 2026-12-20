@@ -161,9 +161,9 @@ routeStage(3,()=>{
       ui=g.echo=mountEchoWorkspace(g,{state:s,prompts,ask:(text,i)=>ask(g,text,i),next:()=>{if(s.won)g.nextStation=4}});
       links=ui.links;
       g.askEcho=(text,route)=>ask(g,text,route);
-      g.takeLog=({first,interval,paint})=>{
-        s.testDrive={first,interval,paint};
-        s.intro='豆包工作 · 试驾记录中的两次点击相隔 '+interval+' 毫秒';
+      g.takeLog=({first,interval,paint,car})=>{
+        s.testDrive={first,interval,paint,car};
+        s.intro='豆包工作 · '+car+' 的两次点击相隔 '+interval+' 毫秒';
       };
     },
     leave(){ui.destroy()},

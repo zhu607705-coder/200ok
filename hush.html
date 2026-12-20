@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0d10">
+<title>HUSH · ASCII 连帽衫小人</title>
+<style>
+  :root { color-scheme: dark; background: #0c0d10; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { height: 100vh; height: 100dvh; position: relative; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; }
+  nav {
+    position: absolute; inset: auto 0 max(env(safe-area-inset-bottom), 1.8vh);
+    display: flex; align-items: center; justify-content: center;
+    gap: clamp(2px,1.2vw,24px);
+  }
+  button {
+    color: #aaaab0; border: none; background: transparent;
+    font: 500 13px/1.25 "PingFang SC","Noto Sans CJK SC","Microsoft Yahei",sans-serif;
+    letter-spacing: .045em; padding: 0 clamp(7px,1.4vw,18px); height: 44px;
+    display: inline-flex; gap: 8px; align-items: center; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; white-space: nowrap;
+  }
+  button:hover, button:focus-visible { color: #fff; }
+  button:active { color: #ff674d; }
+  button:focus-visible { outline: 1px solid #ff674d; outline-offset: -2px; }
+  svg { width: 16px; height: 16px; fill: none; stroke: currentColor;
+        stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  [hidden] { display: none; }
+  @media (max-height: 530px) and (min-aspect-ratio: 3/2) {
+    nav { inset: 0 2vw 0 auto; flex-direction: column; }
+    button { width: 102px; padding: 0 9px; }
+  }
+  @media (max-width: 340px) {button { padding: 0 4px; font-size:12px; gap:5px; }}
+</style>
+</head>
+<body>
+<main>
+  <canvas role="img" aria-label="一个用 ASCII 字符画成的小人，帽兜里露出两只方括号眼睛。红色抽绳垂在胸前，双手插在卫衣口袋里。"></canvas>
+  <nav aria-label="作品操作">
+    <button id="motion">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5v15m8-15v15" stroke-width="2.6"/></svg>
+      <span>暂停</span>
+    </button>
+    <button id="copy">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12.5" height="13" rx="1.6"/><path d="M15.5 5V4.4Q15.5 3 14 3H5Q3.5 3 3.5 4.5v9Q3.5 15 5 15"/></svg>
+      <span aria-live="polite">复制字符</span>
+    </button>
+    <button id="save">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 1 1 1h14q1 0 1-1v-4"/></svg>
+      <span>保存图片</span>
+    </button>
+  </nav>
+</main>
+<script type="text/plain" id="character">
+                 __..-----..__
+             _.-oxgD0#W@MW@#Qbpa-._
+         .:u8QMW@8BNAHX%HM8QN@@N8Kyu:.
+       ,od@8BXGwt+:-~~~"~~~-:+tzmRHQ@#Uj,
+     +QW&KZt>:   .         .   <:vUW@%Yx;.
+    /d#M9Cr:.    '   _..._   '    :fYN80kt\
+   ;g@8Y/      _.xwX8B@B8Xwa._      'qW#Pxi;
+  /QMM/    _+gWMB9KYT^^^TYKE8Nmy_     iU0Zp:\
+ ;0@P'   .oW8Kr^'           '"X8MDo.    :VN&u.
+.dNk    oM8R'                    'TBQx    '9WH;
+i8P    dMX'                       '4Wb     iN8|
+jW!   jWY                           'UQ,   :KMi
+XH;  ,8M                              "8O .:j0Y
+4W:  !BN       []             []       O0  :jU|
+'8K.  VW                               WR  iP7'
+ yQk. "Mb                             jP' .uY/
+  VRb, '4H,                          .wX ,zP7
+   YW&o. 'V#u._                 _.omP7, qgK'
+    '*M8x. '*ZQ#Kaxe+=---=+ewKBQ8JV",  gMP'
+      .-4WQw+.. '--*Y9R6G9VT"-'  .:o0@Y-.
+     /gQW@#DNM8Uox=-..______..-=xB#N9%@8X\
+     j8B4kfz91WM(o)'*tM5Nt*'(o)M8Zy^"T9Wqi
+    ;8P      \   ||   'v'   ||   /    ; W8!
+    jM;  ,    '  ||         ||  '     i YMk
+   ,QP  :|       ||         ||       |  iNH:
+   !NF  i|       []         ||       |  jWQ|
+   uK;  lI                  []       I  yUj,
+  ,9P   .:I        _________        I. 'm0:,
+  jU;  .xSI      /'         '\      ISx   lK|
+  jH   ^VRb.   ./             \.    g8Y   zW/
+  !D,    "THkas/               \tq8Vy'    .UR
+   TKx     `*y;                 jyY'    ,oK/
+    '4my_   ,0|_________________|V,  .+dMP'
+     '7M#baoP+::...............::+iwm#QY"'
+       |W#Gmyt:+=-{i|;!;!;|i}-=+:t7bQ0W!
+        "VHB0$LKXyuoxc?r9nwqzzOiKQ0PH7"
+         lKy+-.______..::.._____.-+ymXi
+         |U:   :   ,g#QR#km    '   :M6|
+         !P.     .i0V/   \0h.      ,Nq|
+         ;Kj,  .+uUY'     YVt:.   :zUf'
+          9WQmm8KT7'        'yXmkbBH37
+        .d8Bt^iVV0!         |8mY:^f9Wb.
+      .oNK2\X/..tU|         |Ky+\X/;4Nqb.
+     :BQ0Kkzxf8@M9|         |2M@8fxxz0QWB:
+     |==--...--=+Y|         |Y+=--...--==|
+     '=--______--='         '=--______--='
+</script>
+<script>
+'use strict';
+const art = document.getElementById('character').textContent.replace(/^\n|\n$/g, '');
+const rows = art.split('\n');
+const canvas = document.querySelector('canvas');
+const motion = document.getElementById('motion');
+const copy = document.getElementById('copy');
+const save = document.getElementById('save');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const TAU = 2 * Math.PI;
+const cellW = 9.55, cellH = 16;
+
+// Classify by ink coverage. Both the text file and the animation use the same drawing.
+const shades = {
+  hood:  ['#909091','#aaa9ab','#bfbfc0','#d6d5d2','#e6e4dd','#faf7ed','#fffdf6'],
+  cloth: ['#72737d','#8b8d98','#a3a5ae','#bcbec3','#d5d3ce','#eeeae2','#fff9ef'],
+  pants: ['#484952','#585964','#717683','#888d98','#a6a7ae','#c4c7ce','#d7dce0']
+};
+function density(c) {
+  if ('8WQ@&'.includes(c)) return 6;
+  if ('M0BN'.includes(c)) return 5;
+  if ('ADRKUgdbmH#'.includes(c)) return 4;
+  if ('YVhjPX9aqpOZ%w$'.includes(c)) return 3;
+  if ('riI!kLfT^|/+*x<>'.includes(c)) return 2;
+  if ('":.-_,~'.includes(c)) return 0;
+  return 1;
+}
+
+const figure = [], strings = [], eyes = [];
+rows.forEach((row, y) => {
+  [...row].forEach((char, col) => {
+    if (char === ' ') return;
+    const x = col - 23;
+    if (y === 13 && '[]'.includes(char)) {
+      eyes.push({x, y, char});
+    } else if (y >= 22 && y <= 26 && Math.abs(x) >= 5 && Math.abs(x) <= 6) {
+      strings.push({x, y, char});
+    } else {
+      const palette = y <= 20 ? shades.hood : y >= 36 && y <= 40 ? shades.pants : shades.cloth;
+      const light = y <= 20 ? 0.96 - (x+1)*0.014 + (9-y)*0.009 : 0.97 - x*0.006;
+      figure.push({x, y, char, color: palette[density(char)], alpha: Math.min(1,light)});
+    }
+  });
+});
+
+function setGrid(ctx, scale, x, y) {
+  ctx.setTransform(scale,0,0,scale,x,y);
+  ctx.font = 'bold 16px Menlo, Consolas, "DejaVu Sans Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+}
+
+function shadeGround(ctx) {
+  for (let y=0; y<3; y++) {
+    for (let x=-28; x<=28; x++) {
+      const strength = 1 - Math.hypot(x/28, y/2.7) + Math.sin(x*17+y*19)*0.1;
+      if (strength < 0.08) continue;
+      ctx.fillStyle = strength > 0.56 ? '#393b44' : '#272931';
+      const mark = strength > 0.63 ? '=' : strength > 0.48 ? '-' : strength > 0.34 ? ':' : '.';
+      ctx.fillText(mark, x*cellW, (y+46)*cellH);
+    }
+  }
+}
+
+// Animate the shoulders, the cords and the eyes separately. Feet stay planted.
+function paint(target, time, gazeX=0, gazeY=0, still=false) {
+  const ctx = target.getContext('2d');
+  const {width, height} = target;
+  const margin = target===canvas ? toolbarMargin : 0;
+  const gridScale = Math.min(width/565, Math.max(1,height-margin)/870);
+  const originY = (height-margin*.64)/2 - gridScale * cellH * 23.35;
+  ctx.resetTransform();
+  const g = ctx.createRadialGradient(width/2, height*.37, 0, width/2, height*.4, gridScale*590);
+  g.addColorStop(0, '#15161a');
+  g.addColorStop(1, '#0c0d10');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, width, height);
+  setGrid(ctx, gridScale, width/2, originY);
+  shadeGround(ctx);
+
+  const phase = time * TAU / 4;
+  const lift = still ? 0 : -Math.sin(phase)*0.32;
+  const head = lift + (still ? 0 : 0.09*Math.sin(phase*0.5));
+  const shoulder = y => y<=20 ? head : y>=35 ? 0 : lift * (35-y)/15;
+  for (const {x,y,char,color,alpha} of figure) {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fillText(char, x*cellW, (y+shoulder(y))*cellH);
+  }
+  ctx.globalAlpha = 1;
+  for (const {x,y,char} of strings) {
+    const d = y-21;
+    const shift = still ? 0 : Math.sin(phase*2 - d*.28 + (x<0 ? 0 : 0.8)) * d*d*.013;
+    ctx.fillStyle = char==='|' ? '#ff674e' : '#ff8a62';
+    ctx.fillText(char, (x+shift)*cellW, (y+lift)*cellH);
+  }
+  const beat = time % 8;
+  const blink = !still && ((beat>=2.7 && beat<2.86) || (beat>=6.1 && beat<6.26));
+  ctx.shadowColor = '#f4f7ff';
+  ctx.shadowBlur = 7 * gridScale;
+  ctx.fillStyle = '#fff';
+  for (const {x,y,char} of eyes) {
+    ctx.fillText(blink ? '-' : char, (x+gazeX)*cellW, (y+head+gazeY)*cellH);
+  }
+  ctx.shadowBlur = 0;
+}
+
+let toolbarMargin = 0;
+let playing = !reduced.matches;
+let seconds = 0, last = 0, frame;
+let lookX = 0, lookY = 0, goalX = 0, goalY = 0;
+function show() {
+  paint(canvas, seconds, lookX, lookY);
+}
+function tick(now) {
+  if (!last) last=now;
+  const delta=(now-last)/1000;
+  if (delta >= 1/30) {
+    seconds += Math.min(delta, 0.1);
+    last = now;
+    lookX += (goalX-lookX)*0.22;
+    lookY += (goalY-lookY)*0.22;
+    show();
+  }
+  frame = requestAnimationFrame(tick);
+}
+function run() {
+  cancelAnimationFrame(frame);
+  motion.querySelector('span').textContent = playing ? '暂停' : '播放';
+  motion.querySelector('path').setAttribute('d', playing ? 'M8 4.5v15m8-15v15' : 'M6 4l13 8-13 8Z');
+  last = 0;
+  if (playing && !document.hidden) frame = requestAnimationFrame(tick);
+}
+function resize() {
+  const density = Math.min(2,Math.max(1.5,devicePixelRatio));
+  const bar = document.querySelector('nav');
+  toolbarMargin = bar.clientWidth === canvas.clientWidth ? (canvas.clientHeight - bar.offsetTop + 2) * density : 0;
+  canvas.width = Math.round(canvas.clientWidth * density);
+  canvas.height = Math.round(canvas.clientHeight * density);
+  show();
+}
+canvas.addEventListener('pointermove', event => {
+  if (event.pointerType==='touch' || !playing) return;
+  goalX = Math.tanh((event.clientX/innerWidth-.5)*4)*1.55;
+  goalY = Math.tanh((event.clientY/innerHeight-.32)*3)*.65;
+});
+canvas.addEventListener('pointerleave', () => { goalX=goalY=0; });
+motion.onclick = () => { playing=!playing; run(); };
+document.addEventListener('keydown', event => {
+  if (event.code==='Space' && !event.repeat && event.target===document.body) {
+    event.preventDefault();
+    motion.click();
+  }
+});
+document.addEventListener('visibilitychange', run);
+window.addEventListener('resize', resize);
+reduced.addEventListener('change', () => { playing=!reduced.matches; run(); });
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = name;
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+let notice;
+copy.onclick = async () => {
+  const label = copy.querySelector('span');
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(art);
+    ok = true;
+  } catch {
+    const input = document.createElement('textarea');
+    input.value = art;
+    input.style.cssText = 'position:fixed;left:-200vw;top:0';
+    document.body.append(input);
+    input.select();
+    try { ok = document.execCommand('copy'); } catch {}
+    input.remove();
+    copy.focus();
+  }
+  if (!ok) download(new Blob([art], {type:'text/plain'}), 'HUSH.txt');
+  label.textContent = ok ? '已复制' : '已存文本';
+  clearTimeout(notice);
+  notice = setTimeout(() => label.textContent = '复制字符', 1700);
+};
+save.onclick = () => {
+  const picture = document.createElement('canvas');
+  picture.width = 1440;
+  picture.height = 1800;
+  paint(picture, 0, 0, 0, true);
+  picture.toBlob(blob => download(blob,'HUSH.png'));
+};
+resize();
+run();
+</script></body></html>
