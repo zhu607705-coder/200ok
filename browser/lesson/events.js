@@ -22,6 +22,35 @@ const feedStories=[
  ['追踪','拦截最后四道异常信号','intercept',4,6,17, 'intercept'],
  ['置顶','击碎封印，修复置顶信息','pin',1,2,9, 'finalhit'],
 ].map(([category,title,key,goal,art,seconds,preview],i)=>({category,title,key,goal,art,seconds,preview,index:i+1}));
+// Main story and the timed archive share physics, not checkpoint or timer rules.
+const mainFeedStories=[
+ ['交通','末班地铁二次开门，晚到乘客赶上列车','train',144,1],
+ ['交通','鸵鸟闯上高速，交警护送它过街','signal',1,5],
+ ['奇闻','浣熊闯进酒铺，躲进了洗手间','raccoon',1,3],
+ ['机场','落客区拥抱限时三分钟','bug',1,4,4],
+ ['热梗','小猫舔脚舔到一半，突然停住','catch',5,3],
+ ['文化','图书馆收到逾期一百五十年的还书','dive',1,6],
+ ['城市','雕像头顶的路锥，今天又回来了','relay',1,3],
+ ['科技','双城重新连线，哪一边才是真画面','bug',1,4,12],
+ ['体育','追着一块奶酪滚下山坡','hurdle',1,1],
+ ['直播','演练音频误播，空间站紧急澄清','repeat',1,5],
+ ['出行','无人出租车深夜鸣笛，车库响成一片','pulse',2,1],
+ ['置顶','年度词汇揭晓，谁让大脑刷到宕机','bug',3,4,20]
+].map(([category,title,key,goal,art,rival],i)=>({category,title,key,goal,art,rival,index:i+1}));
+const catMemes=[['先闻一下','=^.^='],['等一下','=o.o='],['不对劲','=O.O='],['愣住了','=0_0='],['谁的脚','=?!?=']];
+const catLanes=[-.29,.27,-.21,.32,0];
+const mainFeedSave='200ok.toutiao.checkpoint.v1';
+function storiesFor(main){return main?mainFeedStories:feedStories}
+function loadMainCheckpoint(){
+ try{
+  const checkpoint=Number(localStorage.getItem(mainFeedSave));
+  return [4,8,11].includes(checkpoint)?checkpoint:0;
+ }catch{return 0}
+}
+function saveMainCheckpoint(checkpoint){
+ try{localStorage.setItem(mainFeedSave,String(checkpoint))}catch{}
+}
+
 const deliveryOrder=[0,2,1,0];
 const pulseCenters=[.37,.69,.27,.57];
 const crossingRadius=.13;
@@ -32,7 +61,7 @@ const clockText=frames=>{
  const sec=Math.ceil(Math.max(0,frames)/60);
  return [Math.floor(sec/60),sec%60].map(v=>String(v).padStart(2,'0')).join(':')
 };
-function currentStory(f=level.feed){return feedStories[f.cleared]}
+function currentStory(f=level.feed){return storiesFor(f.main)[f.cleared]}
 function lockedInTrain(){return level?.feed?.event?.key==='train'&&!level.finished}
 function feedSurfaces(){
  const f=level.feed;
@@ -46,11 +75,19 @@ function finishBeat(){
  const f=level.feed,e=f.event;
  if(!e)return;
  const card=f.platforms[++f.cleared];
+ const count=storiesFor(f.main).length;
  f.event=null;f.flash=35;
  burst(card.x,card.y,'#16986d',19);chime();
  dispatch('feed-event-cleared',{card:f.cleared,key:e.key,remaining:f.timeLeft});
- if(f.cleared===feedCount){
+ if(f.cleared===count){
   level.finished=true;clearInput();dispatch('feed-cleared');return;
+ }
+ if(f.main){
+  if([4,8,11].includes(f.cleared)){
+   f.checkpoint=f.cleared;player.hp=5;saveMainCheckpoint(f.checkpoint);
+   hint('已存档，生命值回满',80)
+  }else hint('已修复 '+f.cleared+' / '+count,50);
+  return
  }
  f.checkpoint=f.cleared;
  f.timeLeft=f.limit=cardFrames(f.cleared);
@@ -66,12 +103,17 @@ function credit(e){
  if(e.count>=e.goal)finishBeat()
 }
 function startRival(card){
- const {key,goal}=feedStories[card.index-1];
+ const {key,goal}=storiesFor(level.feed.main)[card.index-1];
  level.feed.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
  level.tipTime=0;dispatch('feed-event',{card:card.index,key});rivals.begin(card)
 }
 function feedLanding(card,hammer){
  const f=level.feed;
+ if(f.depart){
+  if(card.id==='car-link')f.depart.ready=true;
+  f.depart.jump=true;
+  return
+ }
  f.highest=Math.max(f.highest,card.index);
  if(card.index!==f.cleared+1){
   if(f.event)f.event.jumped=false;
@@ -79,13 +121,16 @@ function feedLanding(card,hammer){
  }
  if(!f.event){
   const {key,goal}=currentStory(f);
-  if(key==='bug'){startRival(card);return}
+  if(key==='bug'){
+   if(f.main&&card.index===mainFeedStories.length&&!hammer)return;
+   startRival(card);return
+  }
   f.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
   level.tipTime=0;dispatch('feed-event',{card:card.index,key});
   if(key==='express'||key==='duelist')crossings.prepare(f.event,card);
-  if(key==='relay')f.event.lane=deliveryOrder[0];
-  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-chapter(f.cleared)*.014});
-  if(key==='catch')Object.assign(f.event,{target:-.31,fall:0});
+  if(key==='relay')f.event.lane=f.main?1:deliveryOrder[0];
+  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-Math.floor(f.cleared/chapterSize)*.014});
+  if(key==='catch')Object.assign(f.event,{target:f.main?catLanes[0]:-.31,fall:0});
   if(key==='signal')Object.assign(f.event,{target:player.x>card.x?-.30:.30,remaining:1,red:false,amber:false});
   if(key==='intercept')Object.assign(f.event,{side:-1,bolt:card.x-card.w*.59});
   if(key==='landing')f.event.target=player.x>card.x?-.29:.29;
@@ -110,6 +155,8 @@ function feedLanding(card,hammer){
 }
 function feedHint(){
  const f=level.feed,e=f.event,story=currentStory(f);
+ if(f.depart)return '二段跳 · 跳起后在空中再按一次空格，落到试驾链接';
+ if(f.main&&!e&&story?.rival===20&&player.on==='card12')return '[下劈] 跳起后按 S + J，打开置顶封印';
  if(!story)return '';
  if(e?.key==='bug')return rivals.hintText();
  if(!e||player.on&&player.on!==('card'+story.index)){
@@ -118,7 +165,8 @@ function feedHint(){
  }
  const tally='　'+e.count+' / '+e.goal;
  switch(e.key){
-  case 'catch':return '[左右移动] 站在绿标下接住碎片'+tally;
+  case 'raccoon':return '[点击洗手间门 / E] 看看里面是谁';
+  case 'catch':return (f.main?'[左右移动] 站在绿标下接猫梗图':'[左右移动] 站在绿标下接住碎片')+tally;
   case 'signal':
    if(e.foul)return '[闯红灯] 扣 1 秒，等下次绿灯';
    if(e.red)return '[红灯] 保持静止，不要动';
@@ -140,6 +188,7 @@ function feedHint(){
 function updateFeedClock(){
  const f=level.feed;
  if(f.flash)f.flash--;
+ if(f.main)return true;
  f.timeLeft--;
  if(f.timeLeft<=0){
   f.lost=true;f.timeout=true;level.finished=true;clearInput();tone(320,65,.44);return false
@@ -201,10 +250,13 @@ function tickEvent(){
  if(e.warning)e.warning--;
  if(e.glow)e.glow--;
  switch(e.key){
+  case 'raccoon':
+   if(e.playing&&clock-e.playing>=175)credit(e);
+   break;
   case 'catch':{
-   const period=tier===2?52:64;
+   const period=f.main?66:tier===2?52:64;
    const phase=(e.age-1)%period;
-   e.target=[-.31,.28,-.12,.33][e.count];
+   e.target=(f.main?catLanes:[-.31,.28,-.12,.33])[e.count];
    e.fall=phase/(period-1);
    if(phase===period-1){
     if(on&&Math.abs(here-e.target)<=.13)credit(e);
@@ -243,9 +295,10 @@ function tickEvent(){
    }
    break;
   case 'relay':
-   e.lane=deliveryOrder[e.count];
+  const order=f.main?[1]:deliveryOrder;
+  e.lane=order[e.count];
    if(hit){
-    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[e.count]}
+    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=order[e.count]}
     else e.warning=24;
    }
    break;
@@ -291,7 +344,7 @@ function tickEvent(){
       (prev-here)*sign<=.03&&(e.sweep-here)*sign>=-.03){
     e.checked=true;
     if(e.jumped&&player.y<card.y-18*layout.scale){e.good=true;credit(e)}
-    else if(on){e.warning=35;f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
+    else if(on){e.warning=35;if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
    }
    break;
   }

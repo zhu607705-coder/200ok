@@ -9,7 +9,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   const heading=luxury?-1:1;
   if(luxury)carFleet.preloadSaloon();
   const avatar=new Image();avatar.src=siteUI.asset('moli.svg');
-  const end=4.52,revealEnd=5.36,land=1.46,tau=2*Math.PI;
+  const end=actions.coupon?2.60:4.52,revealEnd=actions.coupon?3.02:5.36,land=1.46,tau=2*Math.PI;
   const step=(t,a,b)=>clamp((t-a)/(b-a),0,1);
   const ease=u=>u*u*(3-2*u);
   const fade=(t,a,b)=>ease(step(t,a,b));
@@ -22,7 +22,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     car:luxury?carFleet.saloon.model:carFleet.sport.model};
   const rider={id:1,x:from.x,y:from.y,px:from.x,py:from.y,face:from.face,vx:0,vy:0,
     on:'takeoff',burst:0,hurt:0,land:0,brake:0,stun:0,slash:0,castPose:0};
-  let time=0,carX=0,width=0,road=0,travel=0,lastLayout='',portrait=false;
+  let time=0,carX=0,width=0,road=0,travel=0,lastLayout='',portrait=false,cruising=false;
   let seed=528;
   const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   const bits=Array.from({length:46},(_,i)=>({
@@ -35,7 +35,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   ui.className='drive-actions';
   ui.setAttribute('role','group');
   ui.setAttribute('aria-label','懂车王试驾完成');
-  ui.innerHTML=`<span class="drive-sr" role="status">试驾完成，即将进入豆姐工作。按空格或回车跳过。</span>
+  ui.innerHTML=`<span class="drive-sr" role="status">${actions.coupon?'试驾完成。按空格或回车查看车型。':'试驾完成，即将进入豆姐工作。按空格或回车跳过。'}</span>
     <button type="button" data-drive="skip">跳过动画 <svg viewBox="0 0 20 20"><path d="M4 4l8 6-8 6ZM15 4v12"/></svg></button>`;
   hud.append(ui);
   ui.querySelector('[data-drive=skip]').addEventListener('click',e=>{
@@ -43,7 +43,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   });
   function layout(v,paused){
     const h=660*v.sy,w=1280*v.sx;
-    ui.hidden=paused;
+    ui.hidden=paused||cruising;
     const key=[v.x,v.y,w,h].join('/');
     if(key===lastLayout)return;
     lastLayout=key;
@@ -225,19 +225,19 @@ function createDriveOutro(g,hud,actions,demo=false){
   }
 
   function updatePose(reset=false){
-    const t=time;
+    const t=cruising?Math.min(time,end+.42):time;
     const slow=fade(t,2.95,4.65);
     const arrival=step(t,.38,land);
     carX=613-heading*1050*(1-arrival)**1.65+246*fade(t,1.18,3.91);
     width=581+108*fade(t,.56,2.32)-79*slow;
     // Integrate forward speed. It eases into the final tracking shot rather
     // than teleporting either the wheels or the scenery on the last frame.
-    const motion=Math.max(0,t-.37);
+    const motion=Math.max(0,(cruising?end:t)-.37);
     const u=clamp(motion,0,1.3),v=clamp(motion-2.6,0,1.7);
     travel=heading*(290*u+530*u*u+1668*Math.max(0,motion-1.3)-430*v*v-1462*Math.max(0,motion-4.3));
-    road=500+10*fade(t,1.1,2.15)+1.2*Math.sin(t*9)*(1-slow*.6);
-    const roof=width*carFleet.driveRoof(luxury);
-    const landingX=carX-width*.045,landingY=road-roof;
+    if(cruising)travel+=heading*1668*Math.max(0,time-end);
+    road=500+10*fade(t,1.1,2.15)+1.2*Math.sin(time*9)*(1-slow*.6);
+    const landingX=carX-width*.045,landingY=road-width*carFleet.driveRoof(luxury);
     const a=step(t,.28,land);
     // Ballistic displacement above the moving landing point. Keep the
     // launch visible even when the finishing blow came from the top bar.
@@ -256,14 +256,14 @@ function createDriveOutro(g,hud,actions,demo=false){
     rider.land=t>=land?Math.max(0,8-(t-land)*60):0;
     rider.slashDur=.33;
     rider.slashStyle='slash2';
-    rider.slash=t>=2.56?Math.max(0,2.89-t):0;
+    rider.slash=!actions.coupon&&t>=2.56?Math.max(0,2.89-t):0;
     if(reset)arenaRig.init(rider);
     if(rider.cloth&&t>land)for(let i=1;i<rider.cloth.length;i++){
       const u=i/(rider.cloth.length-1);
       rider.cloth[i].vx-=heading*u*(28+18*Math.cos(t*11));
       rider.cloth[i].vy-=u*(17+14*Math.sin(t*8));
     }
-    arenaRig.step(rider,g.t+t);
+    arenaRig.step(rider,g.t+time);
   }
   function drawRider(){
     const flight=step(time,.28,land);
@@ -390,7 +390,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     if(time<1.03)finishBlow();
     else {city();driveCar()}
     drawRider();
-    twinClick();report();
+    if(!actions.coupon){twinClick();report()}
     if(time>=.9){
       const bars=fade(time,.9,1.4);
       const vignette=gradient(c,0,660,[[0,'#000a2066'],[.23,'#020b1900'],[.68,'#020b1900'],[1,'#000412c2']]);
@@ -434,24 +434,29 @@ function createDriveOutro(g,hud,actions,demo=false){
     const prev=time;
     time+=1/60;
     updatePose();
+    if(cruising)return;
     const crossed=at=>prev<at&&time>=at;
     if(crossed(.29))tone(211,845,.16);
     if(crossed(.54))tone(70,268,.56);
     if(crossed(1.25))tone(126,444,.44);
     if(crossed(land))tone(155,42,.14);
-    if(crossed(2.64)||crossed(2.64+echoDelay)){tone(1100,430,.04);tone(490,230,.061,.014)}
+    if(!actions.coupon&&(crossed(2.64)||crossed(2.64+echoDelay))){tone(1100,430,.04);tone(490,230,.061,.014)}
     if(crossed(3.7))tone(620,831,.23);
     if(crossed(3.94))tone(831,1246,.27);
     if(crossed(end+.21))tone(439,879,.22);
   }
   time=reduced?revealEnd:actions.short?3.74:0;
   updatePose(true);
-  return {record,layout,tick,draw,reveal,preview:demo,
+  return {record,layout,tick,draw,reveal,preview:demo,coupon:actions.coupon,next:actions.next,
+    cruise(){
+      cruising=true;time=Math.max(time,end);updatePose();
+      ui.hidden=true;
+    },
     destroy(){ui.remove()},
     get ready(){return time>=end},
     get finished(){return time>=revealEnd},
     status(){return {time:+time.toFixed(3),preview:demo,paint,car:record.car,delay:record.interval,
-      shot:time>=end?'reveal':time>=3.3?'report':time<.39?'impact':time<land?'jump':time<2.64?'drive':'echo',
+      travel,shot:cruising?'cruise':time>=end?'reveal':time>=3.3?'report':time<.39?'impact':time<land?'jump':time<2.64?'drive':'echo',
       x:rider.x,y:rider.y,on:rider.on,carX}}
   };
 }

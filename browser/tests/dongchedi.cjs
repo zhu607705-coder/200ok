@@ -254,9 +254,19 @@ async function runCars(page,touch=false){
   assert.equal(inFlight.outro.shot,'jump');
   assert.equal(await page.locator('.run-modal:visible').count(),0);
   await shot('drive');
-  s=await step(306);assert.equal(s.station,3);assert.equal(s.scene.testDrive.interval,83);
+  s=await step(140);assert.equal(s.station,2);assert.equal(s.coupon.phase,'select');
+  assert.equal(s.coupon.model,'大米 R71');
+  if(touch){
+    await page.getByRole('button',{name:'选择车型'}).tap();
+    await page.getByRole('button',{name:'问问豆姐'}).tap();
+    assert.equal((await step(70)).coupon.phase,'thinking');
+  }else{
+    await require('./coupon.cjs')(page,'right',s.coupon.model);
+    await page.locator('[data-next]').click();
+    s=await step(1);assert.equal(s.station,3);assert.equal(s.scene.testDrive.interval,83);
   assert.equal(s.scene.testDrive.car,'大米 R71');
-  assert.equal(s.phase,'ready');assert(!s.outro);
+    assert.equal(s.phase,'ready');assert(!s.outro);assert.equal(s.player.on,'reply');
+  }
   assert.deepEqual([...phases],['duel','run','wreck','final','report','exit']);
   assert(moves.has('guardBar')&&moves.has('dash')&&moves.has('drop')&&moves.has('chainDash'));
   assert(guarded404&&exit.counters>=2);
@@ -269,7 +279,6 @@ async function runCars(page,touch=false){
   assert.equal(exit.post,'published');assert(exit.clipFrames>25);
   assert.equal(exit.hp,0);assert(exit.deflections>=1);
   assert(exit.blocks>=1,'404 was not interrupted');
-  assert.equal(s.player.on,'reply');
   console.log('Action route OK',page.viewportSize(),{touch});
 }
 module.exports=runCars;

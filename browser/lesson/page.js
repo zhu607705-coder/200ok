@@ -294,8 +294,10 @@ function draw(){
   c.translate(0,L.feed.scroll)
  }
  if(L.stage!=='reflow'){
+  const attachedTrain=L.feed?.main&&L.feed.event?.key==='train';
+  if(attachedTrain)drawFeedEvent();
   if(L.stage!=='approach'||L.intro>.79)drawActor();
-  if(L.feed?.event)drawFeedEvent();
+  if(L.feed?.event&&!attachedTrain)drawFeedEvent();
   shots.draw(c);
   arrival()
  }

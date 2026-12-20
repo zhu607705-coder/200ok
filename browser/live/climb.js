@@ -3,8 +3,8 @@
 // Single-Path 3-Channel Interlocking Douyin Selected Tower
 // + Hard Side-Branch Permission Unlocks (🔒 小游戏 / 🔒 放映厅)
 // + Micro-Hero (scale = 0.28) 3-Chamber Walled-Off Sub-Page Gauntlets!
-//   - Sub-Page 1 ('minigame'): 《羊了个羊》尖刺叠牌 -> 《合成大西瓜》弹力果冻 -> 《节奏电音》激光+一击小怪 -> 🔥 热门火花
-//   - Sub-Page 2 ('cinema'):   《极寒末日》冰刺+一击怪 -> 《星际穿越》重力弹射+双激光 -> 《冰封片库》⏸定格过红线+融冰 -> 🔑 推流密钥
+//   - Sub-Page 1 ('minigame'): 《咩了个咩》尖刺叠牌 -> 《果冻大合成》弹力果冻 -> 《节奏电音》激光+一击小怪 -> 🔥 热门火花
+//   - Sub-Page 2 ('cinema'):   《零度尽头》冰刺+一击怪 -> 《星际穿梭》重力弹射+双激光 -> 《冰封片库》⏸定格过红线+融冰 -> 🔑 推流密钥
 function makeLiveClimb() {
   const pink = '#fe2c55', cyan = '#25f4ee', blue = '#3b82f6', amber = '#ffcf54', mint = '#53f49e', purple = '#a78bfa', white = '#fff';
   const themes = ['food', 'beat', 'chat'];
@@ -341,7 +341,7 @@ function makeLiveClimb() {
       g.platform('mg-d1-b', 498, 386, 12, 248, { solid: true });
       g.platform('mg-d2-t', 866, 178, 12, 70, { solid: true });  // Doorway 2: y=248..336
       g.platform('mg-d2-b', 866, 336, 12, 298, { solid: true });
-      // Chamber 1: 《羊了个羊 · 尖刺叠牌》
+      // Chamber 1: 《咩了个咩 · 尖刺叠牌》
       g.platform('mg1-start', 152, 560, 74, 10);
       g.platform('mg1-1', 248, 528, 68, 8);
       g.platform('mg1-2', 338, 494, 72, 8);
@@ -349,7 +349,7 @@ function makeLiveClimb() {
       g.platform('mg1-3', 234, 444, 78, 8);
       g.platform('mg1-4', 344, 398, 76, 8);
       g.platform('mg1-exit', 440, 376, 64, 8);
-      // Chamber 2: 《合成大西瓜 · 弹力果冻室》
+      // Chamber 2: 《果冻大合成 · 弹力果冻室》
       g.platform('mg2-in', 510, 376, 58, 8);
       g.platform('mg2-b1', 584, 514, 58, 10, { bouncePad: true, bounceVy: -610 });
       g.platform('mg2-b2', 676, 444, 58, 10, { bouncePad: true, bounceVy: -610 });
@@ -380,14 +380,14 @@ function makeLiveClimb() {
       g.platform('cin-d1-b', 498, 330, 12, 304, { solid: true });
       g.platform('cin-d2-t', 866, 178, 12, 266, { solid: true }); // Doorway 2: y=444..530
       g.platform('cin-d2-b', 866, 530, 12, 104, { solid: true });
-      // Movie Room 1: 《极寒末日 · 冰刺峡谷》
+      // Movie Room 1: 《零度尽头 · 冰刺峡谷》
       g.platform('cin1-start', 152, 560, 74, 10);
       g.platform('cin1-1', 250, 514, 80, 8);
       g.platform('cin1-2', 374, 460, 82, 8);
       g.platform('cin1-3', 244, 398, 88, 8);
       g.platform('cin1-4', 356, 344, 74, 8);
       g.platform('cin1-exit', 436, 322, 66, 8);
-      // Movie Room 2: 《星际穿越 · 重力反弹与双激光》
+      // Movie Room 2: 《星际穿梭 · 重力反弹与双激光》
       g.platform('cin2-in', 510, 322, 62, 8);
       g.platform('cin2-b1', 574, 448, 54, 10, { bouncePad: true, bounceVy: -595 });
       g.platform('cin2-mid', 652, 382, 82, 8);
@@ -410,9 +410,9 @@ function makeLiveClimb() {
     }
 
     // 4. Main 'feed': Sticky Top Category Tabs + Single-Path 3-Channel Interlocking Tower!
-    g.button('tab-beat', 356, 98, 40, 28, (w) => switchToTheme(w, 'beat'), { fixed: true });
-    g.button('tab-food', 454, 98, 40, 28, (w) => switchToTheme(w, 'food'), { fixed: true });
-    g.button('tab-chat', 614, 98, 92, 28, (w) => switchToTheme(w, 'chat'), { fixed: true });
+    for (const {theme, x, width} of towerTabs) {
+      if (theme) g.button('tab-' + theme, x - 5, 98, width + 10, 30, w => switchToTheme(w, theme), { fixed: true });
+    }
 
     // One-way upward-only Tier Seals (ceil + noLand: blocks jumping UP through, IMPOSSIBLE to stand/walk on from above!)
     for (const sl of feedSeals) g.platform(sl.id, sl.x, sl.y, sl.w, sl.h, { ceil: true, noLand: true });
@@ -676,11 +676,11 @@ function makeLiveClimb() {
     // 3 Real Game Card Chamber Backdrops (with dim scrim for crisp micro-platform visibility)
     drawCoverImage(g, 148, 178, 350, 456, 'pic4.jpg', null, null, null);
     box(148, 178, 350, 456, 8, '#0c1f16c8', '#4ade8066', 1.4);
-    label('① 羊了个羊 · 尖刺叠牌', 323, 200, 13, '#86efac', 'center', 750);
+    label('① 咩了个咩 · 尖刺叠牌', 323, 200, 13, '#86efac', 'center', 750);
 
     drawCoverImage(g, 510, 178, 356, 456, 'pic3.jpg', null, null, null);
     box(510, 178, 356, 456, 8, '#29150ec8', '#fb923c66', 1.4);
-    label('② 合成大西瓜 · 弹力果冻', 688, 200, 13, '#fdba74', 'center', 750);
+    label('② 果冻大合成 · 弹力果冻', 688, 200, 13, '#fdba74', 'center', 750);
 
     drawCoverImage(g, 878, 178, 370, 456, 'river-theatre-lights-0718-cover.jpg', null, null, null);
     box(878, 178, 370, 456, 8, '#1b0d26cc', '#fe2c5577', 1.4);
@@ -741,11 +741,11 @@ function makeLiveClimb() {
     // 3 Movie Poster Chamber Backdrops
     drawCoverImage(g, 148, 178, 350, 456, 'earth-cover.jpg', null, null, null);
     box(148, 178, 350, 456, 8, '#0b1e30cc', '#38bdf866', 1.4);
-    label('① 极寒末日 · 冰刺峡谷', 323, 212, 13, '#7dd3fc', 'center', 750);
+    label('① 零度尽头 · 冰刺峡谷', 323, 212, 13, '#7dd3fc', 'center', 750);
 
     drawCoverImage(g, 510, 178, 356, 456, 'wind-cover.jpg', null, null, null);
     box(510, 178, 356, 456, 8, '#13122ecc', '#a78bfa66', 1.4);
-    label('② 星际穿越 · 重力激光网', 688, 200, 13, '#c4b5fd', 'center', 750);
+    label('② 星际穿梭 · 重力激光网', 688, 200, 13, '#c4b5fd', 'center', 750);
 
     drawCoverImage(g, 878, 178, 370, 456, 'flower-cover.jpg', null, null, null);
     box(878, 178, 370, 456, 8, '#111d2ecc', '#25f4ee77', 1.4);

@@ -46,7 +46,7 @@ function drawFighters(g){
     const invisible=a.inv>.2&&Math.floor(a.inv*16)%2===1;
     c.save();
     const sc=a.scale?a.scale/.8:1;
-    const bright=g.dark&&a.y>100;
+    const bright=g.dark&&(g.tower||a.y>100);
     const tint=c.createRadialGradient(x,y-31*sc,2,x,y-31*sc,48*sc);
     tint.addColorStop(0,bright?'#071025e8':'#ffffffeb');tint.addColorStop(1,bright?'#07102500':'#ffffff00');
     dot(x,y-31*sc,48*sc,tint);

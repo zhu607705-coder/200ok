@@ -1,6 +1,6 @@
 // Test story progression without a level picker or changing scene state.
 const {chromium}=require('playwright');
-const climb=require('./waterfall.cjs');
+const climb=require('./toutiao-main.cjs');
 const runHotRank=require('./hotrank.cjs');
 const runCars=require('./dongchedi.cjs');
 const runEcho=require('./echo.cjs');
@@ -18,16 +18,16 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   assert.equal((await step(0)).page,'google-new-tab');
   // The full game opens on Google. Start the uninterrupted station replay at Toutiao.
   await p.goto(url+'#level1');
-  await climb(p,1280,720,true);
+  await climb(p,1280,720,false);
   await p.waitForSelector('#run-hud');
   const names=['今日头疼','懂车王','豆姐','抖音'];
   for(const [i,name] of names.entries()){
+    if(!i)continue;
     let s=await step(1);
     console.log('entry',s.page,s.station,s.player.on);
     assert.equal(s.page,name);
     assert.equal(s.station,i+1);
-    if(i===0)assert.equal(s.player.on,'left-step');
-    else if(i===1)assert.equal(s.player.on,'floor');
+    if(i===1)assert.equal(s.player.on,'floor');
     else if(i===2)assert.equal(s.player.on,'reply');
     else assert.match(s.player.on,/search/);
     assert.equal(await p.locator('.run-tab').count(),i+1);
@@ -36,11 +36,12 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       await p.waitForTimeout(170);await step(1);
       await p.screenshot({path:path.join(process.env.SHOTS,'story-'+i+'.png')});
     }
-    if(i===0){await runHotRank(p);continue}
     if(i===2){await runEcho(p);continue}
-    if(i===3)break;
+    if(i===3){assert(s.tower);break}
     if(i===1)await runCars(p);
   }
+  await p.goto(url+'#hotrank');
+  await runHotRank(p);
   // The alternate showroom still has the original orbit and flagship handoff.
   {
     await p.goto(url+'#marshal');

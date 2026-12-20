@@ -13,32 +13,32 @@ function columns(){
  const field=outer-(side?side+26:0);
  return {left,field,side,right:W-left}
 }
-function feedGeometry(){
+function feedGeometry(main=level?.feed?.main){
  const {left,field}=columns(),s=layout.scale;
- const w=Math.min(field*(W<580?.605:.48),404);
+ const w=main?Math.min(field*(W<580?.76:.55),446):Math.min(field*(W<580?.605:.48),404);
  const avoidStick=layout.short&&layout.touch&&W>535;
  // Same jump height and maximum horizontal reach as the training room.
  const stride=Math.min(248,(field-w)*.46);
  const lane=[-1,0,1,0,-1,0,1,0];
- return Array.from({length:feedCount+1},(_,i)=>i?lane[(i-1)%8]:0).map((offset,i)=>({
+ return Array.from({length:storiesFor(main).length+1},(_,i)=>i?lane[(i-1)%8]:0).map((offset,i)=>({
   id:i?'card'+i:'floor',x:i?Math.max(avoidStick?94+w/2:0,left+field*.5+offset*stride):W/2,y:layout.floor-i*geometry().step,
-  w:i?w:W,h:Math.min(108*s,geometry().step*.8),index:i
+  w:i?w:W,h:main?Math.min(w*.21,64,geometry().step*.70):Math.min(108*s,geometry().step*.8),index:i
  }));
 }
 function feedSpeed(){return .8*clamp(W*.48,255,515)}
 const feedSwingFrames=18;
 // Recovery isn't a second attack. Only the six cutting frames deal damage.
 function swordLive(p){return p.swing<=feedSwingFrames-2&&p.swing>=feedSwingFrames-7}
-function startFeed(skip=false,checkpoint=0){
+function startFeed(skip=false,checkpoint=0,main=level.feed?.main||false){
  clearInput();level.fragments=[];level.particles=[];level.tipTime=0;level.finished=false;
- const platforms=feedGeometry(),base=platforms[checkpoint];
+ const platforms=feedGeometry(main),base=platforms[checkpoint];
  // Reserve enough horizontal reach for the first jump on wide screens.
  const edge=platforms[1].x+platforms[1].w/2;
- const bugs=feedStories.filter(story=>story.key==='bug').map(({index,goal})=>{
+ const bugs=storiesFor(main).filter(story=>story.key==='bug').map(({index,goal,rival})=>{
   const card=platforms[index];
-  return {index,hp:index<=checkpoint?0:goal,x:card.x+card.w*.23,y:card.y,dir:-1,hurt:0,flash:0}
+  return {index,kind:rival??({claw:4,mirror:12,king:20})[feedStories[index-1]?.preview]??index,hp:index<=checkpoint?0:goal,x:card.x+card.w*.23,y:card.y,dir:-1,hurt:0,flash:0}
  });
- level.feed={platforms,bugs,scroll:checkpoint*geometry().step,remain:bugs.filter(b=>b.hp).length,
+ level.feed={main,platforms,bugs,scroll:checkpoint*geometry().step,remain:bugs.filter(b=>b.hp).length,
   highest:checkpoint,cleared:checkpoint,checkpoint,limit:cardFrames(checkpoint),timeLeft:cardFrames(checkpoint),
   lost:false,timeout:false,event:null,flash:0};
  Object.assign(player,{hp:5,cache:0,inv:0,on:skip?base.id:null,
@@ -46,10 +46,23 @@ function startFeed(skip=false,checkpoint=0){
    vx:0,vy:0,push:0,dive:false,face:1,jumpBuffer:0,coyote:0,swing:0,drop:null});
  setStage(skip?'feed':'airdrop');tabCursor.init()
 }
+function addCarLink(f){
+ const last=f.platforms.at(-1);
+ f.platforms.push({id:'car-link',index:last.index+1,x:last.x,y:last.y-geometry().step*1.77,w:last.w*.72,h:last.h});
+}
+function startFeedDeparture(){
+ const f=level.feed,last=f.platforms.at(-1);
+ Object.assign(player,{x:last.x,y:last.y,on:last.id,vx:0,vy:0,push:0,drop:null,dive:false});
+ f.depart={jump:true,ready:false};
+ addCarLink(f);
+ level.finished=false;
+ hint('已解锁二段跳 · 空中再按一次空格，落到试驾链接',180);
+}
 function resizeFeed(old,oldGeom){
  const f=level.feed,k=geometry().step/oldGeom.step;
  player.y=layout.floor+(player.y-old.floor)*k;
  f.platforms=feedGeometry();f.scroll*=k;
+ if(f.depart)addCarLink(f);
  for(const b of f.bugs){
   const card=f.platforms[b.floor??b.index];
   b.x=card.x+card.w*(b.lane??.23);b.y=card.y
@@ -63,7 +76,7 @@ function airdrop(){
 function tickFeed(){
  const f=level.feed;
  // Monsters notice a player waiting on a cleared headline below them.
- if(!f.event&&currentStory(f)?.key==='bug'){
+ if(!f.main&&!f.event&&currentStory(f)?.key==='bug'){
   f.warningFrames=player.on?(f.warningFrames||0)+1:0;
   if(f.warningFrames>=54){
    f.warningFrames=0;startRival(f.platforms[f.cleared+1])
@@ -75,10 +88,12 @@ function tickFeed(){
   const safe=f.platforms[f.cleared];
   Object.assign(player,{x:safe.x,y:safe.y,on:safe.id,vx:0,vy:0,push:0,dive:false,drop:null});
   if(f.event)f.event.jumped=false;
-  f.timeLeft=Math.max(1,f.timeLeft-180);hint('跌出信息流，回到上一条　−3 秒',70);
+  if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-180);
+  if(f.depart)f.depart.jump=true;
+  hint(f.main?'回到上一条':'跌出信息流，回到上一条　−3 秒',70);
  }
- const target=clamp(layout.floor-player.y-(layout.floor-layout.shell)*.29,0,feedCount*geometry().step);
- if(!redSignal()||!player.on)f.scroll=lerp(f.scroll,target,.145)
+ const target=clamp(layout.floor-player.y-(layout.floor-layout.shell)*.29,0,(f.platforms.length-1)*geometry().step);
+ f.scroll=lerp(f.scroll,target,.145)
 }
 function photo(img,x,y,w,h){
  c.save();c.beginPath();c.roundRect(x,y,w,h,5);c.clip();
@@ -132,10 +147,9 @@ function drawCrossing(card,e){
  }else label(e.foul?'×':'✓',flag,y+2,13,WHITE,'center',800)
 }
 function cover(card,x,y,w,h){
- const id=feedStories[card.index-1].art;
- const key=feedStories[card.index-1].key;
- const pic=photos[key==='hurdle'?1:2];
- if(key!=='duelist'&&pic?.naturalWidth&&(id===1||key==='hurdle')){photo(pic,x,y,w,h);return}
+ const {art:id,key,rival}=storiesFor(level.feed?.main)[card.index-1];
+ const pic=photos[card.index===15?1:2];
+ if(!level.feed?.main&&key!=='duelist'&&pic?.naturalWidth&&(id===1||card.index===15)){photo(pic,x,y,w,h);return}
  c.save();c.beginPath();c.roundRect(x,y,w,h,4);c.clip();
  c.translate(x,y);c.scale(w/96,h/72);
  // Original miniature illustrations, drawn on a 96 by 72 grid.
@@ -149,6 +163,16 @@ function cover(card,x,y,w,h){
    box(-26,-10,4,20,1,'#fc8461')
   });
   label('*',48,38,23,WHITE,'center',800,mono)
+ }else if(key==='raccoon'){
+  box(0,0,96,72,0,'#254b50');
+  for(const x of [7,23,68,84]){
+   box(x-2,6,5,20,2,'#7ec4ad');box(x-6,14,13,34,4,'#61a690');
+   box(x-6,21,13,14,1,'#f6d195')
+  }
+  box(0,48,96,24,0,'#132f33');
+  label('/^   ^'+String.fromCharCode(92),48,28,15,'#edf5ed','center',800,mono);
+  label('(@o.o@)',48,44,18,'#edf5ed','center',800,mono);
+  label('  v-v  ',48,58,14,'#f5cc85','center',800,mono)
  }else if(key==='signal'){
   box(0,0,96,72,0,'#9fbccd');
   for(let i=0;i<8;i++)box(13*i,33+i*17%15,12,39,0,'#7191ab');
@@ -220,7 +244,8 @@ function cover(card,x,y,w,h){
   box(11,9,74,55,5,'#fbf9ff','#ac8ce0');
   box(11,9,74,12,3,'#8553c4');
   for(let j=0;j<3;j++)dot(18+j*5,15,1.3,'#eddcff');
-  rivals.sprite(card.index,48,60,feedStories[card.index-1].preview==='king'?.49:.63,1)
+  const kind=rival??level.feed?.bugs.find(b=>b.index===card.index)?.kind??4;
+  rivals.sprite(kind,48,60,kind===20?.49:.63,1)
  }else if(id===6){
   for(let i=0;i<13;i++){
    const h=22+i*13%22;
@@ -237,6 +262,45 @@ function cover(card,x,y,w,h){
 }
 const redNews='#ea3338';
 const okInk='#00836b',feedRed='#dc293e';
+function mainNewspaper(card){
+ const f=level.feed,story=mainFeedStories[card.index-1];
+ const {w,h,index}=card,x=card.x-w/2,y=card.y,pad=9;
+ const done=index<=f.cleared,ready=index===f.cleared+1;
+ const featured=story.key==='catch';
+ const thumbW=Math.min(w*.33,(h-6)*1.95),textW=w-thumbW-pad*3;
+ const accent=done?okInk:ready?feedRed:'#a8b0bb';
+ c.save();
+ if(!player.on&&Math.abs(player.x-card.x)<w/2+9&&player.y>y+3&&player.y-69*layout.scale<y+h)c.globalAlpha*=.35;
+ if(!done&&!ready)c.globalAlpha*=.86;
+ box(x,y,w,h,7,WHITE,'#dbe0e7');
+ line(x+5,y,x+w-5,y,accent,2);
+ if(ready)line(x,y,x+Math.min(w*.23,78),y,accent,2.5);
+ if(done)label('✓',x-6,y+8,10,okInk,'right',800,sans);
+ const fs=w<310?12:15,tx=x+pad;
+ const title=story.title,cap=Math.max(8,Math.floor(textW/fs));
+ const comma=title.indexOf('，')+1;
+ const split=comma>=cap*.68&&comma<=cap&&title.length-comma<=cap?comma:Math.min(cap,Math.ceil(title.length/2));
+ const lines=title.length>cap?[title.slice(0,split),title.slice(split)]:[title];
+ const titleY=y+(lines.length===1?.40:.26)*h;
+ lines.forEach((part,i)=>label(part,tx,titleY+i*(fs+1),fs,'#1c2027','left',750,sans,textW));
+ const by=y+h-7;
+ label((done?'✓ ':ready?'▶ ':'')+String(index).padStart(2,'0')+'  ·  '+story.category,tx,by-2,11,accent,'left',700,sans,textW);
+ if(featured){
+  box(x+w-thumbW-5,y+5,thumbW,h-10,5,'#fff1da');
+  label(catMemes[Math.floor(clock/48)%catMemes.length][1],x+w-thumbW/2-5,y+h/2,16,'#8b4d28','center',800,mono,thumbW-6)
+ }else cover(card,x+w-thumbW-5,y+5,thumbW,h-10);
+ if(ready&&story.rival===20&&!f.event)label('▾',card.x,y-12,16,accent,'center',800);
+ c.restore();
+}
+function feedFeature(x,y){
+ const f=level.feed,e=f?.event;
+ if(!f?.main||e?.key!=='raccoon')return false;
+ const card=f.platforms[f.cleared+1];
+ if(player.on!==card.id)return false;
+ if(x!==undefined&&(Math.abs(x-card.x)>card.w/2||y<card.y+f.scroll-85||y>card.y+f.scroll+card.h))return false;
+ if(!e.playing){e.playing=clock;clickSound()}
+ return true
+}
 function newspaper(card,t){
  const {w,h,index:i}=card,x=card.x-w/2,y=card.y;
  const f=level.feed,story=feedStories[i-1],last=i===feedCount;
@@ -354,7 +418,39 @@ function drawFeedEvent(){
  if(player.on&&player.on!==card.id&&['relay','signal'].includes(e.key))return;
  if(e.key==='signal'){drawCrossing(card,e);return}
  c.save();
- if(e.key==='express'||e.key==='duelist'){
+ if(e.key==='raccoon'){
+   const age=e.playing?clock-e.playing:0;
+   const doorX=clamp(card.x+w*.28,x+34,x+w-32);
+   const unit=Math.min(k,w/280);
+   at(doorX,y,unit,()=>{
+    box(-35,-69,70,69,2,'#182d35','#526264',2);
+    box(-30,-62,60,62,0,'#293245');
+    if(age>8){
+     const lit=age>19&&age<46,peek=smooth((age-12)/15);
+     c.save();c.beginPath();c.rect(-30,-62,60,62);c.clip();
+     c.translate(14-22*peek,-1);
+     c.rotate(-.22+Math.sin(age*.13)*.055);
+     path('M-17 -19Q-39 1 -20 0Q-10 -3 -5 -9',null,'#756b70',9);
+     line(-25,-7,-21,0,'#323045',3);
+     path('M-22 -5L-13 -28L13 -24L22 -4L8 0H-14Z','#3f4c6a');
+     path('M-13 -26L-22 -35L-16 -53L-6 -46L12 -47L19 -57L24 -39L18 -28L4 -19Z','#b9b2ab');
+     path('M-18 -39L-7 -42L0 -35L13 -42L21 -37L14 -30L0 -31L-12 -32Z','#303147');
+     line(-14,-37,-7,-35,'#fff3d3',2);line(7,-35,15,-38,'#fff3d3',2);
+     box(-2,-28,7,4,1,'#242434');
+     line(-13,-18,-6,-7,'#f2813d',4);line(10,-20,15,-9,'#f2813d',4);
+     c.rotate((1-smooth((age-19)/13))*.61);
+     box(11,-21,18,7,1,'#7f8e95');box(24,-22,6,9,1,lit?'#fff5bd':'#b2b8b9');
+     if(lit)path('M29 -22L46 -36V-7L29 -15Z','#ffeaae65');
+     if(age===46||age===47)dot(29,-18,3,'#efb45c');
+     c.restore();
+    }
+    const open=smooth((age-4)/23);
+    box(-30,-62,60*(1-open*.94),62,2,'#758482','#b5c3bb');
+    if(open<.84)dot(22-54*open,-25,2.7,'#d9c27a');
+    line(-36,0,36,0,'#b5c3bb',2);
+   });
+   hover(!e.playing?'敲一下门 · E':age<24?'咔哒。':age<106?'灯是我关的。气氛到了。':'这段别剪。',card.x-w*.15);
+ }else if(e.key==='express'||e.key==='duelist'){
   crossings.draw(e,card,hover);
  }else if(e.key==='landing'||e.key==='catch'){
   const cx=card.x+w*e.target,half=w*(e.key==='landing'?.14:.13);
@@ -373,9 +469,18 @@ function drawFeedEvent(){
   }else{
    const py=y-height+(height-10)*e.fall**1.4;
    line(cx,py-15,cx,py,'#4ec8ab',2);
-   box(cx-11,py-8,22,16,3,'#0a9174');
-   label('<>',cx,py,11,WHITE,'center',800,mono);
-   hover(e.warning?'漏接，再试一次':'接住碎片  '+tally,other)
+   if(f.main){
+    const [caption,face]=catMemes[e.count];
+    const top=Math.max(feedHead()+5-f.scroll,py-44);
+    box(cx-28,top,56,43,3,WHITE,'#91aca1');
+    label(face,cx,top+15,15,'#926248','center',800,mono,50);
+    label(caption,cx,top+36,10,'#26262c','center',750,sans,50);
+    hover(e.warning?'这张再接一次':'接住猫梗图  '+tally,other)
+   }else{
+    box(cx-11,py-8,22,16,3,'#0a9174');
+    label('<>',cx,py,11,WHITE,'center',800,mono);
+    hover(e.warning?'漏接，再试一次':'接住碎片  '+tally,other)
+   }
   }
  }else if(e.key==='intercept'){
   const py=y-30*k,r=Math.min(w*.32,88*k),dir=e.side;
@@ -386,11 +491,33 @@ function drawFeedEvent(){
   }
   hover(e.warning?'错过了，准备下一道':e.blocked?'成功拦截':(dir<0?'向左':'向右')+'迎击  '+tally);
  }else if(e.key==='train'){
-
-  const cx=clamp(player.x,54*k,W-54*k);
+  const cx=f.main?card.x:clamp(player.x,54*k,W-54*k);
   const open=1-smooth(e.age/12)+smooth((e.age-e.goal+24)/24);
   const jitter=e.warning?Math.sin(clock*1.5)*1.6:0;
-  // Two glazed sliding panels close on the platform. Retain the visible actor.
+  if(f.main){
+   const scale=Math.min(k,w/315),height=Math.min(78*scale,geometry().step*.72);
+   const width=w-8,bodyX=x+4;
+   c.save();c.beginPath();c.rect(bodyX,y-height-4,width,height+4);c.clip();
+   box(bodyX,y-height,width,height,6,'#c2d3dc','#505b69',2);
+   box(bodyX,y-height+height*.72,width,8*scale,0,'#b23b4b');
+   for(const pos of [.17,.83]){
+    const glass=w*.19;
+    box(bodyX+width*pos-glass/2,y-height*.78,glass,height*.38,3,'#283e55','#859fae');
+   }
+   const doorW=width*.32,top=y-height+7*scale;
+   box(cx-doorW/2,top,doorW,y-top,2,'#253447');
+   for(const dir of [-1,1]){
+    const xx=cx+dir*doorW*open*.38-(dir<0?doorW/2:0);
+    box(xx,top,doorW/2,y-top,2,'#dbe4e8','#647482');
+    box(xx+doorW*.10,top+height*.12,doorW*.30,height*.28,2,'#7896ac');
+   }
+   line(bodyX,y-1,bodyX+width,y-1,'#313e50',3);
+   label('末班车',bodyX+width*.17,y-height*.90,9,WHITE,'center',690);
+   c.restore();
+   hover('车门开启 '+((e.goal-e.count)/60).toFixed(1)+' s',cx);
+   box(bodyX,y,width*e.count/e.goal,3,0,feedRed);
+   c.restore();return
+  }
   at(cx+jitter,y,k,()=>{
    for(const d of [-1,1]){
     c.save();c.scale(d,1);c.translate(open*33,0);
@@ -449,7 +576,7 @@ function drawFeedEvent(){
    box(xx-4,y-21*k,8,22*k,2,feedRed);
    label(dir>0?'»':'«',xx+dir*13,y-15*k,22,feedRed,'center',900)
   }
-  hover(e.warning?'碰到红线　−2 秒':'避开红线  '+tally)
+  hover(e.warning?(f.main?'再跳一次':'碰到红线　−2 秒'):'避开红线  '+tally)
  }else if(e.key==='pin'){
   hover('最后一击  ↓  下劈');
   for(let j=0;j<20;j++){
@@ -470,16 +597,17 @@ function drawFeedRanking(f,t){
  const {right,side}=columns();
  if(!side||!f)return;
  const x=right-side,y=feedHead()+20,h=layout.floor-y-17;
- const start=chapter(f.cleared)*chapterSize;
+ const stories=storiesFor(f.main),size=f.main?4:chapterSize;
+ const start=Math.min(stories.length-size,Math.floor(f.cleared/size)*size);
  c.save();c.globalAlpha=t;
  box(x,y,side,h,10,WHITE);
  at(x+25,y+27,.83,()=>path('M0 -13Q2 -5 -6 -4L-7 -8Q-15 5 -3 11Q-6 4 0 1Q6 6 3 11Q16 5 7 -8L5 -3Q4 -10 0 -13Z',feedRed));
  label('头疼热榜',x+43,y+28,18,dark,'left',750);
- label(['末班车','追查信号','剧场现场'][start/chapterSize],right-17,y+28,13,'#80838a','right',500);
+ label(f.main?f.cleared+' / '+stories.length:['末班车','追查信号','剧场现场'][start/size],right-17,y+28,13,'#80838a','right',500);
  line(x+16,y+52,right-16,y+52,'#ebecef');
- const row=Math.min(48,(h-95)/chapterSize);
- for(let j=0;j<chapterSize;j++){
-  const story=feedStories[start+j],mid=y+55+(j+.5)*row;
+ const row=Math.min(48,(h-95)/size);
+ for(let j=0;j<size;j++){
+  const story=stories[start+j],mid=y+55+(j+.5)*row;
   const on=story.index===f.cleared+1,done=story.index<=f.cleared;
   if(rivals.rankRow(f,story,x,mid,side,row))continue;
   if(on)box(x+7,mid-row*.43,side-14,row*.86,6,'#fff1f1');
@@ -488,7 +616,7 @@ function drawFeedRanking(f,t){
  }
  const fy=y+h-20;
  label('本段进度',x+17,fy,12,'#757c86','left',500);
- for(let i=0;i<chapterSize;i++)box(x+85+i*(side-99)/chapterSize,fy-3,(side-99)/chapterSize-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
+ for(let i=0;i<size;i++)box(x+85+i*(side-99)/size,fy-3,(side-99)/size-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
  c.restore()
 }
 function drawFeed(){
@@ -498,7 +626,7 @@ function drawFeed(){
  box(0,layout.shell,W,H-layout.shell,0,'#f6f7f9');
  const col=columns();
  c.fillStyle='#dee2e8';c.beginPath();
- for(let x=col.left+7;x<col.left+col.field;x+=21){
+ if(!f?.main)for(let x=col.left+7;x<col.left+col.field;x+=21){
   for(let y=head+scroll%21;y<layout.floor;y+=21){c.moveTo(x+.8,y);c.arc(x,y,.8,0,TAU)}
  }
  c.fill();
@@ -509,7 +637,12 @@ function drawFeed(){
   if(top<head+6||top>layout.floor)continue;
   c.save();c.globalAlpha*=smooth((top-head-6)/23);
   const available=layout.floor-top;
-  if(available<card.h+1){
+  if(card.id==='car-link'){
+   const x=card.x-card.w/2;
+   box(x,card.y,card.w,Math.min(available,card.h),4,'#fff7e0','#d69b24',1.6);
+   label('懂车王 · 进入试驾 ↗',card.x,card.y+Math.min(22,card.h/2),14,'#5b3995','center',750,sans,card.w-12);
+  }else if(f?.main)mainNewspaper(card);
+  else if(available<card.h+1){
    const done=f&&card.index<=f.cleared;
    const x=card.x-card.w/2;
    if(available>9)box(x,card.y,card.w,available,6,'#fff');
@@ -528,7 +661,12 @@ function drawFeed(){
  box(0,layout.shell,W,head-layout.shell,0,WHITE);
  const y=(head+layout.shell)/2,small=W<610;
  label('今日头疼',12,y,small?18:layout.short?19:27,'#ea303b','left',900);
- if(f){
+ if(f?.main){
+  label(f.cleared+' / '+mainFeedStories.length,W-18,y,15,dark,'right',800,mono);
+  label('♥'.repeat(player.hp),W-92,y,15,feedRed,'right',650,sans);
+  box(0,head-3,W,3,0,'#ebedf1');
+  box(0,head-3,W*f.cleared/mainFeedStories.length,3,0,feedRed);
+ }else if(f){
   const seconds=f.timeLeft/60, urgent=seconds<=5,critical=seconds<=3;
   const accent=critical?'#cf1835':urgent?'#ba6105':dark;
   const timerRight=W-(small?101:143);
@@ -568,6 +706,11 @@ function endCard(){
  const f=level.feed,w=Math.min(W-34,380),x=(W-w)/2,y=H*.45;
  box(0,layout.shell,W,H-layout.shell,0,'#1a15214d');
  box(x,y-58,w,136,13,WHITE);
+ if(f.main){
+  label('缓存耗尽',W/2,y-25,22,dark,'center',700);
+  label('已修复 '+f.cleared+' / '+mainFeedStories.length,W/2,y+9,14,'#626a75');
+  label('点击从第 '+(f.checkpoint+1)+' 条重试',W/2,y+46,15,colorRed,'center',650);return
+ }
  label(f.timeout?'本条时间到':f.lost?'缓存耗尽':'信息流已修复',W/2,y-25,22,dark,'center',700);
  label('已完成 '+f.cleared+' / '+feedCount+'　·　剩余 '+clockText(f.timeLeft),W/2,y+9,14,'#626a75','center',500);
  label(f.lost?'点击从第 '+(f.checkpoint+1)+' 条重试 · '+clockText(cardFrames(f.checkpoint)):location.hash==='#practice'?'点击重新挑战':'点击阅读现场报道',W/2,y+46,15,colorRed,'center',650,sans,w-30)

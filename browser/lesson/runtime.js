@@ -4,14 +4,14 @@
 const lessonRun=(()=>{
  const homeTitle=document.title;
  const lessonHost={
-   active:false,toRank:false,
+   active:false,toRank:false,main:false,
    finish(rank=false){
      if(!lessonHost.active)return;
      clearInput();
      lessonHost.active=false;
      document.title=homeTitle;canvas.style.cursor='';
      restoreHostCanvas();
-     if(rank)routePlay.start(1);
+     if(rank)routePlay.start(lessonHost.main?2:1);
      else newsLevel.enter();
    }
  };
@@ -20,6 +20,7 @@ const lessonRun=(()=>{
    releaseAll();
    newsLevel.hideSearch();
    lessonHost.toRank=quick==='main'||quick==='#finalhit'||!fromLink;
+   lessonHost.main=quick==='main'||(!fromLink&&location.hash!=='#tutorial');
    lessonHost.active=true;canvas.style.cursor='';
    canvas.focus({preventScroll:true});
    carry=last=0;
@@ -31,7 +32,11 @@ const lessonRun=(()=>{
      }
      audio=hostSound();
      if(rivals.preview[quick])rivals.spawn(rivals.preview[quick]);
-     else if(quick==='waterfall'||quick==='main')startFeed();
+     else if(quick==='main'){
+       const checkpoint=loadMainCheckpoint();
+       startFeed(checkpoint>0,checkpoint,true);
+     }
+     else if(quick==='waterfall')startFeed();
      else if(quick&&unlocked)startFeed(true);
      else confirmLink(true);
    }
@@ -1383,7 +1388,11 @@ function tick(){
  tickFx();
  shots.tick();
  if(L.stage==='reflow'){
-   if(L.age>=48)startFeed();
+   if(L.age>=48){
+    const main=typeof lessonHost!=='undefined'&&lessonHost.main;
+    const checkpoint=main?loadMainCheckpoint():0;
+    startFeed(checkpoint>0,checkpoint,main);
+   }
  }
  else if(L.stage==='airdrop')airdrop();
  else if(!L.finished){
@@ -1697,8 +1706,10 @@ function draw(){
   c.translate(0,L.feed.scroll)
  }
  if(L.stage!=='reflow'){
+  const attachedTrain=L.feed?.main&&L.feed.event?.key==='train';
+  if(attachedTrain)drawFeedEvent();
   if(L.stage!=='approach'||L.intro>.79)drawActor();
-  if(L.feed?.event)drawFeedEvent();
+  if(L.feed?.event&&!attachedTrain)drawFeedEvent();
   shots.draw(c);
   arrival()
  }
@@ -1803,6 +1814,35 @@ const feedStories=[
  ['追踪','拦截最后四道异常信号','intercept',4,6,17, 'intercept'],
  ['置顶','击碎封印，修复置顶信息','pin',1,2,9, 'finalhit'],
 ].map(([category,title,key,goal,art,seconds,preview],i)=>({category,title,key,goal,art,seconds,preview,index:i+1}));
+// Main story and the timed archive share physics, not checkpoint or timer rules.
+const mainFeedStories=[
+ ['交通','末班地铁二次开门，晚到乘客赶上列车','train',144,1],
+ ['交通','鸵鸟闯上高速，交警护送它过街','signal',1,5],
+ ['奇闻','浣熊闯进酒铺，躲进了洗手间','raccoon',1,3],
+ ['机场','落客区拥抱限时三分钟','bug',1,4,4],
+ ['热梗','小猫舔脚舔到一半，突然停住','catch',5,3],
+ ['文化','图书馆收到逾期一百五十年的还书','dive',1,6],
+ ['城市','雕像头顶的路锥，今天又回来了','relay',1,3],
+ ['科技','双城重新连线，哪一边才是真画面','bug',1,4,12],
+ ['体育','追着一块奶酪滚下山坡','hurdle',1,1],
+ ['直播','演练音频误播，空间站紧急澄清','repeat',1,5],
+ ['出行','无人出租车深夜鸣笛，车库响成一片','pulse',2,1],
+ ['置顶','年度词汇揭晓，谁让大脑刷到宕机','bug',3,4,20]
+].map(([category,title,key,goal,art,rival],i)=>({category,title,key,goal,art,rival,index:i+1}));
+const catMemes=[['先闻一下','=^.^='],['等一下','=o.o='],['不对劲','=O.O='],['愣住了','=0_0='],['谁的脚','=?!?=']];
+const catLanes=[-.29,.27,-.21,.32,0];
+const mainFeedSave='200ok.toutiao.checkpoint.v1';
+function storiesFor(main){return main?mainFeedStories:feedStories}
+function loadMainCheckpoint(){
+ try{
+  const checkpoint=Number(localStorage.getItem(mainFeedSave));
+  return [4,8,11].includes(checkpoint)?checkpoint:0;
+ }catch{return 0}
+}
+function saveMainCheckpoint(checkpoint){
+ try{localStorage.setItem(mainFeedSave,String(checkpoint))}catch{}
+}
+
 const deliveryOrder=[0,2,1,0];
 const pulseCenters=[.37,.69,.27,.57];
 const crossingRadius=.13;
@@ -1813,7 +1853,7 @@ const clockText=frames=>{
  const sec=Math.ceil(Math.max(0,frames)/60);
  return [Math.floor(sec/60),sec%60].map(v=>String(v).padStart(2,'0')).join(':')
 };
-function currentStory(f=level.feed){return feedStories[f.cleared]}
+function currentStory(f=level.feed){return storiesFor(f.main)[f.cleared]}
 function lockedInTrain(){return level?.feed?.event?.key==='train'&&!level.finished}
 function feedSurfaces(){
  const f=level.feed;
@@ -1827,11 +1867,19 @@ function finishBeat(){
  const f=level.feed,e=f.event;
  if(!e)return;
  const card=f.platforms[++f.cleared];
+ const count=storiesFor(f.main).length;
  f.event=null;f.flash=35;
  burst(card.x,card.y,'#16986d',19);chime();
  dispatch('feed-event-cleared',{card:f.cleared,key:e.key,remaining:f.timeLeft});
- if(f.cleared===feedCount){
+ if(f.cleared===count){
   level.finished=true;clearInput();dispatch('feed-cleared');return;
+ }
+ if(f.main){
+  if([4,8,11].includes(f.cleared)){
+   f.checkpoint=f.cleared;player.hp=5;saveMainCheckpoint(f.checkpoint);
+   hint('已存档，生命值回满',80)
+  }else hint('已修复 '+f.cleared+' / '+count,50);
+  return
  }
  f.checkpoint=f.cleared;
  f.timeLeft=f.limit=cardFrames(f.cleared);
@@ -1847,12 +1895,17 @@ function credit(e){
  if(e.count>=e.goal)finishBeat()
 }
 function startRival(card){
- const {key,goal}=feedStories[card.index-1];
+ const {key,goal}=storiesFor(level.feed.main)[card.index-1];
  level.feed.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
  level.tipTime=0;dispatch('feed-event',{card:card.index,key});rivals.begin(card)
 }
 function feedLanding(card,hammer){
  const f=level.feed;
+ if(f.depart){
+  if(card.id==='car-link')f.depart.ready=true;
+  f.depart.jump=true;
+  return
+ }
  f.highest=Math.max(f.highest,card.index);
  if(card.index!==f.cleared+1){
   if(f.event)f.event.jumped=false;
@@ -1860,13 +1913,16 @@ function feedLanding(card,hammer){
  }
  if(!f.event){
   const {key,goal}=currentStory(f);
-  if(key==='bug'){startRival(card);return}
+  if(key==='bug'){
+   if(f.main&&card.index===mainFeedStories.length&&!hammer)return;
+   startRival(card);return
+  }
   f.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
   level.tipTime=0;dispatch('feed-event',{card:card.index,key});
   if(key==='express'||key==='duelist')crossings.prepare(f.event,card);
-  if(key==='relay')f.event.lane=deliveryOrder[0];
-  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-chapter(f.cleared)*.014});
-  if(key==='catch')Object.assign(f.event,{target:-.31,fall:0});
+  if(key==='relay')f.event.lane=f.main?1:deliveryOrder[0];
+  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-Math.floor(f.cleared/chapterSize)*.014});
+  if(key==='catch')Object.assign(f.event,{target:f.main?catLanes[0]:-.31,fall:0});
   if(key==='signal')Object.assign(f.event,{target:player.x>card.x?-.30:.30,remaining:1,red:false,amber:false});
   if(key==='intercept')Object.assign(f.event,{side:-1,bolt:card.x-card.w*.59});
   if(key==='landing')f.event.target=player.x>card.x?-.29:.29;
@@ -1891,6 +1947,8 @@ function feedLanding(card,hammer){
 }
 function feedHint(){
  const f=level.feed,e=f.event,story=currentStory(f);
+ if(f.depart)return '二段跳 · 跳起后在空中再按一次空格，落到试驾链接';
+ if(f.main&&!e&&story?.rival===20&&player.on==='card12')return '[下劈] 跳起后按 S + J，打开置顶封印';
  if(!story)return '';
  if(e?.key==='bug')return rivals.hintText();
  if(!e||player.on&&player.on!==('card'+story.index)){
@@ -1899,7 +1957,8 @@ function feedHint(){
  }
  const tally='　'+e.count+' / '+e.goal;
  switch(e.key){
-  case 'catch':return '[左右移动] 站在绿标下接住碎片'+tally;
+  case 'raccoon':return '[点击洗手间门 / E] 看看里面是谁';
+  case 'catch':return (f.main?'[左右移动] 站在绿标下接猫梗图':'[左右移动] 站在绿标下接住碎片')+tally;
   case 'signal':
    if(e.foul)return '[闯红灯] 扣 1 秒，等下次绿灯';
    if(e.red)return '[红灯] 保持静止，不要动';
@@ -1921,6 +1980,7 @@ function feedHint(){
 function updateFeedClock(){
  const f=level.feed;
  if(f.flash)f.flash--;
+ if(f.main)return true;
  f.timeLeft--;
  if(f.timeLeft<=0){
   f.lost=true;f.timeout=true;level.finished=true;clearInput();tone(320,65,.44);return false
@@ -1982,10 +2042,13 @@ function tickEvent(){
  if(e.warning)e.warning--;
  if(e.glow)e.glow--;
  switch(e.key){
+  case 'raccoon':
+   if(e.playing&&clock-e.playing>=175)credit(e);
+   break;
   case 'catch':{
-   const period=tier===2?52:64;
+   const period=f.main?66:tier===2?52:64;
    const phase=(e.age-1)%period;
-   e.target=[-.31,.28,-.12,.33][e.count];
+   e.target=(f.main?catLanes:[-.31,.28,-.12,.33])[e.count];
    e.fall=phase/(period-1);
    if(phase===period-1){
     if(on&&Math.abs(here-e.target)<=.13)credit(e);
@@ -2024,9 +2087,10 @@ function tickEvent(){
    }
    break;
   case 'relay':
-   e.lane=deliveryOrder[e.count];
+  const order=f.main?[1]:deliveryOrder;
+  e.lane=order[e.count];
    if(hit){
-    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[e.count]}
+    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=order[e.count]}
     else e.warning=24;
    }
    break;
@@ -2072,7 +2136,7 @@ function tickEvent(){
       (prev-here)*sign<=.03&&(e.sweep-here)*sign>=-.03){
     e.checked=true;
     if(e.jumped&&player.y<card.y-18*layout.scale){e.good=true;credit(e)}
-    else if(on){e.warning=35;f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
+    else if(on){e.warning=35;if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
    }
    break;
   }
@@ -2421,9 +2485,9 @@ const rivals=(()=>{
  const tempo=b=>b.rage?enraged:normal;
  const hitPlayer=from=>damage(from);
  const preview=Object.fromEntries(feedStories.filter(s=>s.preview).map(s=>['#'+s.preview,s.index]));
- const mirrorId=preview['#mirror'],kingId=preview['#king'];
+ const mirrorId=12,kingId=20;
  const roster={
-  [preview['#claw']]:{name:'弹窗钳',color:'#ed3b2a',light:'#ffbb43',move:'横冲'},
+  4:{name:'弹窗钳',color:'#ed3b2a',light:'#ffbb43',move:'横冲'},
   [mirrorId]:{name:'复写蛾',color:'#753bc7',light:'#d499ff',move:'镜像交叉'},
   [kingId]:{name:'吞榜兽',color:'#c61039',light:'#ffae2e',move:'重踏'}
  };
@@ -2444,7 +2508,7 @@ const rivals=(()=>{
   tone(105,690,.35);tone(830,88,.24,.32);
  }
  function spawn(i){
-  startFeed(true,i-1);
+  startFeed(true,i-1,false);
   const f=level.feed,card=f.platforms[i];
   Object.assign(player,{x:card.x-card.w*.18,y:card.y,on:card.id});
   f.scroll=layout.floor-player.y-(layout.floor-layout.shell)*.29;
@@ -2465,15 +2529,15 @@ const rivals=(()=>{
   b.next=b.floor+Math.sign(target-b.floor);
   const dest=f.platforms[b.next];
   const farSide=player.x>dest.x?-1:1;
-  b.arrive=farSide*(b.index===mirrorId?.29:.32);
+  b.arrive=farSide*(b.kind===12?.29:.32);
   b.dir=Math.sign(dest.x+dest.w*b.arrive-b.x)||b.dir;
   b.fx.length=0;b.away=0;b.reward=b.block=0;
-  phase(b,'pursue',b.index===mirrorId?24:b.index===kingId?34:29);
+  phase(b,'pursue',b.kind===12?24:b.kind===20?34:29);
   tone(185,520,.14)
  }
  function chasePoint(b,u){
   const cards=level.feed.platforms,from=cards[b.floor],to=cards[b.next];
-  const arc=geometry().step*(b.index===mirrorId?.42:b.index===kingId?.94:.7);
+  const arc=geometry().step*(b.kind===12?.42:b.kind===20?.94:.7);
   return {x:lerp(from.x+from.w*b.lane,to.x+to.w*b.arrive,smooth(u)),
    y:lerp(from.y,to.y,u)-arc*4*u*(1-u)}
  }
@@ -2483,7 +2547,7 @@ const rivals=(()=>{
   b.floor=b.next;b.next=null;b.lane=b.arrive;b.hops++;
   const target=level.feed.platforms.find(t=>t.id===player.on);
   if(target&&target.index!==b.floor){startChase(b,target.index);return}
-  burst(b.x,b.y,roster[b.index].color,8);
+  burst(b.x,b.y,roster[b.kind].color,8);
   warn(b,true);
  }
  function warn(b,closing=false){
@@ -2491,7 +2555,7 @@ const rivals=(()=>{
   b.from=b.lane;
   const card=level.feed.platforms[b.floor];
   // A stomp locks onto the player when the warning appears.
-  b.to=b.index===kingId?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
+  b.to=b.kind===20?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
   b.dir=Math.sign(b.to-b.lane)||b.dir||1;
   b.tagged=false;b.block=0;
   phase(b,'tell',tempo(b).tell-(closing?7:0));tone(249,600,.24)
@@ -2514,16 +2578,16 @@ const rivals=(()=>{
   shots.emit(plunge?'bounce':parry?'parry':'hit',b.x,b.y-24*layout.scale,player.bladeFace||player.face,angle);
   level.stop=parry?.087:.043;
   if(parry){b.parries++;player.inv=Math.max(player.inv,12);b.reward=30;}
-  crack(b,parry?10:6,roster[b.index].color);
+  crack(b,parry?10:6,roster[b.kind].color);
   if(!b.hp){
-   phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.index].color);
+   phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.kind].color);
    tone(310,1330,.48,.07);tone(1130,1590,.17,.49);return
   }
-  if(b.index===kingId&&!b.rage&&b.hp<=b.max/2){
+  if(b.kind===20&&!b.rage&&b.hp<=b.max/2){
    b.rage=true;phase(b,'rage',62);crack(b,11,'#ec233e');
    tone(98,50,.5);tone(200,70,.4,.18);return
   }
-  if(b.index===mirrorId&&b.hp===2&&!b.alt){
+  if(b.kind===12&&b.hp===2&&!b.alt){
    b.alt=true;phase(b,'swap',35);b.from=b.lane;return
   }
   if(b.hits>=2)recover(b);
@@ -2549,23 +2613,31 @@ const rivals=(()=>{
   if(b.phase==='return'){
    if(end){
     f.remain--;
+    if(f.main){
+     if(b.kind===20)detonate();
+     else finishBeat();
+     return
+    }
     f.reclaim={index:b.index,rage:b.rage,start:clock};
-    finishBeat();hint('热榜夺回！',60)
+    finishBeat();hint('热榜夺回！',78)
    }
    return
   }
   if(['enter','rage','recover'].includes(b.phase)){
    if(end){
-    if(target&&target.index!==b.floor)startChase(b,target.index);
+    if(f.main&&b.kind===12&&b.phase==='enter'){b.from=b.lane;phase(b,'swap',42)}
+    else if(target&&target.index!==b.floor)startChase(b,target.index);
     else warn(b)
    }
    return
   }
   if(b.phase==='swap'){
-   b.lane=b.from*Math.cos(Math.PI*u);sync();if(end)warn(b);return
+   b.lane=b.from*Math.cos(Math.PI*u);sync();
+   if(end){if(f.main)stun(b);else warn(b)}
+   return
   }
   if(b.phase==='tell'&&end){
-   phase(b,b.index===kingId?'leap':'rush',b.index===kingId?(b.rage?24:33):24);
+   phase(b,b.kind===20?'leap':'rush',b.kind===20?(b.rage?24:33):24);
    tone(640,91,.25);return
   }
   if(b.phase==='leap'){
@@ -2584,7 +2656,7 @@ const rivals=(()=>{
   const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=(rising?-94:-12)*s&&dy<=(rising?9:49)*s;
   const reach=d=>rising?Math.abs(d)<40*s:Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
   const blade=swing&&reach(dx);
-  const mirror=b.index===mirrorId,clone=card.x-b.lane*card.w;
+  const mirror=b.kind===12,clone=card.x-b.lane*card.w;
   const dive=p.dive&&p.vy>0&&dy>0&&dy<50*s&&Math.abs(dx)<28*s;
   // A pogo on a stunned rival never restarts its damage window.
   if(dive&&!b.hurt&&!b.tagged&&b.phase!=='tell'){
@@ -2619,16 +2691,21 @@ const rivals=(()=>{
  }
  function hintText(){
   const b=active(),touch=layout.touch;
+  if(level.feed.main&&b.phase==='tell'){
+   if(b.kind===4)return '[落客提示弹窗] 跳过冲来的挡板，落地挥刀';
+   if(b.kind===12)return '[双城连线] 青眼的是原画面，锁定它再出刀';
+   return '[榜首循环推荐] 跳过重复推送，趁停顿反击'
+  }
   switch(b.phase){
    case 'pursue':return '[跨层追击] 看落点，准备跳跃或迎击';
    case 'recover':return b.tagged?'[受击] 下轮跳过攻击才能破防':'[回防] 拉开距离，准备迎击';
-   case 'enter':return '[热榜失控] '+roster[b.index].name+' 正在入侵';
+   case 'enter':return '[热榜失控] '+roster[b.kind].name+' 正在入侵';
    case 'return':return '[破防] 推送已被打回热榜';
    case 'rage':return '[暴走] 下一次重踏会加速';
    case 'swap':return '[交换] 看清青色眼睛的位置';
-   case 'open':return b.index===mirrorId?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(2-b.hits)+' 击';
+   case 'open':return b.kind===12?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(level.feed.main?Math.min(b.hp,2-b.hits):2-b.hits)+' 击';
    case 'leap':case 'shock':return '[震波] 跳起躲避，或迎着红浪挥剑';
-   default:return b.index===kingId?'[重踏] 远离落点，跳过震波':'['+roster[b.index].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
+   default:return b.kind===20?'[重踏] 远离落点，跳过震波':'['+roster[b.kind].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
   }
  }
  // Pixel silhouettes with type as armour, limbs and facial features.
@@ -2709,9 +2786,9 @@ const rivals=(()=>{
  function rankRow(f,story,x,mid,side,row){
   const b=active();
   if(!b)return false;
-  const promoted=b.rage&&story.index===chapter(b.index-1)*chapterSize+1;
+  const promoted=b.rage&&story.index===(f.main?Math.floor((b.index-1)/4)*4:chapter(b.index-1)*chapterSize)+1;
   if(!promoted&&story.index!==b.index)return false;
-  const r=roster[b.index],bg=promoted?'#a30627':r.color;
+  const r=roster[b.kind],bg=promoted?'#a30627':r.color;
   box(x+5,mid-row*.44,side-10,row*.88,6,bg);
   label(promoted?'1':'爆',x+23,mid,15,'#fff4a6','center',900);
   label(promoted?'榜首被劫持':b.phase==='return'?'正在恢复':r.name+'  ·  '+(b.phase==='open'?'破防中':'入侵中'),x+43,mid,14,WHITE,'left',800);
@@ -2730,10 +2807,34 @@ const rivals=(()=>{
   }
   if(!b)return;
   const card=f.platforms[b.floor],s=layout.scale,k=Math.min(s*1.12,card.w/174);
-  const u=sat(b.age/b.frames),r=roster[b.index],origin=rankPoint(b);
+  const u=sat(b.age/b.frames),r=roster[b.kind],origin=rankPoint(b);
   const x=b.x,y=b.y+f.scroll,left=card.x-card.w/2;
-  const enter=b.phase==='enter',out=b.phase==='return',moth=b.index===mirrorId,boss=b.index===kingId;
+  const enter=b.phase==='enter',out=b.phase==='return',moth=b.kind===12,boss=b.kind===20;
   c.save();c.beginPath();c.rect(0,feedHead(),W,layout.floor-feedHead());c.clip();
+  if(f.main){
+   if(b.kind===4){
+    const title='落客区 · 拥抱限时';
+    const width=Math.min(card.w*.66,152),px=clamp(x-width/2,left,left+card.w-width),py=y-41*k;
+    box(px,py,width,29*k,3,'#27496c','#6c92b6',1.3);
+    label(title,px+9,py+14*k,11*k,'#eef7fd','left',650,sans,width*.64);
+    label('03:00',px+width-8,py+14*k,12*k,'#ffe69f','right',780,mono);
+   }else if(b.kind===12){
+    const radius=Math.min(card.w*.13,37*k);
+    for(const shift of [-1,1]){
+     const px=card.x+shift*card.w*.24,py=y-33*k;
+     dot(px,py,radius,'#272449');dot(px,py,radius-3,'#8a80bf');
+     for(const q of [-1,0,1])line(px-radius*.58,py+q*radius*.28,px+radius*.58,py+q*radius*.28,'#b8b0dc',1);
+     label(shift<0?'纽约':'都柏林',px,y-8*k,9*k,WHITE,'center',700);
+    }
+   }else{
+    const cy=y-25*k;
+    for(const [i,imitated] of ['小猫舔脚…','小猫舔脚…','小猫舔脚…'].entries()){
+     const width=card.w*.27,px=left+i*(card.w-width)*.5;
+     box(px+2,cy,width,19*k,1,'#fbebe3','#e06b55',1);
+     label(imitated,px+width*.5,cy+9*k,10*k,'#a84537','center',700);
+    }
+   }
+  }
   const open=b.phase==='open';
   const hue=open?'#009882':r.color;
   if(b.phase==='pursue'){
@@ -2746,9 +2847,9 @@ const rivals=(()=>{
    }
    if(!pauseMotion())for(let j=3;j>0;j--){
     const q=chasePoint(b,Math.max(0,u-j*.07));
-    c.globalAlpha=.17;sprite(b.index,q.x,q.y+f.scroll,k,b.dir,'leap')
+    c.globalAlpha=.17;sprite(b.kind,q.x,q.y+f.scroll,k,b.dir,'leap')
    }
-   c.globalAlpha=1;sprite(b.index,x,y,k,b.dir,'leap',false,false,b.rage);
+   c.globalAlpha=1;sprite(b.kind,x,y,k,b.dir,'leap',false,false,b.rage);
    const cx=clamp(mark.x,68,W-68),cy=clamp(py-88*k,feedHead()+17,layout.floor-16);
    box(cx-47,cy-12,94,24,5,'#28172c');
    label('追击 · 第 '+b.next+' 层',cx,cy,12,WHITE,'center',700);
@@ -2768,7 +2869,7 @@ const rivals=(()=>{
     at(px,py,.72+Math.sin(Math.PI*u)*.55,()=>{
      c.rotate(-.2);box(-32,-24,64,48,7,r.color);label('爆',0,0,32,WHITE,'center',950)
     })
-   }else sprite(b.index,px,py+28*k,k*(.45+.55*u),b.dir);
+   }else sprite(b.kind,px,py+28*k,k*(.45+.55*u),b.dir);
   }else{
    if(b.phase==='rage'){
     const wave=Math.sin(Math.PI*u);
@@ -2813,7 +2914,7 @@ const rivals=(()=>{
    }
    if(moth)sprite(12,card.x-b.lane*card.w,y,k,-b.dir,b.phase,true);
    if(rush)for(let j=3;j>=1;j--){
-    c.globalAlpha=.15;sprite(b.index,x-b.dir*j*16*k,y,k,b.dir,b.phase);c.globalAlpha=1
+    c.globalAlpha=.15;sprite(b.kind,x-b.dir*j*16*k,y,k,b.dir,b.phase);c.globalAlpha=1
    }
    const py=y-(b.phase==='leap'?Math.sin(u*Math.PI)*110*k:0);
    c.save();c.translate(x+(b.shake?Math.sin(clock*5)*b.shake*.55:0),py);
@@ -2823,7 +2924,7 @@ const rivals=(()=>{
      label('#',Math.cos(a)*80*k,-30*k+Math.sin(a)*68*k,16,feedRed,'center',900)
     }
    }
-   sprite(b.index,0,0,k,b.dir,b.phase,false,b.flash>0,b.rage);
+   sprite(b.kind,0,0,k,b.dir,b.phase,false,b.flash>0,b.rage);
    const w=b.max*12,top=-(boss?90:moth?79:67)*k;
    for(let i=0;i<b.max;i++)box(i*12-w/2,top,10,5,1,i<b.hp?hue:'#c5c9d1');
    c.restore()
@@ -2894,7 +2995,7 @@ const rivals=(()=>{
    c.rotate(-.076);
    path('M-186 -42H201L179 39H-201Z','#de1734');
    label(embedded&&lessonHost.toRank?'置 顶 解 除':'热 榜 夺 回',0,-3,46,WHITE,'center',950);
-   label(feedCount+' / '+feedCount+(embedded&&lessonHost.toRank?'  ·  热榜仍在异常推送':'  ·  200 OK'),0,66,16,WHITE,'center',800,mono)
+   label(storiesFor(f.main).length+' / '+storiesFor(f.main).length+'  ·  '+(f.main?'二段跳已解锁':embedded&&lessonHost.toRank?'热榜仍在异常推送':'200 OK'),0,66,16,WHITE,'center',800,mono)
   });
   c.restore();return true
  }
@@ -2920,32 +3021,32 @@ function columns(){
  const field=outer-(side?side+26:0);
  return {left,field,side,right:W-left}
 }
-function feedGeometry(){
+function feedGeometry(main=level?.feed?.main){
  const {left,field}=columns(),s=layout.scale;
- const w=Math.min(field*(W<580?.605:.48),404);
+ const w=main?Math.min(field*(W<580?.76:.55),446):Math.min(field*(W<580?.605:.48),404);
  const avoidStick=layout.short&&layout.touch&&W>535;
  // Same jump height and maximum horizontal reach as the training room.
  const stride=Math.min(248,(field-w)*.46);
  const lane=[-1,0,1,0,-1,0,1,0];
- return Array.from({length:feedCount+1},(_,i)=>i?lane[(i-1)%8]:0).map((offset,i)=>({
+ return Array.from({length:storiesFor(main).length+1},(_,i)=>i?lane[(i-1)%8]:0).map((offset,i)=>({
   id:i?'card'+i:'floor',x:i?Math.max(avoidStick?94+w/2:0,left+field*.5+offset*stride):W/2,y:layout.floor-i*geometry().step,
-  w:i?w:W,h:Math.min(108*s,geometry().step*.8),index:i
+  w:i?w:W,h:main?Math.min(w*.21,64,geometry().step*.70):Math.min(108*s,geometry().step*.8),index:i
  }));
 }
 function feedSpeed(){return .8*clamp(W*.48,255,515)}
 const feedSwingFrames=18;
 // Recovery isn't a second attack. Only the six cutting frames deal damage.
 function swordLive(p){return p.swing<=feedSwingFrames-2&&p.swing>=feedSwingFrames-7}
-function startFeed(skip=false,checkpoint=0){
+function startFeed(skip=false,checkpoint=0,main=level.feed?.main||false){
  clearInput();level.fragments=[];level.particles=[];level.tipTime=0;level.finished=false;
- const platforms=feedGeometry(),base=platforms[checkpoint];
+ const platforms=feedGeometry(main),base=platforms[checkpoint];
  // Reserve enough horizontal reach for the first jump on wide screens.
  const edge=platforms[1].x+platforms[1].w/2;
- const bugs=feedStories.filter(story=>story.key==='bug').map(({index,goal})=>{
+ const bugs=storiesFor(main).filter(story=>story.key==='bug').map(({index,goal,rival})=>{
   const card=platforms[index];
-  return {index,hp:index<=checkpoint?0:goal,x:card.x+card.w*.23,y:card.y,dir:-1,hurt:0,flash:0}
+  return {index,kind:rival??({claw:4,mirror:12,king:20})[feedStories[index-1]?.preview]??index,hp:index<=checkpoint?0:goal,x:card.x+card.w*.23,y:card.y,dir:-1,hurt:0,flash:0}
  });
- level.feed={platforms,bugs,scroll:checkpoint*geometry().step,remain:bugs.filter(b=>b.hp).length,
+ level.feed={main,platforms,bugs,scroll:checkpoint*geometry().step,remain:bugs.filter(b=>b.hp).length,
   highest:checkpoint,cleared:checkpoint,checkpoint,limit:cardFrames(checkpoint),timeLeft:cardFrames(checkpoint),
   lost:false,timeout:false,event:null,flash:0};
  Object.assign(player,{hp:5,cache:0,inv:0,on:skip?base.id:null,
@@ -2953,10 +3054,23 @@ function startFeed(skip=false,checkpoint=0){
    vx:0,vy:0,push:0,dive:false,face:1,jumpBuffer:0,coyote:0,swing:0,drop:null});
  setStage(skip?'feed':'airdrop');tabCursor.init()
 }
+function addCarLink(f){
+ const last=f.platforms.at(-1);
+ f.platforms.push({id:'car-link',index:last.index+1,x:last.x,y:last.y-geometry().step*1.77,w:last.w*.72,h:last.h});
+}
+function startFeedDeparture(){
+ const f=level.feed,last=f.platforms.at(-1);
+ Object.assign(player,{x:last.x,y:last.y,on:last.id,vx:0,vy:0,push:0,drop:null,dive:false});
+ f.depart={jump:true,ready:false};
+ addCarLink(f);
+ level.finished=false;
+ hint('已解锁二段跳 · 空中再按一次空格，落到试驾链接',180);
+}
 function resizeFeed(old,oldGeom){
  const f=level.feed,k=geometry().step/oldGeom.step;
  player.y=layout.floor+(player.y-old.floor)*k;
  f.platforms=feedGeometry();f.scroll*=k;
+ if(f.depart)addCarLink(f);
  for(const b of f.bugs){
   const card=f.platforms[b.floor??b.index];
   b.x=card.x+card.w*(b.lane??.23);b.y=card.y
@@ -2970,7 +3084,7 @@ function airdrop(){
 function tickFeed(){
  const f=level.feed;
  // Monsters notice a player waiting on a cleared headline below them.
- if(!f.event&&currentStory(f)?.key==='bug'){
+ if(!f.main&&!f.event&&currentStory(f)?.key==='bug'){
   f.warningFrames=player.on?(f.warningFrames||0)+1:0;
   if(f.warningFrames>=54){
    f.warningFrames=0;startRival(f.platforms[f.cleared+1])
@@ -2982,10 +3096,12 @@ function tickFeed(){
   const safe=f.platforms[f.cleared];
   Object.assign(player,{x:safe.x,y:safe.y,on:safe.id,vx:0,vy:0,push:0,dive:false,drop:null});
   if(f.event)f.event.jumped=false;
-  f.timeLeft=Math.max(1,f.timeLeft-180);hint('跌出信息流，回到上一条　−3 秒',70);
+  if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-180);
+  if(f.depart)f.depart.jump=true;
+  hint(f.main?'回到上一条':'跌出信息流，回到上一条　−3 秒',70);
  }
- const target=clamp(layout.floor-player.y-(layout.floor-layout.shell)*.29,0,feedCount*geometry().step);
- if(!redSignal()||!player.on)f.scroll=lerp(f.scroll,target,.145)
+ const target=clamp(layout.floor-player.y-(layout.floor-layout.shell)*.29,0,(f.platforms.length-1)*geometry().step);
+ f.scroll=lerp(f.scroll,target,.145)
 }
 function photo(img,x,y,w,h){
  c.save();c.beginPath();c.roundRect(x,y,w,h,5);c.clip();
@@ -3039,10 +3155,9 @@ function drawCrossing(card,e){
  }else label(e.foul?'×':'✓',flag,y+2,13,WHITE,'center',800)
 }
 function cover(card,x,y,w,h){
- const id=feedStories[card.index-1].art;
- const key=feedStories[card.index-1].key;
- const pic=photos[key==='hurdle'?1:2];
- if(key!=='duelist'&&pic?.naturalWidth&&(id===1||key==='hurdle')){photo(pic,x,y,w,h);return}
+ const {art:id,key,rival}=storiesFor(level.feed?.main)[card.index-1];
+ const pic=photos[card.index===15?1:2];
+ if(!level.feed?.main&&key!=='duelist'&&pic?.naturalWidth&&(id===1||card.index===15)){photo(pic,x,y,w,h);return}
  c.save();c.beginPath();c.roundRect(x,y,w,h,4);c.clip();
  c.translate(x,y);c.scale(w/96,h/72);
  // Original miniature illustrations, drawn on a 96 by 72 grid.
@@ -3056,6 +3171,16 @@ function cover(card,x,y,w,h){
    box(-26,-10,4,20,1,'#fc8461')
   });
   label('*',48,38,23,WHITE,'center',800,mono)
+ }else if(key==='raccoon'){
+  box(0,0,96,72,0,'#254b50');
+  for(const x of [7,23,68,84]){
+   box(x-2,6,5,20,2,'#7ec4ad');box(x-6,14,13,34,4,'#61a690');
+   box(x-6,21,13,14,1,'#f6d195')
+  }
+  box(0,48,96,24,0,'#132f33');
+  label('/^   ^'+String.fromCharCode(92),48,28,15,'#edf5ed','center',800,mono);
+  label('(@o.o@)',48,44,18,'#edf5ed','center',800,mono);
+  label('  v-v  ',48,58,14,'#f5cc85','center',800,mono)
  }else if(key==='signal'){
   box(0,0,96,72,0,'#9fbccd');
   for(let i=0;i<8;i++)box(13*i,33+i*17%15,12,39,0,'#7191ab');
@@ -3127,7 +3252,8 @@ function cover(card,x,y,w,h){
   box(11,9,74,55,5,'#fbf9ff','#ac8ce0');
   box(11,9,74,12,3,'#8553c4');
   for(let j=0;j<3;j++)dot(18+j*5,15,1.3,'#eddcff');
-  rivals.sprite(card.index,48,60,feedStories[card.index-1].preview==='king'?.49:.63,1)
+  const kind=rival??level.feed?.bugs.find(b=>b.index===card.index)?.kind??4;
+  rivals.sprite(kind,48,60,kind===20?.49:.63,1)
  }else if(id===6){
   for(let i=0;i<13;i++){
    const h=22+i*13%22;
@@ -3144,6 +3270,45 @@ function cover(card,x,y,w,h){
 }
 const redNews='#ea3338';
 const okInk='#00836b',feedRed='#dc293e';
+function mainNewspaper(card){
+ const f=level.feed,story=mainFeedStories[card.index-1];
+ const {w,h,index}=card,x=card.x-w/2,y=card.y,pad=9;
+ const done=index<=f.cleared,ready=index===f.cleared+1;
+ const featured=story.key==='catch';
+ const thumbW=Math.min(w*.33,(h-6)*1.95),textW=w-thumbW-pad*3;
+ const accent=done?okInk:ready?feedRed:'#a8b0bb';
+ c.save();
+ if(!player.on&&Math.abs(player.x-card.x)<w/2+9&&player.y>y+3&&player.y-69*layout.scale<y+h)c.globalAlpha*=.35;
+ if(!done&&!ready)c.globalAlpha*=.86;
+ box(x,y,w,h,7,WHITE,'#dbe0e7');
+ line(x+5,y,x+w-5,y,accent,2);
+ if(ready)line(x,y,x+Math.min(w*.23,78),y,accent,2.5);
+ if(done)label('✓',x-6,y+8,10,okInk,'right',800,sans);
+ const fs=w<310?12:15,tx=x+pad;
+ const title=story.title,cap=Math.max(8,Math.floor(textW/fs));
+ const comma=title.indexOf('，')+1;
+ const split=comma>=cap*.68&&comma<=cap&&title.length-comma<=cap?comma:Math.min(cap,Math.ceil(title.length/2));
+ const lines=title.length>cap?[title.slice(0,split),title.slice(split)]:[title];
+ const titleY=y+(lines.length===1?.40:.26)*h;
+ lines.forEach((part,i)=>label(part,tx,titleY+i*(fs+1),fs,'#1c2027','left',750,sans,textW));
+ const by=y+h-7;
+ label((done?'✓ ':ready?'▶ ':'')+String(index).padStart(2,'0')+'  ·  '+story.category,tx,by-2,11,accent,'left',700,sans,textW);
+ if(featured){
+  box(x+w-thumbW-5,y+5,thumbW,h-10,5,'#fff1da');
+  label(catMemes[Math.floor(clock/48)%catMemes.length][1],x+w-thumbW/2-5,y+h/2,16,'#8b4d28','center',800,mono,thumbW-6)
+ }else cover(card,x+w-thumbW-5,y+5,thumbW,h-10);
+ if(ready&&story.rival===20&&!f.event)label('▾',card.x,y-12,16,accent,'center',800);
+ c.restore();
+}
+function feedFeature(x,y){
+ const f=level.feed,e=f?.event;
+ if(!f?.main||e?.key!=='raccoon')return false;
+ const card=f.platforms[f.cleared+1];
+ if(player.on!==card.id)return false;
+ if(x!==undefined&&(Math.abs(x-card.x)>card.w/2||y<card.y+f.scroll-85||y>card.y+f.scroll+card.h))return false;
+ if(!e.playing){e.playing=clock;clickSound()}
+ return true
+}
 function newspaper(card,t){
  const {w,h,index:i}=card,x=card.x-w/2,y=card.y;
  const f=level.feed,story=feedStories[i-1],last=i===feedCount;
@@ -3261,7 +3426,39 @@ function drawFeedEvent(){
  if(player.on&&player.on!==card.id&&['relay','signal'].includes(e.key))return;
  if(e.key==='signal'){drawCrossing(card,e);return}
  c.save();
- if(e.key==='express'||e.key==='duelist'){
+ if(e.key==='raccoon'){
+   const age=e.playing?clock-e.playing:0;
+   const doorX=clamp(card.x+w*.28,x+34,x+w-32);
+   const unit=Math.min(k,w/280);
+   at(doorX,y,unit,()=>{
+    box(-35,-69,70,69,2,'#182d35','#526264',2);
+    box(-30,-62,60,62,0,'#293245');
+    if(age>8){
+     const lit=age>19&&age<46,peek=smooth((age-12)/15);
+     c.save();c.beginPath();c.rect(-30,-62,60,62);c.clip();
+     c.translate(14-22*peek,-1);
+     c.rotate(-.22+Math.sin(age*.13)*.055);
+     path('M-17 -19Q-39 1 -20 0Q-10 -3 -5 -9',null,'#756b70',9);
+     line(-25,-7,-21,0,'#323045',3);
+     path('M-22 -5L-13 -28L13 -24L22 -4L8 0H-14Z','#3f4c6a');
+     path('M-13 -26L-22 -35L-16 -53L-6 -46L12 -47L19 -57L24 -39L18 -28L4 -19Z','#b9b2ab');
+     path('M-18 -39L-7 -42L0 -35L13 -42L21 -37L14 -30L0 -31L-12 -32Z','#303147');
+     line(-14,-37,-7,-35,'#fff3d3',2);line(7,-35,15,-38,'#fff3d3',2);
+     box(-2,-28,7,4,1,'#242434');
+     line(-13,-18,-6,-7,'#f2813d',4);line(10,-20,15,-9,'#f2813d',4);
+     c.rotate((1-smooth((age-19)/13))*.61);
+     box(11,-21,18,7,1,'#7f8e95');box(24,-22,6,9,1,lit?'#fff5bd':'#b2b8b9');
+     if(lit)path('M29 -22L46 -36V-7L29 -15Z','#ffeaae65');
+     if(age===46||age===47)dot(29,-18,3,'#efb45c');
+     c.restore();
+    }
+    const open=smooth((age-4)/23);
+    box(-30,-62,60*(1-open*.94),62,2,'#758482','#b5c3bb');
+    if(open<.84)dot(22-54*open,-25,2.7,'#d9c27a');
+    line(-36,0,36,0,'#b5c3bb',2);
+   });
+   hover(!e.playing?'敲一下门 · E':age<24?'咔哒。':age<106?'灯是我关的。气氛到了。':'这段别剪。',card.x-w*.15);
+ }else if(e.key==='express'||e.key==='duelist'){
   crossings.draw(e,card,hover);
  }else if(e.key==='landing'||e.key==='catch'){
   const cx=card.x+w*e.target,half=w*(e.key==='landing'?.14:.13);
@@ -3280,9 +3477,18 @@ function drawFeedEvent(){
   }else{
    const py=y-height+(height-10)*e.fall**1.4;
    line(cx,py-15,cx,py,'#4ec8ab',2);
-   box(cx-11,py-8,22,16,3,'#0a9174');
-   label('<>',cx,py,11,WHITE,'center',800,mono);
-   hover(e.warning?'漏接，再试一次':'接住碎片  '+tally,other)
+   if(f.main){
+    const [caption,face]=catMemes[e.count];
+    const top=Math.max(feedHead()+5-f.scroll,py-44);
+    box(cx-28,top,56,43,3,WHITE,'#91aca1');
+    label(face,cx,top+15,15,'#926248','center',800,mono,50);
+    label(caption,cx,top+36,10,'#26262c','center',750,sans,50);
+    hover(e.warning?'这张再接一次':'接住猫梗图  '+tally,other)
+   }else{
+    box(cx-11,py-8,22,16,3,'#0a9174');
+    label('<>',cx,py,11,WHITE,'center',800,mono);
+    hover(e.warning?'漏接，再试一次':'接住碎片  '+tally,other)
+   }
   }
  }else if(e.key==='intercept'){
   const py=y-30*k,r=Math.min(w*.32,88*k),dir=e.side;
@@ -3293,11 +3499,33 @@ function drawFeedEvent(){
   }
   hover(e.warning?'错过了，准备下一道':e.blocked?'成功拦截':(dir<0?'向左':'向右')+'迎击  '+tally);
  }else if(e.key==='train'){
-
-  const cx=clamp(player.x,54*k,W-54*k);
+  const cx=f.main?card.x:clamp(player.x,54*k,W-54*k);
   const open=1-smooth(e.age/12)+smooth((e.age-e.goal+24)/24);
   const jitter=e.warning?Math.sin(clock*1.5)*1.6:0;
-  // Two glazed sliding panels close on the platform. Retain the visible actor.
+  if(f.main){
+   const scale=Math.min(k,w/315),height=Math.min(78*scale,geometry().step*.72);
+   const width=w-8,bodyX=x+4;
+   c.save();c.beginPath();c.rect(bodyX,y-height-4,width,height+4);c.clip();
+   box(bodyX,y-height,width,height,6,'#c2d3dc','#505b69',2);
+   box(bodyX,y-height+height*.72,width,8*scale,0,'#b23b4b');
+   for(const pos of [.17,.83]){
+    const glass=w*.19;
+    box(bodyX+width*pos-glass/2,y-height*.78,glass,height*.38,3,'#283e55','#859fae');
+   }
+   const doorW=width*.32,top=y-height+7*scale;
+   box(cx-doorW/2,top,doorW,y-top,2,'#253447');
+   for(const dir of [-1,1]){
+    const xx=cx+dir*doorW*open*.38-(dir<0?doorW/2:0);
+    box(xx,top,doorW/2,y-top,2,'#dbe4e8','#647482');
+    box(xx+doorW*.10,top+height*.12,doorW*.30,height*.28,2,'#7896ac');
+   }
+   line(bodyX,y-1,bodyX+width,y-1,'#313e50',3);
+   label('末班车',bodyX+width*.17,y-height*.90,9,WHITE,'center',690);
+   c.restore();
+   hover('车门开启 '+((e.goal-e.count)/60).toFixed(1)+' s',cx);
+   box(bodyX,y,width*e.count/e.goal,3,0,feedRed);
+   c.restore();return
+  }
   at(cx+jitter,y,k,()=>{
    for(const d of [-1,1]){
     c.save();c.scale(d,1);c.translate(open*33,0);
@@ -3356,7 +3584,7 @@ function drawFeedEvent(){
    box(xx-4,y-21*k,8,22*k,2,feedRed);
    label(dir>0?'»':'«',xx+dir*13,y-15*k,22,feedRed,'center',900)
   }
-  hover(e.warning?'碰到红线　−2 秒':'避开红线  '+tally)
+  hover(e.warning?(f.main?'再跳一次':'碰到红线　−2 秒'):'避开红线  '+tally)
  }else if(e.key==='pin'){
   hover('最后一击  ↓  下劈');
   for(let j=0;j<20;j++){
@@ -3377,16 +3605,17 @@ function drawFeedRanking(f,t){
  const {right,side}=columns();
  if(!side||!f)return;
  const x=right-side,y=feedHead()+20,h=layout.floor-y-17;
- const start=chapter(f.cleared)*chapterSize;
+ const stories=storiesFor(f.main),size=f.main?4:chapterSize;
+ const start=Math.min(stories.length-size,Math.floor(f.cleared/size)*size);
  c.save();c.globalAlpha=t;
  box(x,y,side,h,10,WHITE);
  at(x+25,y+27,.83,()=>path('M0 -13Q2 -5 -6 -4L-7 -8Q-15 5 -3 11Q-6 4 0 1Q6 6 3 11Q16 5 7 -8L5 -3Q4 -10 0 -13Z',feedRed));
  label('头疼热榜',x+43,y+28,18,dark,'left',750);
- label(['末班车','追查信号','剧场现场'][start/chapterSize],right-17,y+28,13,'#80838a','right',500);
+ label(f.main?f.cleared+' / '+stories.length:['末班车','追查信号','剧场现场'][start/size],right-17,y+28,13,'#80838a','right',500);
  line(x+16,y+52,right-16,y+52,'#ebecef');
- const row=Math.min(48,(h-95)/chapterSize);
- for(let j=0;j<chapterSize;j++){
-  const story=feedStories[start+j],mid=y+55+(j+.5)*row;
+ const row=Math.min(48,(h-95)/size);
+ for(let j=0;j<size;j++){
+  const story=stories[start+j],mid=y+55+(j+.5)*row;
   const on=story.index===f.cleared+1,done=story.index<=f.cleared;
   if(rivals.rankRow(f,story,x,mid,side,row))continue;
   if(on)box(x+7,mid-row*.43,side-14,row*.86,6,'#fff1f1');
@@ -3395,7 +3624,7 @@ function drawFeedRanking(f,t){
  }
  const fy=y+h-20;
  label('本段进度',x+17,fy,12,'#757c86','left',500);
- for(let i=0;i<chapterSize;i++)box(x+85+i*(side-99)/chapterSize,fy-3,(side-99)/chapterSize-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
+ for(let i=0;i<size;i++)box(x+85+i*(side-99)/size,fy-3,(side-99)/size-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
  c.restore()
 }
 function drawFeed(){
@@ -3405,7 +3634,7 @@ function drawFeed(){
  box(0,layout.shell,W,H-layout.shell,0,'#f6f7f9');
  const col=columns();
  c.fillStyle='#dee2e8';c.beginPath();
- for(let x=col.left+7;x<col.left+col.field;x+=21){
+ if(!f?.main)for(let x=col.left+7;x<col.left+col.field;x+=21){
   for(let y=head+scroll%21;y<layout.floor;y+=21){c.moveTo(x+.8,y);c.arc(x,y,.8,0,TAU)}
  }
  c.fill();
@@ -3416,7 +3645,12 @@ function drawFeed(){
   if(top<head+6||top>layout.floor)continue;
   c.save();c.globalAlpha*=smooth((top-head-6)/23);
   const available=layout.floor-top;
-  if(available<card.h+1){
+  if(card.id==='car-link'){
+   const x=card.x-card.w/2;
+   box(x,card.y,card.w,Math.min(available,card.h),4,'#fff7e0','#d69b24',1.6);
+   label('懂车王 · 进入试驾 ↗',card.x,card.y+Math.min(22,card.h/2),14,'#5b3995','center',750,sans,card.w-12);
+  }else if(f?.main)mainNewspaper(card);
+  else if(available<card.h+1){
    const done=f&&card.index<=f.cleared;
    const x=card.x-card.w/2;
    if(available>9)box(x,card.y,card.w,available,6,'#fff');
@@ -3435,7 +3669,12 @@ function drawFeed(){
  box(0,layout.shell,W,head-layout.shell,0,WHITE);
  const y=(head+layout.shell)/2,small=W<610;
  label('今日头疼',12,y,small?18:layout.short?19:27,'#ea303b','left',900);
- if(f){
+ if(f?.main){
+  label(f.cleared+' / '+mainFeedStories.length,W-18,y,15,dark,'right',800,mono);
+  label('♥'.repeat(player.hp),W-92,y,15,feedRed,'right',650,sans);
+  box(0,head-3,W,3,0,'#ebedf1');
+  box(0,head-3,W*f.cleared/mainFeedStories.length,3,0,feedRed);
+ }else if(f){
   const seconds=f.timeLeft/60, urgent=seconds<=5,critical=seconds<=3;
   const accent=critical?'#cf1835':urgent?'#ba6105':dark;
   const timerRight=W-(small?101:143);
@@ -3475,6 +3714,11 @@ function endCard(){
  const f=level.feed,w=Math.min(W-34,380),x=(W-w)/2,y=H*.45;
  box(0,layout.shell,W,H-layout.shell,0,'#1a15214d');
  box(x,y-58,w,136,13,WHITE);
+ if(f.main){
+  label('缓存耗尽',W/2,y-25,22,dark,'center',700);
+  label('已修复 '+f.cleared+' / '+mainFeedStories.length,W/2,y+9,14,'#626a75');
+  label('点击从第 '+(f.checkpoint+1)+' 条重试',W/2,y+46,15,colorRed,'center',650);return
+ }
  label(f.timeout?'本条时间到':f.lost?'缓存耗尽':'信息流已修复',W/2,y-25,22,dark,'center',700);
  label('已完成 '+f.cleared+' / '+feedCount+'　·　剩余 '+clockText(f.timeLeft),W/2,y+9,14,'#626a75','center',500);
  label(f.lost?'点击从第 '+(f.checkpoint+1)+' 条重试 · '+clockText(cardFrames(f.checkpoint)):location.hash==='#practice'?'点击重新挑战':'点击阅读现场报道',W/2,y+46,15,colorRed,'center',650,sans,w-30)
@@ -3495,14 +3739,16 @@ function openReport(){
  else location.assign(location.protocol==='file:'?'prologue.html#hotrank':'./#hotrank');
 }
 function retryOrRead(){
- if(level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
+ if(!level.feed.main&&level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
  if(level.feed.finale!==undefined){
+  if(level.feed.main)return;
   if(clock-level.feed.finale<16)return;
   if(embedded&&lessonHost.toRank){lessonHost.finish(true);return}
  }
  if(level.feed.lost)startFeed(true,level.feed.checkpoint);else openReport();
 }
 function replay(){
+ if(level.feed?.main){startFeed(true,level.feed.checkpoint,true);return}
  if(level.feed){openReport();return;}
  if(level.stage!=='reflow')startFeed(true);
 }
@@ -3533,12 +3779,20 @@ function action(key,aimFace,aimUp=false){
  if(L.finished){retryOrRead();return}
  if(redSignal()){foulSignal();return}
  if(lockedInTrain()){L.feed.event.warning=18;return}
- if(key==='confirm'){confirmLink();return}
+ if(key==='confirm'){
+  if(feedFeature())return;
+  confirmLink();return
+ }
  if(key==='down'&&p.on&&p.on!=='floor'){
   if(L.stage==='links'||L.feed)drop();
   return
  }
  if(key==='jump'){
+  if(L.feed?.depart?.jump&&!p.on&&!p.coyote){
+   L.feed.depart.jump=false;lift(geometry().step*1.04,19);
+   tone(420,700,.09);burst(p.x,p.y,'#b088ed',8);
+   return
+  }
   if(held('down')&&p.on&&p.on!=='floor')drop();
   else p.jumpBuffer=7
  }
@@ -3573,7 +3827,7 @@ function navAction(x,y){
   else if(x>=tx+tw&&x<tx+tw*2&&unlocked)replay();
  }else if(Math.abs(y-dy)<19){
   const i=Math.round((x-layout.refreshX)/step)+2;
-  if(i===2){if(level.feed)startFeed(true);else reset()}
+  if(i===2){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
   else if(i===0&&level.feed)reset();
   else if(unlocked&&(i===1||x>=address&&x<address+aw))replay();
  }
@@ -3600,6 +3854,7 @@ listen(canvas,'pointerdown',e=>{
  if(navAction(x,y))return;
  if(level.stage==='approach'&&inRect(x,y,challengeButton())){swarmStart();return}
  if(level.finished){retryOrRead();return}
+ if(feedFeature(x,y))return;
  if(lockedInTrain()){level.feed.event.warning=18;return}
  if(layout.touch&&thumb.start(e)){canvas.setPointerCapture(e.pointerId);return}
  if(layout.touch&&y>layout.floor){action('jump');return}
@@ -3621,11 +3876,13 @@ listen(canvas,'pointermove',e=>{
  shots.point(e);
  if(thumb.move(e)||shots.move(e))return;
  const x=e.offsetX,y=e.offsetY,{tx,tw,step,h,dy,x:address,aw}=toolbar();
+
  const nav=Math.round((x-layout.refreshX)/step)+2;
  const action=y<h?((level.feed&&x>=tx&&x<tx+tw)||(unlocked&&x>=tx+tw&&x<tx+2*tw)):
    y<layout.shell?(incognito.allowed()&&inRect(x,y,incognito.button())||Math.abs(y-dy)<19&&
      (nav===2||nav===0&&level.feed||unlocked&&(nav===1||x>=address&&x<address+aw))):
-   ((level.stage==='approach'&&inRect(x,y,challengeButton()))||overLink(x,y)||level.finished);
+   ((level.stage==='approach'&&inRect(x,y,challengeButton()))||overLink(x,y)||level.finished||
+    (!!level.feed?.main&&level.feed.event?.key==='raccoon'));
  browserPointer.set(canvas,action?'link':'arrow');
 });
 let last=0,carry=0,manual=false;
@@ -3642,8 +3899,14 @@ function simulate(ms){
   }
   if(player.on!=='link1')wasOnLink=false;
   tick();carry-=dt;
-  const finale=level.feed?.finale;
+  const f=level.feed,finale=f?.finale;
+  if(embedded&&f?.depart?.ready){
+   saveMainCheckpoint(0);
+   lessonHost.finish(true);
+   return
+  }
   if(embedded&&lessonHost.toRank&&finale!==undefined&&clock-finale>=rivals.finaleFrames()){
+   if(f.main){if(!f.depart)startFeedDeparture();continue}
    lessonHost.finish(true);
    return;
   }

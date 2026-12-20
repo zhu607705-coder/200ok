@@ -8,7 +8,7 @@ const routePlay=(()=>{
     '点击「展开全文」搭桥。点两次红框上的 × 减少推荐，或用剑破墙。按住右键可连续发波，移动鼠标瞄准。红虚线预告横幅，跳过或迎面挥刀击碎。击破榜首后用二段跳抵达置顶汽车链接。',
     '试车官有两阶段。黄光出现时按 L 反击，按住可格挡，红色重击用跳跃或冲刺躲开。架势清空后靠近按 E 或再按一次 J 处决。击破第一阶段后可从尊戒 L86 继续。',
     '用输入框或快捷提问生成道路。击破回声的两条引用，再到输入框右下角打断深度思考。',
-    '三频道交错爬塔：按 Q 切换「美食 / 音乐 / 生活vlog」沿单路径攀顶，利用 ⟳ 挥刀高弹与 K 后坐力跨越深渊。挑战左侧高难支路解锁「小游戏」与「放映厅」，按 E 进入微缩三密室夺取 🔥 火花与 🔑 密钥（不可鼠标远程点机关），登顶击碎推流核心进入 Boss 战！'
+    '向左离开搜索栏，落到第一条视频。按 Q 切换频道，挥刀击中 ⟳ 弹起，空中发波借后坐力越过缺口。在左侧支路解锁小游戏和放映厅，靠近后按 E 进入。带上火花和密钥，回到塔顶挑战推流核心。'
   ];
   let lastTabs='',restoreDesk=null,pad,initialLabel='',lastStation=0;
   let visits=[],visit=-1;
@@ -25,7 +25,7 @@ const routePlay=(()=>{
     hud.querySelectorAll('[data-run=forward]').forEach(btn=>btn.disabled=visit>=visits.length-1);
     const address=$('.news-address .site-url');
     address.textContent=loading?(offline?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.example'):
-      g.echo?'doujie.example/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
+      g.echo||g.number===3&&g.coupon?'doujie.example/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
     hud.classList.toggle('unplugged',offline);
     $('nav').innerHTML=Array.from({length:reached},(_,i)=>{
       if(closed.has(i+1))return '';
@@ -69,7 +69,7 @@ const routePlay=(()=>{
       const sy=Math.min(sx*1.38,(H-top-bottom-143)/516);
       return {compactDesk:true,rot:false,w:W,h:H,top,bottom,sx,sy,x:0,y:H-bottom-143-516*sy};
     }
-    const rot=portraits()&&isTouch(), w=rot?H:W,h=rot?W:H;
+    const rot=portraits()&&isTouch()&&!game?.coupon, w=rot?H:W,h=rot?W:H;
     const top=game?.echo?.standalone?0:h>=525?88:60;
     const bottom=isTouch()?(game?.echo?64:20):0;
     if(stream&&game?.phase==='boss'){
@@ -165,7 +165,7 @@ const routePlay=(()=>{
         case 'forward':if(visit+1<visits.length)start(visits[++visit],false,true);break;
         case 'pause':if(!ended)pause(!paused);break;
         case 'help':if(!ended)pause(!paused||!help,true);break;
-        case 'restart':start(game.number);break;
+        case 'restart':start(game.number,false,false,game.number===3&&game.coupon?{coupon:game.coupon.model}:false);break;
         case 'continue':advance();break;
         case 'station':{
           const target=Number(button.dataset.station);
@@ -187,8 +187,9 @@ const routePlay=(()=>{
   }
   function start(n,liveBoss=false,traversing=false,drivePreview=false,course=''){
     if(![1,2,3,4].includes(n))return;
+    const couponModel=n===3&&drivePreview?.coupon;
     const routeKeys=['toutiao','dongchedi','doubao','douyin'];
-    const ride=n===3?game?.drive:null;
+    const ride=n===3?(game?.drive||game?.couponRide):null;
     if(!drivePreview&&!ride?.preview&&typeof openedLevels!=='undefined')openedLevels.unlock(routeKeys[n-1]);
     if(!game){
       if(typeof newsLevel!=='undefined')newsLevel.hideSearch();
@@ -204,7 +205,7 @@ const routePlay=(()=>{
     }
     if(!hud)createHud();
     stream?.destroy();stream=null;typing=false;
-    stopInput();releaseAll();game?.drive?.destroy();game?.leave();media.sync(false);
+    stopInput();releaseAll();game?.drive?.destroy();game?.coupon?.destroy();game?.leave();media.sync(false);
     hud.hidden=false;$('.run-modal').hidden=true;
     paused=help=ended=false;carry=0;
     const retry=game?.number===2&&game.trial?.checkpoint===2&&!game.drive;
@@ -214,13 +215,18 @@ const routePlay=(()=>{
     const road={marshal,preview:!!drivePreview&&drivePreview!=='saloon',
       checkpoint:course==='saloon'||drivePreview==='saloon'||retry?2:1,track:course==='track'};
     const liveFactory=['#classiclive','#liveboss'].includes(location.hash)?createClassicLive:createLive;
-    game=n===1?createToutiao(media.image):n===4?liveFactory(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
-    game.bladeEffects=createRouteEffects(game);
-    if(ride){
-      game.takeLog?.(ride.record);
-      if(ride.ready&&!ride.finished)game.arrival=ride;
+    if(couponModel){
+      const coupon=createCouponDesk(hud,couponModel,()=>start(3));
+      game={number:3,phase:'ready',coupon,couponRide:ride,release:coupon.release,act:coupon.act,leave(){}};
+    }else{
+      game=n===1?createToutiao(media.image):n===4?liveFactory(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
+      game.bladeEffects=createRouteEffects(game);
     }
-    if(drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='saloon');
+    if(ride&&!couponModel){
+      game.takeLog?.(ride.record);
+      if(!ride.coupon&&ride.ready&&!ride.finished)game.arrival=ride;
+    }
+    if(n===2&&drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='saloon',drivePreview==='coupon');
     if(game.echo)game.echo.bind(pointer,action=>{
       if(action==='reload')start(3);
       if(action==='back')leave();
@@ -246,14 +252,21 @@ const routePlay=(()=>{
     stream?.destroy();stream=null;typing=false;
     if(initialLabel)canvas.setAttribute('aria-label',initialLabel);
     else canvas.removeAttribute('aria-label');
-    game.drive?.destroy();game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
+    game.drive?.destroy();game.coupon?.destroy();game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
     releaseAll();draw();
     if(back)restoreDesk?.();restoreDesk=null;
   }
   function stopInput(){pad?.reset();orbit=null;pointers.clear();game?.release()}
-  function beginDrive(preview=false,short=false,luxury=false){
+  function beginCouponSelection(){
+    stopInput();
+    const ride=game.drive;
+    ride.cruise();
+    game.coupon=showCouponSelection(hud,{model:ride.record.car},model=>start(3,false,false,{coupon:model}));
+    resizeHud();render();
+  }
+  function beginDrive(preview=false,short=false,luxury=false,coupon=!!game.escort){
     stopInput();canvas.style.cursor='';
-    game.drive=createDriveOutro(game,hud,{next:()=>start(3),short,luxury},preview);
+    game.drive=createDriveOutro(game,hud,{next:coupon?beginCouponSelection:()=>start(3),short,luxury,coupon},preview);
   }
   function pause(on,controls=false){
     stopInput();paused=on;help=on&&controls;
@@ -271,7 +284,7 @@ const routePlay=(()=>{
     $('.run-modal small').textContent=String(id).padStart(2,'0')+'   ·     '+routeDomains[id-1];
     $('.run-modal h2').textContent=ended?(won?names[id-1]+' · 连接成功':'连接中断'):help?'操作方式':'已暂停';
     const guide=game.sendGift?'切换短视频收集火花和密钥。收藏星可以存档，暂停键让弹幕定格成跳板。进入直播间后，用点赞和礼物击破核心。':descriptions[id-1];
-    $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${game.escort?'挥刀切车、拼刀并反推参数条。下砸三次制动踏板，在 404 节点打断删片。下砸发布卡把原片发回车友圈，再向右进入试驾过场。':descriptions[id-1]}</p>
+    $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${game.escort?'挥刀切车、拼刀并反推参数条。下砸三次制动踏板，在 404 节点打断删片。下砸发布卡把原片发回车友圈，再向右进入试驾过场。':guide}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>横斩或空中斩，迎击时可弹反</dd>
       <dt>W + J</dt><dd>向上挑斩</dd>
@@ -282,7 +295,9 @@ const routePlay=(()=>{
       if(id===1)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
       $('.run-copy dl').innerHTML='<dt>左侧摇杆</dt><dd>左右移动，向上推配合挥剑上挑</dd><dt>右侧大剑</dt><dd>挥剑攻击</dd><dt>上箭头 / 倒剑</dt><dd>跳跃 / 下劈</dd><dt>双箭头 / 弧光</dt><dd>冲刺 / 发射剑波</dd>'+([1,4].includes(id)?'<dt>十字</dt><dd>消耗缓存回血</dd>':'');
     }
-    if(game.trial&&isTouch()){
+    if(game.coupon){
+      $('.run-copy').textContent=id===2?'划选试驾车型，选择「问问豆姐」。':'左右移动，空格跳跃。空中再跳一次，或贴墙蹬跳。S 下穿平台。';
+    }else if(game.trial&&isTouch()){
       $('.run-copy p').textContent=descriptions[1].replace('按 L','点盾牌').replace('按 E 或再按一次 J','点大剑或「处决」');
     }
     $('[data-run=continue]').textContent=ended?(won?'下一站':game.trial?.checkpoint===2?'从尊戒继续':'重新挑战'):'继续';
@@ -291,6 +306,12 @@ const routePlay=(()=>{
     const g=game;if(!g)return;
     ensureRoom();
     const v=screen();
+    if(g.coupon&&!g.drive){
+      c.clearRect(0,0,canvas.width,canvas.height);
+      $('.run-touch').hidden=true;
+      g.coupon.layout(v.top);g.coupon.render?.();tabs(g);
+      return;
+    }
     if(g.arrival&&(g.phase!=='ready'||g.echo.editing()))g.arrival=null;
     const hidePad=!game.touch||paused||ended||typing||!!g.drive||!!g.arrival||!!g.trial?.cinematic||!!game.echo?.editing()||g.phase==='transfer';
     if($('.run-touch').hidden!==hidePad)$('.run-touch').hidden=hidePad;
@@ -308,7 +329,9 @@ const routePlay=(()=>{
     c.translate(v.x,v.y);c.scale(v.sx,v.sy);
     c.beginPath();c.rect(0,0,1280,660);c.clip();
     if(g.drive){
-      g.drive.layout(v,paused);g.drive.draw();c.restore();return;
+      g.drive.layout(v,paused);g.drive.draw();c.restore();
+      if(g.coupon)g.coupon.layout(v,g.drive.status(),paused);
+      return;
     }
     if(g.shake>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
       c.translate(Math.sin(g.t*104)*g.shake*18,Math.sin(g.t*130)*g.shake*14);
@@ -326,6 +349,17 @@ const routePlay=(()=>{
   }
   function update(seconds){
     if(!game)return;
+    if(game.coupon){
+      if(!paused){
+        carry+=seconds;
+        while(carry>=1/60-1e-10){
+          if(game.drive)game.drive.tick();
+          else game.coupon.tick(1/60);
+          carry-=1/60;
+        }
+      }
+      render();return;
+    }
     if(!paused&&!ended&&!typing&&!game.echo?.editing()){
       carry+=seconds;
       while(carry>=1/60-1e-10){
@@ -336,7 +370,10 @@ const routePlay=(()=>{
           game.drive.tick();carry-=1/60;
           if(game.drive.ready){
             const remaining=carry;
-            start(3);carry=remaining;
+            const coupon=game.drive.coupon;
+            game.drive.next();
+            if(coupon)return;
+            carry=remaining;
           }
           continue;
         }
@@ -363,7 +400,7 @@ const routePlay=(()=>{
   function pointer(ev,combatOnly=false){
     if(!game)return;
     ev.preventDefault();ev.stopImmediatePropagation();
-    if(game.drive)return;
+    if(game.drive||game.coupon)return;
     const point=game.echo?local(ev.clientX,ev.clientY):local(ev.offsetX,ev.offsetY);
     const onCar=game.orbit&&(!game.trial||game.trial.canOrbit)&&point.x>=332&&point.x<=936&&point.y>101&&point.y<294;
     if(orbit?.id===ev.pointerId){
@@ -402,13 +439,26 @@ const routePlay=(()=>{
   function keyboard(ev){
     if(!game)return;
     if(ev.target.closest?.('.stream-room')||game.echo?.editing())return;
+    if(game.coupon){
+      if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+      if(ev.code==='Escape'&&ev.type==='keydown'&&!ev.repeat){
+        pause(!paused);ev.preventDefault();ev.stopImmediatePropagation();return;
+      }
+      if(game.coupon.phase!=='maze')return;
+      if(ev.target.matches('button')&&['Space','Enter'].includes(ev.code))return;
+      const key=bindings[ev.code];
+      if(!['left','right','jump','down'].includes(key))return;
+      ev.preventDefault();ev.stopImmediatePropagation();
+      if(!paused&&!ev.repeat)game.coupon.act(key,ev.type==='keydown');
+      return;
+    }
     if(game.drive&&!paused&&!ev.altKey&&!ev.ctrlKey&&!ev.metaKey){
       if(ev.target.closest?.('button')&&['Enter','Space'].includes(ev.code))return;
       if(!['KeyP','KeyH','KeyF','KeyR'].includes(ev.code)){
         if(ev.code==='Tab')return;
         ev.preventDefault();ev.stopImmediatePropagation();
         if(ev.type!=='keydown'||ev.repeat)return;
-        if(ev.code==='Enter'||ev.code==='Space'){enableAudio();start(3)}
+        if(ev.code==='Enter'||ev.code==='Space'){enableAudio();game.drive.next()}
         if(ev.code==='Escape')leave();
         return;
       }
@@ -466,6 +516,7 @@ const routePlay=(()=>{
   document.addEventListener('visibilitychange',()=>{if(game&&document.hidden){stopInput();media.sync(false);if(!ended&&!['rest','transfer'].includes(game.phase))pause(true)}});
   function info(){
     const v=screen(),g=game;
+    if(g.coupon)return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.coupon.phase,viewport:v,coupon:g.coupon.status(),outro:g.drive?.status()};
     const actor=a=>({pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
     if(g.number===4)return {tower:!!g.tower,mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
@@ -477,6 +528,7 @@ const routePlay=(()=>{
     const hash=location.hash.slice(1);
     const key=hash==='s800'?'saloon':hash==='s800drive'?'saloondrive':hash;
     if(key==='hotrank')start(1);
+    else if(key==='coupon')start(2,false,false,'coupon');
     else if(key==='driveout')start(2,false,false,true);
     else if(key==='saloondrive')start(2,false,false,'saloon');
     else if(key==='todoubao')start(2,false,false,'short');

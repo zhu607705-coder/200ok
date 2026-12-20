@@ -3,14 +3,14 @@
 const lessonRun=(()=>{
  const homeTitle=document.title;
  const lessonHost={
-   active:false,toRank:false,
+   active:false,toRank:false,main:false,
    finish(rank=false){
      if(!lessonHost.active)return;
      clearInput();
      lessonHost.active=false;
      document.title=homeTitle;canvas.style.cursor='';
      restoreHostCanvas();
-     if(rank)routePlay.start(1);
+     if(rank)routePlay.start(lessonHost.main?2:1);
      else newsLevel.enter();
    }
  };
@@ -19,6 +19,7 @@ const lessonRun=(()=>{
    releaseAll();
    newsLevel.hideSearch();
    lessonHost.toRank=quick==='main'||quick==='#finalhit'||!fromLink;
+   lessonHost.main=quick==='main'||(!fromLink&&location.hash!=='#tutorial');
    lessonHost.active=true;canvas.style.cursor='';
    canvas.focus({preventScroll:true});
    carry=last=0;
@@ -30,7 +31,11 @@ const lessonRun=(()=>{
      }
      audio=hostSound();
      if(rivals.preview[quick])rivals.spawn(rivals.preview[quick]);
-     else if(quick==='waterfall'||quick==='main')startFeed();
+     else if(quick==='main'){
+       const checkpoint=loadMainCheckpoint();
+       startFeed(checkpoint>0,checkpoint,true);
+     }
+     else if(quick==='waterfall')startFeed();
      else if(quick&&unlocked)startFeed(true);
      else confirmLink(true);
    }

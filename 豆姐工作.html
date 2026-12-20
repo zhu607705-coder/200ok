@@ -1559,21 +1559,22 @@ const siteUI = (() => {
     register,
     // Lend the real workspace to the encounter. Keep its form, data and event
     // handlers intact, then restore the same node to its original window.
-    borrowWorkbench(){
+    borrowWorkbench(forCoupon=false){
       if(!root)chrome();
       mount('doubao');
       const page=pages.doubao.el, parent=page.parentElement;
       const hidden=page.hidden;
       const scrolls=[...page.querySelectorAll('.db-side,.db-messages,.db-skills,.db-content')].map(el=>[el,el.scrollTop,el.scrollLeft]);
       const port=document.createElement('div');
-      port.className='echo-port';
-      root.classList.add('echo-open');
+      const mode=forCoupon?'coupon-work-open':'echo-open';
+      port.className=forCoupon?'coupon-work-port':'echo-port';
+      root.classList.add(mode);
       root.hidden=false;
       page.hidden=false;
       root.append(port);port.append(page);
-      return {port,page,ico,restore(){
+      return {port,page,ico,openConversation:pages.doubao.view.openConversation,restore(){
         parent.append(page);page.hidden=hidden;port.remove();
-        root.classList.remove('echo-open');root.hidden=true;
+        root.classList.remove(mode);root.hidden=true;
         for(const [el,y,x] of scrolls){el.scrollTop=y;el.scrollLeft=x}
       }};
     },
@@ -1915,7 +1916,9 @@ siteUI.register(
       messages.hidden = !task;
       $('.db-work header strong').textContent = task?.title || '';
       messages.replaceChildren();
-      if (task && !task.clip) {
+      if (task?.conversation) {
+        messages.append(task.conversation);
+      } else if (task && !task.clip) {
         for (const note of task.notes) {
           const bubble = document.createElement('p');
           bubble.textContent = note;
@@ -2155,8 +2158,9 @@ siteUI.register(
       const title = (skill ? text.replace(skill[1], '').trim() || skill[0] : text)
         .split('\n')[0]
         .slice(0, 30);
-      const task = current || { title, notes: [], body: '' };
-      if (current && recent.includes(current)) recent.splice(recent.indexOf(current), 1);
+      // Story conversations stay intact when the player starts a writing task.
+      const task = current && !current.conversation ? current : { title, notes: [], body: '' };
+      if (recent.includes(task)) recent.splice(recent.indexOf(task), 1);
       recent.unshift(task);
       task.notes.push(note);
       task.local = true;
@@ -2190,6 +2194,22 @@ siteUI.register(
     showRecent();
     return {
       newsChat,
+      openConversation(title, conversation) {
+        const previous = current, query = find.value, wasHidden = find.hidden;
+        const task = { title, conversation, notes: [], body: '' };
+        recent.unshift(task);
+        find.value = '';
+        find.hidden = true;
+        selectTask(task);
+        return () => {
+          const index = recent.indexOf(task);
+          if (index >= 0) recent.splice(index, 1);
+          find.value = query;
+          find.hidden = wasHidden;
+          selectTask(previous);
+          drafts.delete(task);
+        };
+      },
       visible(on) {
         menu.hidden = true;
         if (on) resizeInput();
@@ -4169,6 +4189,160 @@ body>canvas.echo-ink{position:fixed;inset:0;z-index:9;pointer-events:none}
 #sites .echo-port .ec-write[aria-pressed=true]{color:#444;background:#f1f2f4}
 #sites .echo-port .db-send[data-kind=locked]{opacity:.4;pointer-events:none}
 #sites .echo-port [data-composer=locked] .db-tools button:not(.db-send){opacity:.6;pointer-events:none}
+
+</style>
+<style>
+.coupon-panel {
+  position:absolute;
+  inset:var(--chrome) 0 0;
+  pointer-events:auto;
+  overflow:auto;
+  background:#f5f7fb;
+  color:#202438;
+  --coupon-ink:#4558bc;
+  --coupon-border:#dce2f0;
+}
+.coupon-showroom {position:absolute;pointer-events:none;z-index:2}
+.coupon-thought {
+  position:absolute;margin:0;padding:11px 14px;border-radius:10px;
+  color:#1d2b35;background:#fff9ec;box-shadow:0 5px 18px #131a3950;
+  font-size:clamp(13px,1.3vw,17px);font-weight:650;line-height:1.42;
+  animation:coupon-thought-in .42s ease-out both;
+}
+.coupon-thought::after {
+  position:absolute;top:calc(100% - 1px);left:calc(var(--tail) - 7px);content:"";
+  border:7px solid transparent;border-top:9px solid #fff9ec;
+}
+@keyframes coupon-thought-in {
+  from {opacity:0;transform:translateY(16px) scale(.98)}
+  to {opacity:1;transform:translateY(0) scale(1)}
+}
+.coupon-car {
+  position:absolute;left:clamp(12px,4%,50px);bottom:clamp(15px,8%,55px);
+  width:min(320px,calc(100% - 24px));padding:10px 13px;
+  color:#fffdf4;background:#192539;box-shadow:0 8px 24px #0d102741;
+  border:1px solid #7d8797;border-radius:7px;pointer-events:auto;
+}
+.coupon-portrait .coupon-car {left:0;bottom:auto;top:calc(100% + 12px);width:100%}
+.coupon-selection {position:relative}
+.coupon-model {
+  font-size:clamp(16px,1.9vw,24px);font-weight:750;margin:0;
+  width:fit-content;max-width:100%;padding:4px 8px;
+  line-height:1.24;cursor:text;user-select:text;-webkit-user-select:text;
+  border:1px dashed #f3c468;border-radius:4px;
+}
+.coupon-model.selected {background:#d8eee7;color:#193c38;border:1px solid #9bcdbe}
+.coupon-model::selection {background:#afd9c9;color:#153e37}
+.coupon-tools {
+  position:absolute;left:-3px;bottom:calc(100% + 10px);
+  display:flex;align-items:center;padding:4px;
+  color:#26343b;background:#fffffd;box-shadow:0 5px 24px #10182d70;
+  border:1px solid #dedfd7;border-radius:10px;
+}
+.coupon-tools::after {
+  position:absolute;content:"";top:100%;left:22px;
+  border:5px solid transparent;border-top-color:#fffffd;
+}
+#run-hud .coupon-tools button {min-height:34px;border-radius:6px;padding:3px 10px;font-weight:620}
+#run-hud .coupon-tools button:hover {background:#edf5f1}
+#run-hud .coupon-tools [data-ask] {color:#125650}
+#run-hud .coupon-tools [data-ask] span {font-size:22px;line-height:0;transform:translateY(4px)}
+#run-hud .coupon-tools [data-copy] {color:#4b575c;border-left:1px solid #ebeee9;border-radius:0 6px 6px 0}
+.coupon-selection-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:6px}
+.coupon-selection-actions small,.coupon-unlock {color:#c4d0df;font-size:11px}
+.coupon-unlock {display:block;margin-top:5px}
+#run-hud .coupon-showroom [data-select-mobile] {display:none}
+@media (prefers-reduced-motion:reduce) {
+  .coupon-thought {animation:none}
+}
+.coupon-tag {color:var(--coupon-ink);font-size:13px;font-weight:750;letter-spacing:.06em;margin:0}
+.coupon-desk {background:transparent;pointer-events:none;overflow:visible}
+#sites.coupon-work-open {display:block;background:#fafafa}
+#sites.coupon-work-open>:not(.coupon-work-port) {display:none!important}
+.coupon-work-port {position:absolute;inset:88px 0 0;container:site / size}
+.coupon-work-port .site-page.doubao {position:relative;width:100%;height:100%}
+.coupon-work-port.coupon-side-collapsed .db-side {display:none}
+.coupon-work-port.coupon-guest .db-skills,
+.coupon-work-port.coupon-guest .db-hero .db-followups,
+.coupon-work-port.coupon-guest .db-file,
+.coupon-work-port.coupon-guest .db-case-entry,
+.coupon-work-port.coupon-guest .db-compose [data-tool],
+.coupon-work-port.coupon-guest .db-compose [data-action=attach],
+.coupon-work-port.coupon-guest .db-messages>:not(.coupon-conversation) {display:none!important}
+.coupon-work-port.coupon-guest .db-tools .db-send {margin-left:auto}
+.coupon-thread-quote {width:max-content;max-width:100%;padding:5px 10px;border-radius:7px;background:#f0f2fe;color:#38416f;font-size:13px;overflow-wrap:anywhere}
+.coupon-thread-quote {margin-left:auto}
+.coupon-answer {white-space:pre-line;line-height:1.8;padding:3px 0 10px;overflow-wrap:anywhere}
+.coupon-arrival {width:78px;height:84px;float:right;margin:0 0 5px 8px;transform-origin:50% 90%;animation:coupon-arrival .38s ease-out}
+@keyframes coupon-arrival {from {transform:scale(.36)} to {transform:scale(1)}}
+.coupon-reply button {color:#5059ac;font-weight:700;padding:8px 0}
+.coupon-auth {
+  position:absolute;inset:0;display:grid;grid-template-rows:35px minmax(0,1fr);
+  background:white;overflow:auto;pointer-events:auto;color:#23243a
+}
+.coupon-modal {
+  position:absolute;inset:0;display:grid;overflow:auto;pointer-events:auto;
+  background:linear-gradient(115deg,#27365755,#50447650);backdrop-filter:blur(2px)
+}
+.coupon-login {position:relative}
+#run-hud [data-close-auth] {position:absolute;top:8px;right:8px;width:32px;height:32px;color:#66697c;font-size:22px}
+.coupon-work-port .coupon-thinking {align-items:center;gap:4px;color:#737584}
+.coupon-thinking img {margin-right:7px}
+.coupon-thinking i {width:4px;height:4px;border-radius:50%;background:currentColor;animation:coupon-dot 1.2s infinite}
+.coupon-thinking i:nth-last-child(2) {animation-delay:.15s}
+.coupon-thinking i:last-child {animation-delay:.3s}
+@keyframes coupon-dot {50% {opacity:.16;transform:translateY(-2px)}}
+.coupon-work-port [data-resume] {margin-top:24px;color:#4558bc;padding:10px 14px;border-radius:12px;background:#eff2ff}
+.coupon-window-bar {display:flex;align-items:center;gap:9px;padding-left:12px;color:#f3f4f8;background:#1a1b23}
+.coupon-window-bar img {border-radius:50%}
+.coupon-window-bar span {flex:1;font-size:13px}
+.coupon-loader {display:grid;place-items:center}
+.coupon-loader img {border-radius:50%;animation:coupon-loader 1s ease-in-out infinite alternate}
+@keyframes coupon-loader {from{transform:scale(.91);opacity:.75}to{transform:scale(1);opacity:1}}
+.coupon-login {
+  align-self:center;justify-self:center;display:grid;grid-template-columns:59% 41%;
+  padding:clamp(24px,4vh,44px) 0;margin:14px 0;width:min(840px,calc(100% - 32px));
+  color:#171922;background:#fff;border-radius:17px;box-shadow:0 16px 50px #30395f24;overflow:hidden
+}
+.coupon-code-side {display:grid;justify-items:center;gap:20px}
+.coupon-code-side h2 {width:82%;margin:0;font-size:18px;text-align:center;border-bottom:1px solid #eee}
+.coupon-code-side h2::after {content:"";display:block;margin:15px auto -1px;width:50%;height:3px;background:#fe3855}
+#run-hud .coupon-code {position:relative;border:1px solid #eee;border-radius:12px;padding:15px;background:white}
+.coupon-code canvas {display:block;width:clamp(130px,26vw,204px);height:auto;aspect-ratio:1;image-rendering:pixelated}
+.coupon-code img {position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:24%;height:auto;aspect-ratio:1;border-radius:24%;border:3px solid white;background:#16161e}
+.coupon-scan-tip {color:#878a95;font-size:15px}
+.coupon-scan-tip b {color:#fe3855;font-weight:400}
+#run-hud .coupon-code-side [data-scan] {color:#262733;padding:8px 19px;border:1px solid #ddd;border-radius:24px;font-size:14px}
+.coupon-login-copy {border-left:1px solid #eee;padding:36px 12px 20px clamp(16px,3.6vw,42px)}
+.coupon-login-brand {display:flex;align-items:center;gap:8px;color:#888c96;font-size:clamp(13px,1.65vw,17px)}
+.coupon-login-brand strong {color:#171922}
+.coupon-login-brand img {border:1px solid #eee;border-radius:6px}
+.coupon-login-copy ul {padding-left:30px;font-size:clamp(15px,2vw,20px)}
+.coupon-login-copy li {margin-top:18px;padding-left:6px}
+.coupon-login-copy li::marker {color:#b2b2b6}
+.coupon-login-copy li span {display:block;color:#90939e;font-size:.88em;margin-top:6px}
+.coupon-maze {position:absolute;inset:0;overflow:hidden;background:#ecf0fa;pointer-events:auto}
+.coupon-field {display:block;width:100%;height:100%}
+.coupon-maze-bar {position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;background:#fffffff0;border:1px solid #d4dcf0;color:#283464}
+.coupon-maze-bar span {flex:1;font-size:13px}
+#run-hud .coupon-maze-bar button {padding:3px 8px;border:1px solid #cfd7ee}
+.coupon-touch {display:none}
+.coupon-visually-hidden {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media (max-width:620px) {
+ .coupon-login {grid-template-columns:1fr}
+ .coupon-login-copy {border-left:0;border-top:1px solid #eee;margin:14px 20px 0;padding:12px 0 0}
+ .coupon-login-copy li {margin-top:7px}
+ .coupon-code-side {gap:12px}
+ .coupon-maze-bar span {display:none}
+ .coupon-code canvas {width:126px}
+}
+@media (pointer:coarse) {
+ #run-hud .coupon-showroom [data-select-mobile] {display:flex;padding:4px 8px;color:#fff;border:1px solid #9fb8af}
+ .coupon-touch {display:flex;gap:12px;position:absolute;bottom:16px;left:15px;right:15px;pointer-events:none}
+ #run-hud .coupon-touch button {pointer-events:auto;background:#e8f3eef0;border:1px solid #668d80;border-radius:8px;width:54px;height:49px;font-size:24px}
+ #run-hud .coupon-touch [data-maze-key=jump] {margin-left:auto}
+}
+@media (prefers-reduced-motion:reduce) {.coupon-loader img,.coupon-arrival,.coupon-thinking i {animation:none}}
 
 </style>
 <style>
@@ -11410,11 +11584,12 @@ return {init,step,render,select};
     else a.hitPose=null;
     cursorV13.step(a);
   }
-  function draw(a,dark){
+  function drawOn(ctx,a,dark){
     lightInk=dark;
     const sc=a.scale??(a.y<85?.62:.8);
-    cursorV13.render(c,a,1,false,sc);
+    cursorV13.render(ctx,a,1,false,sc);
   }
+  function draw(a,dark){drawOn(c,a,dark)}
   function drawGhost(a,dark,alpha=.35){
     lightInk=dark;
     const sc=a.scale??(a.y<85?.65:.8);
@@ -11422,7 +11597,7 @@ return {init,step,render,select};
     cursorV13.render(c,a,1,true,sc);
     c.restore();
   }
-  return {step,draw,drawGhost,init:cursorV13.init,
+  return {step,draw,drawOn,drawGhost,init:cursorV13.init,
     frame(a){const clip=cursorV13.select(a);return {pose:clip.name,frame:clip.index}}};
 })();
 
@@ -12903,7 +13078,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   const heading=luxury?-1:1;
   if(luxury)carFleet.preloadSaloon();
   const avatar=new Image();avatar.src=siteUI.asset('moli.svg');
-  const end=4.52,revealEnd=5.36,land=1.46,tau=2*Math.PI;
+  const end=actions.coupon?2.60:4.52,revealEnd=actions.coupon?3.02:5.36,land=1.46,tau=2*Math.PI;
   const step=(t,a,b)=>clamp((t-a)/(b-a),0,1);
   const ease=u=>u*u*(3-2*u);
   const fade=(t,a,b)=>ease(step(t,a,b));
@@ -12916,7 +13091,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     car:luxury?carFleet.saloon.model:carFleet.sport.model};
   const rider={id:1,x:from.x,y:from.y,px:from.x,py:from.y,face:from.face,vx:0,vy:0,
     on:'takeoff',burst:0,hurt:0,land:0,brake:0,stun:0,slash:0,castPose:0};
-  let time=0,carX=0,width=0,road=0,travel=0,lastLayout='',portrait=false;
+  let time=0,carX=0,width=0,road=0,travel=0,lastLayout='',portrait=false,cruising=false;
   let seed=528;
   const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   const bits=Array.from({length:46},(_,i)=>({
@@ -12929,7 +13104,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   ui.className='drive-actions';
   ui.setAttribute('role','group');
   ui.setAttribute('aria-label','懂车王试驾完成');
-  ui.innerHTML=`<span class="drive-sr" role="status">试驾完成，即将进入豆姐工作。按空格或回车跳过。</span>
+  ui.innerHTML=`<span class="drive-sr" role="status">${actions.coupon?'试驾完成。按空格或回车查看车型。':'试驾完成，即将进入豆姐工作。按空格或回车跳过。'}</span>
     <button type="button" data-drive="skip">跳过动画 <svg viewBox="0 0 20 20"><path d="M4 4l8 6-8 6ZM15 4v12"/></svg></button>`;
   hud.append(ui);
   ui.querySelector('[data-drive=skip]').addEventListener('click',e=>{
@@ -12937,7 +13112,7 @@ function createDriveOutro(g,hud,actions,demo=false){
   });
   function layout(v,paused){
     const h=660*v.sy,w=1280*v.sx;
-    ui.hidden=paused;
+    ui.hidden=paused||cruising;
     const key=[v.x,v.y,w,h].join('/');
     if(key===lastLayout)return;
     lastLayout=key;
@@ -13119,19 +13294,19 @@ function createDriveOutro(g,hud,actions,demo=false){
   }
 
   function updatePose(reset=false){
-    const t=time;
+    const t=cruising?Math.min(time,end+.42):time;
     const slow=fade(t,2.95,4.65);
     const arrival=step(t,.38,land);
     carX=613-heading*1050*(1-arrival)**1.65+246*fade(t,1.18,3.91);
     width=581+108*fade(t,.56,2.32)-79*slow;
     // Integrate forward speed. It eases into the final tracking shot rather
     // than teleporting either the wheels or the scenery on the last frame.
-    const motion=Math.max(0,t-.37);
+    const motion=Math.max(0,(cruising?end:t)-.37);
     const u=clamp(motion,0,1.3),v=clamp(motion-2.6,0,1.7);
     travel=heading*(290*u+530*u*u+1668*Math.max(0,motion-1.3)-430*v*v-1462*Math.max(0,motion-4.3));
-    road=500+10*fade(t,1.1,2.15)+1.2*Math.sin(t*9)*(1-slow*.6);
-    const roof=width*carFleet.driveRoof(luxury);
-    const landingX=carX-width*.045,landingY=road-roof;
+    if(cruising)travel+=heading*1668*Math.max(0,time-end);
+    road=500+10*fade(t,1.1,2.15)+1.2*Math.sin(time*9)*(1-slow*.6);
+    const landingX=carX-width*.045,landingY=road-width*carFleet.driveRoof(luxury);
     const a=step(t,.28,land);
     // Ballistic displacement above the moving landing point. Keep the
     // launch visible even when the finishing blow came from the top bar.
@@ -13150,14 +13325,14 @@ function createDriveOutro(g,hud,actions,demo=false){
     rider.land=t>=land?Math.max(0,8-(t-land)*60):0;
     rider.slashDur=.33;
     rider.slashStyle='slash2';
-    rider.slash=t>=2.56?Math.max(0,2.89-t):0;
+    rider.slash=!actions.coupon&&t>=2.56?Math.max(0,2.89-t):0;
     if(reset)arenaRig.init(rider);
     if(rider.cloth&&t>land)for(let i=1;i<rider.cloth.length;i++){
       const u=i/(rider.cloth.length-1);
       rider.cloth[i].vx-=heading*u*(28+18*Math.cos(t*11));
       rider.cloth[i].vy-=u*(17+14*Math.sin(t*8));
     }
-    arenaRig.step(rider,g.t+t);
+    arenaRig.step(rider,g.t+time);
   }
   function drawRider(){
     const flight=step(time,.28,land);
@@ -13284,7 +13459,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     if(time<1.03)finishBlow();
     else {city();driveCar()}
     drawRider();
-    twinClick();report();
+    if(!actions.coupon){twinClick();report()}
     if(time>=.9){
       const bars=fade(time,.9,1.4);
       const vignette=gradient(c,0,660,[[0,'#000a2066'],[.23,'#020b1900'],[.68,'#020b1900'],[1,'#000412c2']]);
@@ -13328,25 +13503,560 @@ function createDriveOutro(g,hud,actions,demo=false){
     const prev=time;
     time+=1/60;
     updatePose();
+    if(cruising)return;
     const crossed=at=>prev<at&&time>=at;
     if(crossed(.29))tone(211,845,.16);
     if(crossed(.54))tone(70,268,.56);
     if(crossed(1.25))tone(126,444,.44);
     if(crossed(land))tone(155,42,.14);
-    if(crossed(2.64)||crossed(2.64+echoDelay)){tone(1100,430,.04);tone(490,230,.061,.014)}
+    if(!actions.coupon&&(crossed(2.64)||crossed(2.64+echoDelay))){tone(1100,430,.04);tone(490,230,.061,.014)}
     if(crossed(3.7))tone(620,831,.23);
     if(crossed(3.94))tone(831,1246,.27);
     if(crossed(end+.21))tone(439,879,.22);
   }
   time=reduced?revealEnd:actions.short?3.74:0;
   updatePose(true);
-  return {record,layout,tick,draw,reveal,preview:demo,
+  return {record,layout,tick,draw,reveal,preview:demo,coupon:actions.coupon,next:actions.next,
+    cruise(){
+      cruising=true;time=Math.max(time,end);updatePose();
+      ui.hidden=true;
+    },
     destroy(){ui.remove()},
     get ready(){return time>=end},
     get finished(){return time>=revealEnd},
     status(){return {time:+time.toFixed(3),preview:demo,paint,car:record.car,delay:record.interval,
-      shot:time>=end?'reveal':time>=3.3?'report':time<.39?'impact':time<land?'jump':time<2.64?'drive':'echo',
+      travel,shot:cruising?'cruise':time>=end?'reveal':time>=3.3?'report':time<.39?'impact':time<land?'jump':time<2.64?'drive':'echo',
       x:rider.x,y:rider.y,on:rider.on,carX}}
+  };
+}
+
+</script>
+<script>
+'use strict';
+
+function createScanMaze(canvas){
+  const ctx=canvas.getContext('2d');
+  const cell=44,n=41,width=n*cell,height=width,start={x:12*cell,y:height};
+  const radius=10,body=24,gravity=1360,jumpSpeed=520;
+  // Coordinates are corridor centerlines. Each passage spans two modules.
+  const paths=[
+    [[12,41],[12,37],[18,37],[18,31],[26,31],[26,26],[20,26],[20,20],[25,20],[25,12],[29,12],[29,0]],
+    [[12,37],[9,37],[9,24],[15,24],[15,20],[20,20]],
+    [[15,20],[11,20],[11,11],[20,11],[20,5],[29,5]],
+    [[26,31],[35,31],[35,19],[30,19],[30,22]],
+    [[35,26],[30,26]],
+    [[18,31],[14,31],[14,28]],
+    [[18,37],[23,37],[23,35]],
+    [[9,28],[4,28],[4,22],[6,22]],
+    [[11,16],[4,16],[4,11],[6,11]],
+    [[20,11],[20,15],[16,15]],
+    [[20,5],[13,5],[13,2]],
+    [[25,15],[35,15],[35,11]],
+    [[35,31],[35,37],[29,37],[29,35]]
+  ];
+  const open=new Uint8Array(n*n),blocks=[],platforms=[],trail=new Set(),seen=new Set();
+  const clear=(x,y)=>x>=0&&x<n&&y>=0&&y<n&&open[y*n+x];
+  for(const path of paths)for(let i=1;i<path.length;i++){
+    const [x,y]=path[i-1],[u,v]=path[i];
+    for(let a=Math.min(x,u)-1;a<=Math.max(x,u);a++)
+      for(let b=Math.min(y,v)-1;b<=Math.max(y,v);b++)
+        if(b>=0&&b<n)open[b*n+a]=1;
+  }
+  // Merge solid modules in each row. The texture and collisions share the same mask.
+  for(let y=0;y<n;y++)for(let x=0;x<n;){
+    if(clear(x,y)){x++;continue}
+    const first=x++;
+    while(x<n&&!clear(x,y))x++;
+    blocks.push({x:first*cell,y:y*cell,w:(x-first)*cell,h:cell});
+  }
+  blocks.push({x:0,y:height,w:width,h:cell},{x:0,y:-cell,w:width,h:cell});
+  // One-way ledges at corridor mouths. Long climbs require alternating wall jumps.
+  const shelves={12:[38],18:[32],26:[27],20:[21,6,12],25:[16,13],29:[6,1],
+    9:[29,25,34],15:[21],11:[17,12],35:[32,27,20],4:[23],14:[29],
+    23:[36],13:[3],30:[20]};
+  for(const [col,rows] of Object.entries(shelves))for(const row of rows){
+    const x=Number(col);
+    if(clear(x,row)&&clear(x-1,row))platforms.push({x:(x-1)*cell,y:row*cell,w:2*cell});
+  }
+  let saved=false;
+  function explore(){
+    const x=Math.floor(p.x/cell),y=Math.floor((p.y-12)/cell);
+    for(let j=y-3;j<=y+3;j++)for(let i=x-4;i<=x+4;i++)
+      if(clear(i,j))seen.add(j*n+i);
+    if(clear(x,y))trail.add(y*n+x);
+  }
+  function reset(){
+    release();wall=lastWall=lock=0;airJump=1;
+    const x=saved?20*cell:start.x,y=saved?21*cell:start.y;
+    Object.assign(p,{x,y,px:x,py:y,vx:0,vy:0,on:'floor'});
+    viewX=x;viewY=y-80;explore();
+  }
+  const keys=new Set();
+  const p={id:1,...start,px:start.x,py:start.y,vx:0,vy:0,face:1,on:'floor',
+    burst:0,hurt:0,land:0,brake:0,stun:0,slash:0,castPose:0};
+  let wall=0,lastWall=0,lock=0,airJump=1,done=false,time=0,viewX=start.x,viewY=start.y-100;
+  let doubleJumps=0,wallJumps=0;
+  const branches=new Set();
+  arenaRig.init(p);
+  arenaRig.step(p,0);
+
+  function wallsAt(){
+    for(const block of blocks){
+      if(p.y-3<=block.y||p.y-body+3>=block.y+block.h)continue;
+      if(Math.abs(p.x+radius-block.x)<2)return 1;
+      if(Math.abs(p.x-radius-block.x-block.w)<2)return -1;
+    }
+    return 0;
+  }
+  function jump(){
+    if(done)return;
+    if(p.on){p.on=null;p.vy=-jumpSpeed;p.y-=1;return}
+    if(wall&&wall!==lastWall){
+      lastWall=wall;
+      p.vx=-wall*340;p.vy=-525;p.face=-wall;lock=.2;wallJumps++;
+      tone(270,610,.09);
+    }else if(airJump){
+      airJump--;doubleJumps++;p.vy=-jumpSpeed;
+      tone(380,730,.07);
+    }
+  }
+  function act(action,active=true){
+    if(action==='down'&&active&&p.on&&platforms.some(b=>b.y===p.y&&p.x-radius>=b.x&&p.x+radius<=b.x+b.w)){
+      p.y+=2;p.on=null;p.vy=95;return;
+    }
+    if(action==='jump'){if(active)jump();return}
+    if(action!=='left'&&action!=='right')return;
+    if(active)keys.add(action);else keys.delete(action);
+  }
+  function release(){keys.clear()}
+  function tick(dt){
+    if(done)return;
+    p.px=p.x;p.py=p.y;
+    time+=dt;
+    const axis=Number(keys.has('right'))-Number(keys.has('left'));
+    lock=Math.max(0,lock-dt);
+    if(!lock){
+      const target=axis*287;
+      p.vx+=clamp(target-p.vx,-2060*dt,2060*dt);
+      if(axis)p.face=axis;
+    }
+    let x=p.x+p.vx*dt;
+    for(const b of blocks){
+      if(p.y<=b.y+.1||p.y-body>=b.y+b.h)continue;
+      if(p.vx>0&&p.x+radius<=b.x+.01&&x+radius>b.x){x=b.x-radius;p.vx=0}
+      if(p.vx<0&&p.x-radius>=b.x+b.w-.01&&x-radius<b.x+b.w){x=b.x+b.w+radius;p.vx=0}
+    }
+    p.x=x;
+    wall=wallsAt();
+    p.vy=Math.min(p.vy+gravity*dt,wall&&axis===wall?102:670);
+    let y=p.y+p.vy*dt,floor=null;
+    for(const b of blocks){
+      if(p.x+radius<=b.x||p.x-radius>=b.x+b.w)continue;
+      if(p.vy>=0&&p.y<=b.y+.01&&y>=b.y){y=b.y;floor=b}
+      if(p.vy<0&&p.y-body>=b.y+b.h-.01&&y-body<b.y+b.h){y=b.y+b.h+body;p.vy=0}
+    }
+    for(const b of platforms){
+      if(p.vy>=0&&p.x+radius>b.x&&p.x-radius<b.x+b.w&&p.y<=b.y&&y>=b.y){y=b.y;floor=b}
+    }
+    if(floor){p.vy=0;p.on='floor';lastWall=0;airJump=1}
+    else p.on=null;
+    p.y=y;
+    wall=wallsAt();
+    explore();
+    if(p.x<10*cell)branches.add('left');
+    if(p.x>25*cell)branches.add('right');
+    if(!saved&&Math.abs(p.x-20*cell)<cell&&Math.abs(p.y-21*cell)<cell){
+      saved=true;tone(530,810,.15);
+    }
+    if(p.y<=cell&&Math.abs(p.x-29*cell)<cell){
+      done=true;release();tone(525,985,.24);
+    }
+    arenaRig.step(p,time);
+  }
+
+  explore();
+  const ink='#121922',mint='#16ba97';
+  const texture=document.createElement('canvas');
+  texture.width=texture.height=width;
+  const art=texture.getContext('2d');
+  art.fillStyle='#fff';art.fillRect(0,0,width,height);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    if(clear(x,y))continue;
+    const edge=clear(x-1,y)||clear(x+1,y)||clear(x,y-1)||clear(x,y+1);
+    art.fillStyle=!edge&&(x*37+y*53+x*y*7)%23<11?'#36424e':ink;
+    art.fillRect(x*cell,y*cell,cell,cell);
+  }
+  for(const [x,y] of [[1,1],[33,1],[1,33]])for(let i=0;i<3;i++){
+    art.fillStyle=i===1?'white':ink;
+    art.fillRect((x+i)*cell,(y+i)*cell,(7-i*2)*cell,(7-i*2)*cell);
+  }
+  function preview(target){
+    const c=target.getContext('2d'),s=target.width/n;
+    c.fillStyle='#fff';c.fillRect(0,0,target.width,target.height);
+    c.fillStyle='#070707';
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      if(!clear(x,y)&&(x*37+y*53+x*y*7)%23>=9)c.fillRect(x*s,y*s,s,s);
+    }
+    for(const [x,y] of [[1,1],[33,1],[1,33]])for(let i=-1;i<3;i++){
+      c.fillStyle=i%2?'white':'black';
+      c.fillRect((x+i)*s,(y+i)*s,(7-i*2)*s,(7-i*2)*s);
+    }
+  }
+  function minimap(w,h){
+    const touch=matchMedia('(pointer:coarse)').matches;
+    const size=Math.min(172,w*.26,h*.27),u=size/n;
+    ctx.save();ctx.translate(18,h-size-(touch?90:18));
+    ctx.fillStyle='#0d1424ed';ctx.strokeStyle='#ffffff80';ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(-7,-7,size+14,size+14,9);ctx.fill();ctx.stroke();
+    for(const cells of [seen,trail]){
+      ctx.fillStyle=cells===trail?'#67dfca':'#8994a5';
+      for(const k of cells)ctx.fillRect(k%n*u,Math.floor(k/n)*u,u+.35,u+.35);
+    }
+    function dot(x,y,r,color){
+      ctx.beginPath();ctx.arc(x*u,y*u,r,0,Math.PI*2);
+      ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#111827';ctx.stroke();
+    }
+    dot(29,1,3.5,'#6bfdb7');
+    if(saved)dot(20,20,4,'#ffe790');
+    dot(p.x/cell,(p.y-12)/cell,5+Math.sin(time*5), '#ff6049');
+    ctx.restore();
+  }
+  function draw(reveal=1){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const close=Math.min(w/338,h/335),wide=Math.min(w,h)/(width+90);
+    const scale=wide+(close-wide)*reveal;
+    const targetX=clamp(p.x,w*.5/close-50,width-w*.5/close+50);
+    const targetY=clamp(p.y-44,h*.5/close-92,height-h*.5/close+130);
+    viewX+=(targetX-viewX)*.18;viewY+=(targetY-viewY)*.18;
+    const x=width*.5+(viewX-width*.5)*reveal;
+    const y=height*.5+(viewY-height*.5)*reveal;
+    ctx.fillStyle=done?'#ecfdf7':ink;ctx.fillRect(0,0,w,h);
+    ctx.save();ctx.translate(w/2-x*scale,h/2-y*scale);ctx.scale(scale,scale);
+    ctx.drawImage(texture,0,0);
+    for(const b of platforms){
+      ctx.fillStyle='#178b83';ctx.fillRect(b.x,b.y,b.w,3);
+      ctx.fillStyle='#7fcdbe';
+      for(let i=3;i<b.w;i+=9)ctx.fillRect(b.x+i,b.y+4,4,2);
+    }
+    ctx.fillStyle='#aedcd3';
+    for(const k of trail){
+      const a=k%n,b=Math.floor(k/n);
+      if(!clear(a,b+1))ctx.fillRect((a+.5)*cell,(b+1)*cell-4,6,3);
+    }
+    ctx.textAlign='center';ctx.font='bold 13px "Microsoft YaHei",sans-serif';
+    ctx.fillStyle='#087464';ctx.fillText('确认登录',29*cell,24);
+    ctx.fillText('入口',start.x,height-61);
+    ctx.fillStyle=saved?'#058c77':'#5e6896';
+    ctx.fillText(saved?'已存档':'存档点',20*cell,21*cell-58);
+    if(wall){ctx.fillStyle=mint;ctx.fillRect(p.x+wall*radius-1,p.y-20,3,18)}
+    const size=.49+.37*(1-reveal);
+    ctx.translate(p.x,p.y);ctx.scale(size,size);ctx.translate(-p.x,-p.y);
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.fillStyle='#fa553e';ctx.beginPath();
+    ctx.moveTo(-8,-84);ctx.lineTo(8,-84);ctx.lineTo(0,-75);ctx.fill();
+    ctx.restore();
+    arenaRig.drawOn(ctx,p,false);ctx.restore();
+    if(reveal>.98&&!done)minimap(w,h);
+    if(done&&reveal<.4){
+      ctx.fillStyle='#079974';ctx.beginPath();ctx.arc(w/2,h/2,54,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='white';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();
+      ctx.moveTo(w/2-23,h/2);ctx.lineTo(w/2-6,h/2+17);ctx.lineTo(w/2+25,h/2-16);ctx.stroke();
+    }
+  }
+  function drawArrival(target){
+    const arrival=target.getContext('2d');
+    arrival.clearRect(0,0,target.width,target.height);
+    arrival.save();arrival.translate(target.width/2-p.x,target.height-9-p.y);
+    arenaRig.drawOn(arrival,p,false);
+    arrival.restore();
+  }
+  return {act,reset,get saved(){return saved},release,tick,draw,preview,drawArrival,get done(){return done},
+    status(){return {saved,visited:trail.size,x:p.x,y:p.y,vx:p.vx,vy:p.vy,ground:!!p.on,wall,lastWall,airJump,doubleJumps,wallJumps,branches:[...branches],done}}
+  };
+}
+
+</script>
+<script>
+'use strict';
+
+const couponQuestion='豆姐，这辆车有优惠券吗？';
+
+function showCouponSelection(hud,{model},ask){
+  const sheet=document.createElement('section');
+  sheet.className='coupon-showroom';
+  sheet.setAttribute('aria-label','试驾后的车型划选');
+  sheet.innerHTML=`<p class="coupon-thought">试驾结束了，问问豆姐这辆车有没有优惠券。</p>
+    <section class="coupon-car">
+      <div class="coupon-selection">
+        <div class="coupon-tools" role="group" aria-label="车型划词工具" hidden>
+          <button type="button" data-ask><span aria-hidden="true">“</span>问问豆姐</button>
+          <button type="button" data-copy>复制车型</button>
+        </div>
+        <h1 tabindex="0" class="coupon-model"></h1>
+      </div>
+      <div class="coupon-selection-actions">
+        <small data-select-hint aria-live="polite">拖动鼠标，选中车型</small>
+        <button type="button" data-select-mobile>选择车型</button>
+      </div>
+      <small class="coupon-unlock">已解锁蹬墙跳</small>
+    </section>`;
+  const title=sheet.querySelector('.coupon-model'),button=sheet.querySelector('[data-ask]');
+  const tools=sheet.querySelector('.coupon-tools'),copy=sheet.querySelector('[data-copy]');
+  const hint=sheet.querySelector('[data-select-hint]'),touchSelect=sheet.querySelector('[data-select-mobile]');
+  const thought=sheet.querySelector('.coupon-thought');
+  title.textContent=model;
+  let selected=false,frame='';
+  const select=()=>{
+    selected=true;
+    title.classList.add('selected');
+    hint.textContent='已选中车型';
+    touchSelect.hidden=true;
+    tools.hidden=false;
+  };
+  function onSelection(){
+    const selection=window.getSelection();
+    if(selection?.toString().trim()&&title.contains(selection.anchorNode)&&title.contains(selection.focusNode))select();
+  }
+  document.addEventListener('selectionchange',onSelection);
+  title.addEventListener('keydown',ev=>{
+    if(ev.key==='Enter'){ev.preventDefault();select();button.focus()}
+  });
+  touchSelect.addEventListener('click',select);
+  tools.addEventListener('pointerdown',ev=>{if(ev.pointerType==='mouse')ev.preventDefault()});
+  button.addEventListener('click',()=>{window.getSelection()?.removeAllRanges();ask(model)});
+  copy.addEventListener('click',async()=>{
+    try{
+      await navigator.clipboard.writeText(model);
+      hint.textContent='已复制车型';
+    }catch{hint.textContent='请按 Ctrl + C 复制选中的车型'}
+  });
+  hud.append(sheet);
+  return {model,layout(v,ride,paused){
+    sheet.hidden=paused;
+    if(paused)return;
+    const w=1280*v.sx,h=660*v.sy;
+    const key=[v.x,v.y,w,h].join('/');
+    if(key!==frame){
+      frame=key;
+      sheet.style.cssText=`left:${v.x}px;top:${v.y}px;width:${w}px;height:${h}px`;
+      sheet.classList.toggle('coupon-portrait',!v.rot&&v.w<580&&v.h>v.w);
+    }
+    const width=Math.min(274,w-16),anchor=ride.x*v.sx;
+    const x=clamp(anchor-width*.28,8,w-width-8);
+    const y=Math.max(8,ride.y*v.sy-95*v.sy-62);
+    thought.style.cssText=`width:${width}px;left:${x}px;top:${y}px;--tail:${clamp(anchor-x,14,width-14)}px`;
+  },release(){},act(){},
+    get phase(){return 'select'},
+    status(){return {phase:'select',model,selected}},
+    destroy(){document.removeEventListener('selectionchange',onSelection);sheet.remove()}
+  };
+}
+
+function createCouponDesk(hud,model,next){
+  const {port,page,openConversation,restore}=siteUI.borrowWorkbench(true);
+  port.classList.add('coupon-guest');
+  const get=sel=>page.querySelector(sel);
+  const form=get('.db-compose'),input=form.querySelector('textarea');
+  const hero=get('.db-hero'),messages=get('.db-messages'),title=get('.db-work header strong');
+  // Keep the workbench's task list and draft intact outside this guest session.
+  const history=get('.db-recent'),guestHistory=history.cloneNode(false);
+  history.replaceWith(guestHistory);
+  get('.db-side').scrollTop=0;
+  const saved={draft:input.value,placeholder:input.placeholder,inert:form.inert,
+    selection:[input.selectionStart,input.selectionEnd],inputScroll:input.scrollTop,
+    title:title.textContent,hero:hero.hidden,messages:messages.hidden,form:form.hidden};
+  input.value='';input.placeholder='发消息或使用 / 选择技能';
+  form.inert=true;form.hidden=false;hero.hidden=true;messages.hidden=false;
+  title.textContent='试驾咨询';
+  const avatar=siteUI.asset('moli.svg');
+  const conversation=document.createElement('div');
+  conversation.className='coupon-conversation';
+  conversation.innerHTML=`<div class="coupon-thread-quote"></div>
+    <p class="coupon-sent"></p>
+    <div class="db-reply coupon-thinking" role="status">
+      <img src="${avatar}" alt="豆姐" width="32" height="32">
+      <span>正在思考</span><i></i><i></i><i></i>
+    </div>
+    <button type="button" data-resume hidden>登录后继续回答</button>
+    <article class="db-reply coupon-reply" hidden>
+      <img src="${avatar}" width="32" height="32" alt="豆姐">
+      <div>
+        <canvas class="coupon-arrival" width="78" height="84" aria-label="角色恢复原来的大小"></canvas>
+        <div class="coupon-answer" aria-live="polite"></div>
+        <button type="button" data-next>追踪第二次点击 →</button>
+      </div>
+    </article>`;
+  conversation.firstElementChild.textContent=model;
+  messages.append(conversation);
+  const sheet=document.createElement('section');
+  sheet.className='coupon-panel coupon-desk';
+  sheet.innerHTML=`<section class="coupon-auth" aria-label="正在加载豆姐">
+      <div class="coupon-window-bar">
+        <img src="${avatar}" alt="" width="18" height="18">
+        <span>豆姐助手 · 试驾咨询</span>
+      </div>
+      <div class="coupon-loader" role="status">
+        <img src="${avatar}" alt="" width="70" height="70">
+        <span class="coupon-visually-hidden">正在加载</span>
+      </div>
+    </section>
+    <section class="coupon-modal" role="dialog" aria-modal="true" aria-label="游戏内扫码登录" hidden>
+      <div class="coupon-login">
+        <button type="button" data-close-auth aria-label="关闭登录窗口">×</button>
+        <div class="coupon-code-side">
+          <h2>扫码迷宫</h2>
+          <button type="button" class="coupon-code" aria-label="进入二维码迷宫">
+            <canvas width="328" height="328"></canvas>
+            <img width="50" height="50" src="${siteUI.asset('douyin.ico')}" alt="">
+          </button>
+          <div class="coupon-scan-tip">游戏内模拟，无需手机扫码</div>
+          <button type="button" data-scan>进入扫码区</button>
+        </div>
+        <div class="coupon-login-copy">
+          <div class="coupon-login-brand"><img src="${avatar}" alt="" width="28" height="28"><span><strong>豆姐</strong>请求验证试驾记录</span></div>
+          <ul><li>核对车型<span>本次试驾</span></li><li>走到顶部确认，不读取账号信息</li></ul>
+        </div>
+      </div>
+    </section>
+    <section class="coupon-maze" data-screen="maze" aria-label="扫码迷宫" hidden>
+      <canvas class="coupon-field" tabindex="-1" aria-label="从入口出发，探索迷宫，跳到顶部确认处"></canvas>
+      <div class="coupon-maze-bar">
+        <strong>扫码验证</strong><span>A / D 移动 · 空格二段跳 · 贴墙再跳 · S 下穿</span>
+        <button type="button" data-reset>回入口</button>
+      </div>
+      <div class="coupon-touch" role="group" aria-label="迷宫触屏操作">
+        <button type="button" data-maze-key="left" aria-label="向左">←</button>
+        <button type="button" data-maze-key="right" aria-label="向右">→</button>
+        <button type="button" data-maze-key="down" aria-label="下穿">↓</button>
+        <button type="button" data-maze-key="jump" aria-label="跳跃">↑</button>
+      </div>
+    </section>`;
+  const $=sel=>sheet.querySelector(sel);
+  const question=conversation.querySelector('.coupon-sent'),reply=conversation.querySelector('.coupon-reply');
+  const auth=$('.coupon-auth'),login=$('.coupon-modal'),mazePanel=$('.coupon-maze');
+
+  const answer=reply.querySelector('.coupon-answer');
+  const response='你刚才试驾的是'+model+'。我手里没有这款车的优惠券，没法直接发给你。\n\n要不问问试驾门店：「这款车现在有什么优惠？能和置换补贴一起用吗？」让他们把条件和落地价一起写清楚，比较起来更方便。';
+  let closeConversation=null;
+  function endGuest(){
+    events.abort();conversation.remove();guestHistory.replaceWith(history);
+    port.classList.remove('coupon-guest','coupon-side-collapsed');
+    input.value=saved.draft;input.placeholder=saved.placeholder;form.inert=saved.inert;
+    input.setSelectionRange(...saved.selection);input.scrollTop=saved.inputScroll;
+    title.textContent=saved.title;hero.hidden=saved.hero;messages.hidden=saved.messages;form.hidden=saved.form;
+  }
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let phase='loading',elapsed=0,maze=createScanMaze($('.coupon-field'));
+  let checkpoint=false,reveal=0,scanEdges=null;
+  const go=value=>{phase=value;elapsed=0};
+  const thinking=get('.coupon-thinking'),resume=get('[data-resume]');
+  function showLogin(){
+    go('login');
+    port.inert=true;login.hidden=false;
+    maze.preview($('.coupon-code canvas'));
+    $('.coupon-code').focus({preventScroll:true});
+  }
+  const events=new AbortController();
+  page.addEventListener('click',ev=>{
+    const button=ev.target.closest('button');
+    if(!button||conversation.contains(button))return;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    if(button.dataset.action==='sidebar')port.classList.toggle('coupon-side-collapsed');
+  },{capture:true,signal:events.signal});
+  resume.addEventListener('click',showLogin);
+  $('[data-close-auth]').addEventListener('click',()=>{
+    if(phase!=='login')return;
+    go('pending');
+    port.inert=false;login.hidden=true;resume.hidden=false;resume.focus();
+  });
+  port.inert=true;
+  function scan(){
+    if(phase!=='login')return;
+    const panel=sheet.getBoundingClientRect(),code=$('.coupon-code canvas').getBoundingClientRect();
+    scanEdges=[code.top-panel.top,panel.right-code.right,panel.bottom-code.bottom,code.left-panel.left];
+    mazePanel.hidden=false;
+    if(reduced)login.hidden=true;
+    else clipScan(1);
+    reveal=reduced?1:0;
+    go('shrinking');
+    $('.coupon-field').focus({preventScroll:true});
+  }
+  function clipScan(amount){
+    mazePanel.style.clipPath=amount>0?`inset(${scanEdges.map(edge=>edge*amount+'px').join(' ')})`:'';
+  }
+  $('[data-scan]').addEventListener('click',scan);
+  $('.coupon-code').addEventListener('click',scan);
+  reply.querySelector('[data-next]').addEventListener('click',next);
+  $('[data-reset]').addEventListener('click',()=>{
+    if(phase!=='maze')return;
+    maze.reset();
+    $('.coupon-field').focus({preventScroll:true});
+  });
+  for(const button of sheet.querySelectorAll('[data-maze-key]')){
+    const key=button.dataset.mazeKey;
+    button.addEventListener('pointerdown',ev=>{
+      ev.preventDefault();button.setPointerCapture(ev.pointerId);act(key,true);
+    });
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,()=>act(key,false));
+  }
+  function act(key,active=true){
+    if(phase==='maze'||!active)maze.act(key,active);
+  }
+  function tick(dt){
+    elapsed+=dt;
+    if(phase==='loading'&&elapsed>=.95){
+      auth.hidden=true;port.inert=false;
+      question.textContent=couponQuestion;
+
+      messages.scrollTop=0;
+      go('thinking');
+    }else if(phase==='thinking'&&elapsed>=3){
+      thinking.hidden=true;
+      showLogin();
+    }else if(phase==='shrinking'){
+      const u=clamp(elapsed/.72,0,1);
+      reveal=reduced?1:u*u*(3-2*u);
+      if(!reduced)clipScan(1-reveal);
+      if(u===1){login.hidden=true;go('maze')}
+    }else if(phase==='maze'){
+      maze.tick(dt);
+      if(maze.saved&&!checkpoint){checkpoint=true;$('[data-reset]').textContent='回存档点'}
+      if(maze.done)go('restoring');
+    }else if(phase==='restoring'){
+      const u=clamp(elapsed/1.28,0,1);
+      const zoom=Math.min(1,u*1.5);
+      reveal=reduced?0:1-zoom*zoom*(3-2*zoom);
+      if(u===1){
+        mazePanel.hidden=true;port.inert=false;resume.hidden=true;reply.hidden=false;go('done');
+        endGuest();
+        closeConversation=openConversation(model+' 优惠咨询',conversation);
+        maze.drawArrival(reply.querySelector('.coupon-arrival'));
+        answer.textContent=response;
+        messages.scrollTop=0;
+      }
+    }
+  }
+  function render(){
+    if(!mazePanel.hidden)maze.draw(reveal);
+  }
+  hud.append(sheet);
+  return {model,layout(top){sheet.style.top=port.style.top=top+'px'},act,tick,render,
+    get phase(){return phase},
+    release(){maze.release()},
+    status(){return {phase,model,question:question.textContent||null,reveal,maze:maze.status()}},
+    destroy(){
+      maze.release();sheet.remove();
+      if(closeConversation)closeConversation();
+      else endGuest();
+      restore();
+    }
   };
 }
 
@@ -17391,7 +18101,7 @@ function drawFighters(g){
     const invisible=a.inv>.2&&Math.floor(a.inv*16)%2===1;
     c.save();
     const sc=a.scale?a.scale/.8:1;
-    const bright=g.dark&&a.y>100;
+    const bright=g.dark&&(g.tower||a.y>100);
     const tint=c.createRadialGradient(x,y-31*sc,2,x,y-31*sc,48*sc);
     tint.addColorStop(0,bright?'#071025e8':'#ffffffeb');tint.addColorStop(1,bright?'#07102500':'#ffffff00');
     dot(x,y-31*sc,48*sc,tint);
@@ -19392,6 +20102,13 @@ function createClassicLive(image,prior=null) {
 <script>
 'use strict';
 
+const towerTabs=['全部','公开课','游戏','二次元','音乐','影视','美食','知识','小剧场','生活vlog','体育','旅行','亲子','动物','三农','汽车','美妆穿搭'].map((label,i,all)=>{
+  const theme=({美食:'food',音乐:'beat',生活vlog:'chat'})[label];
+  const width=label.length*13+4;
+  const x=138+all.slice(0,i).reduce((sum,t)=>sum+t.length*13+23,0);
+  return {label,theme,x,width};
+});
+
 function makeLiveSkin() {
   const pink='#fe2c55', mint='#25f4ee', blue='#3b82f6', bg='#161823', white='#fff';
   const muted='#acafbf', rail='#1e202e', stroke='#3a3f58', tau=2*Math.PI;
@@ -19401,65 +20118,14 @@ function makeLiveSkin() {
     beat:{num:2,name:'低空飞行现场',caption:'把夜色点燃，下一拍一起跳！   #篝火派对  #电子音乐',music:'失重节拍',stats:['16.4万','1352','3.2万','9577']},
     chat:{num:3,name:'越过天台',caption:'翻过这道墙，能看到整座城市。   #街头跑酷  #夜行',music:'楼顶追风',stats:['12.8万','2591','2.6万','7521']}
   };
-  const navGroups=[
-    [
-      ['精选','M12 2C7 2 4 6 4 11C4 16 7 20 12 20C17 20 20 16 20 11C20 6 17 2 12 2ZM9 10A1.2 1.2 0 1 0 9 10.1M15 10A1.2 1.2 0 1 0 15 10.1M9 14Q12 16.5 15 14'],
-      ['推荐','M11 2Q12 11 21 12Q12 13 11 22Q10 13 1 12Q10 11 11 2ZM19 1V7M16 4H22'],
-      ['AI抖音','M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5Z']
-    ],
-    [
-      ['关注','M14 8A4.5 4.5 0 1 1 5 8A4.5 4.5 0 1 1 14 8M2 21Q2 15 9.5 15Q17 15 17 21M19 6V14M15 10H23'],
-      ['朋友','M6 8A4 4 0 1 0 14 8A4 4 0 1 0 6 8M2 21Q2 14 10 14Q18 14 18 21M16 4Q23 8 16 12M18 14Q23 15 23 20'],
-      ['我的','M7 8A5 5 0 1 0 17 8A5 5 0 1 0 7 8M3 22Q3 15 12 15Q21 15 21 22Z']
-    ],
-    [
-      ['直播','M5 4H19Q22 4 22 7V17Q22 20 19 20H5Q2 20 2 17V7Q2 4 5 4ZM8 10V14M12 7V17M16 10V14'],
-      ['放映厅','M3 8H21V20H3ZM3 8L2 4L20 1L21 5ZM9 12L14 15L9 18Z'],
-      ['短剧','M5 2H19Q21 2 21 4V20Q21 22 19 22H5Q3 22 3 20V4Q3 2 5 2ZM9 8L16 12L9 16Z'],
-      ['小游戏','M6 8H18Q22 8 22 12V15Q22 19 18 19H15L13 16H11L9 19H6Q2 19 2 15V12Q2 8 6 8ZM8 11V15M6 13H10M16 12H16.1M18 14H18.1']
-    ]
-  ];
-  const categoryTabs=['全部','公开课','游戏','二次元','音乐','影视','美食','知识','小剧场','生活vlog','体育','旅行','亲子','动物','三农','汽车','美妆穿搭'];
   const headerTools=[
-    ['充钻石','M6 4H18L22 9L12 21L2 9ZM2 9H22M12 4L8 9L12 21L16 9Z',false],
-    ['客户端','M3 5H21V16H3ZM8 20H16M12 16V20',true],
+    ['道具','M6 4H18L22 9L12 21L2 9ZM2 9H22M12 4L8 9L12 21L16 9Z',false],
+    ['设备','M3 5H21V16H3ZM8 20H16M12 16V20',true],
     ['壁纸','M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5Z',false],
     ['通知','M18 8A6 6 0 0 0 6 8C6 15 3 17 3 17H21S18 15 18 8M10 20A2 2 0 0 0 14 20',false],
     ['消息','M22 2L11 13M22 2L15 22L11 13L2 9Z',false],
     ['投稿','M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM12 8V16M8 12H16',false],
   ];
-  const feedCards={
-    food:[
-      ['深夜一碗热油拌面，香到隔壁敲门 #深夜食堂','@小栗的深夜厨房 · 2小时前','3.5万','07:18','#283c3c','#49312a'],
-      ['凌晨两点街头炭火烧烤，一口沦陷 #美食探店','@夜宵研究所 · 1天前','12.3万','11:42','#3a2926','#1f2b38'],
-      ['手工拉面教学：劲道爽滑的秘诀全在这 #厨房','@面点老张 · 3天前','8.0万','04:08','#2a3833','#3d2f24'],
-      ['还原动漫里的黄金炒饭，粒粒分明！ #料理','@次元食客 · 5天前','24.1万','06:39','#3b3120','#22283a'],
-      ['冰室限定甜品：零下十度锁鲜秘密 #甜品','@冰镇小馆 · 10月5日','5.1万','09:55','#1c3545','#24293b'],
-      ['一锅浓郁豚骨汤底熬制全记录 #日式拉面','@雨夜拉面屋 · 11月10日','19.2万','14:29','#382b23','#242736'],
-      ['挑战50元做一桌高颜值宵夜大餐 #生活vlog','@厨房小能手 · 12月7日','6.4万','08:15','#29333d','#362930'],
-      ['为什么老店的辣椒油这么香？秘方揭晓','@川味实验室 · 昨天','31.8万','05:14','#3d2124','#232535']
-    ],
-    beat:[
-      ['百大DJ现场：失重节拍点燃整座夜空 #电音','@低空飞行现场 · 刚刚','78.1万','07:24','#2c1738','#42162d'],
-      ['合成器即兴演奏：赛博霓虹下的律动 #音乐','@霓虹音轨 · 2天前','16.4万','04:29','#1b1d3f','#3a183b'],
-      ['黑胶唱片里藏着的80年代城市夜景 #CityPop','@午夜唱片行 · 4天前','9.8万','06:12','#261a3b','#1b2a40'],
-      ['超燃踩点混剪：一秒进入高能节奏 #踩点','@节拍制造机 · 6天前','326.3万','01:08','#3c1630','#1e1d3b'],
-      ['电子鼓手挑战200BPM极限手速！ #乐器','@鼓点实验室 · 10月12日','14.2万','03:45','#221c3d','#3c1b2c'],
-      ['灯光舞美全纪实：万人电音节幕后 #现场','@舞台视觉 · 11月2日','5.3万','12:18','#1b263d','#32193c'],
-      ['用浏览器音效做一首赛博朋克舞曲 #创意','@代码音乐人 · 3天前','42.6万','05:50','#1a2c38','#2e1b3b'],
-      ['耳机警告！3D环绕低音炮测试曲 #无损音乐','@声场玩家 · 昨天','21.5万','04:14','#281938','#1d2236']
-    ],
-    chat:[
-      ['第一视角越过天台：夜幕下的城市跑酷 #极限','@越过天台 · 3小时前','12.8万','04:18','#1d2240','#34244a'],
-      ['城市霓虹摄影：如何拍出赛博电影感 #vlog','@夜行摄影师 · 1天前','19.2万','08:42','#1c2a3e','#2f2345'],
-      ['从屋顶俯瞰凌晨三点的跨海大桥 #城市夜景','@高空视角 · 2天前','8.6万','03:25','#212542','#2c1f3d'],
-      ['街头滑板少女：雨后广场的丝滑连招 #街头','@滑板日记 · 5天前','45.2万','02:56','#262240','#1f3042'],
-      ['独立开发者的一天：用代码复刻整个互联网','@像素建筑师 · 10月5日','28.4万','11:30','#1b2538','#282442'],
-      ['天台音响改造计划：把客厅搬上楼顶 #生活','@楼顶追风 · 11月18日','7.9万','09:12','#292142','#1f293c'],
-      ['城市探索指南：藏在写字楼顶的秘密花园','@城市漫游 · 12月1日','15.6万','06:48','#1f2c3d','#312440'],
-      ['极限挑战：一口气跑完城市最高观景台！','@极速光标 · 昨天','53.1万','05:33','#241f3f','#1d2d3d']
-    ]
-  };
   const heart='M12 21C9 18 1 13 1 7.9C1 1.2 8.1 .3 12 5C15.9 .3 23 1.2 23 7.9C23 13 15 18 12 21Z';
   const star='M12 1L15.4 8.1L23 9.4L17.5 15L18.8 23L12 19.2L5.2 23L6.5 15L1 9.4L8.6 8.1Z';
   const music='M10 1H15Q15 6 21 7V12Q17 12 15 10V16A7 7 0 1 1 8 9V14A2.5 2.5 0 1 0 10 16Z';
@@ -19736,7 +20402,6 @@ function makeLiveSkin() {
     icon('search',781,80,14.5,white,2);
     left('搜索',796,80,13,white,600);
 
-    // 3. Top-Right Authentic Douyin PC Utility Icons (充钻石 / 客户端[NEW] / 壁纸 / 通知 / 消息 / 投稿)
     headerTools.forEach(([name,d,isNew],i)=>{
       const cx=892+i*48;
       glyph(d,cx,71,14.5,'#c9ccd8',false,1.6);
@@ -19747,55 +20412,27 @@ function makeLiveSkin() {
       }
     });
 
-    // 4. Far-Right Authentic Red "登录" Pill Button
     box(1184,63,78,33,10,pink);
     glyph('M12 8A3.5 3.5 0 1 0 12 15A3.5 3.5 0 1 0 12 8M5 20Q5 15 12 15Q19 15 19 20',1205,79.5,14,white,true);
-    left('登录',1217,80,13.5,white,700);
+    left('访客',1217,80,13.5,white,700);
 
     // 5. Authentic 17-Tab Category Bar (y=102..128 across full width x=138..1258)
     const activeTab=g?.phase==='boss'?'全部':g?.theme==='food'?'美食':g?.theme==='beat'?'音乐':'生活vlog';
     const interactive=g?.phase==='manual';
-    let tx=138;
-    for(const tab of categoryTabs){
+    for(const {label:tab,theme,x:tx,width:tw} of towerTabs){
       if(tx>1232)break;
       const on=tab===activeTab;
-      const isSwitch=interactive&&(tab==='美食'||tab==='音乐'||tab==='生活vlog');
-      const tw=tab.length*13+4;
+      const isSwitch=interactive&&theme;
       left(tab,tx,114,13,on?white:isSwitch?'#dce6ff':'#9a9eb2',on?700:500);
       if(on)box(tx+3,125,Math.max(18,tw-10),2.5,1.5,pink);
       else if(isSwitch)box(tx+4,125,Math.max(14,tw-12),1.5,1,'#25f4ee55');
-      tx+=tw+19;
     }
     line(396,128,1264,128,'#2e3347',1.5);
   }
   function shell(g){
     box(0,0,1280,660,0,bg);
     drawStickyHeader(g);
-    // Fixed sidebar for single-screen Boss mode
-    let ny=136;
-    navGroups.forEach((group,gi)=>{
-      group.forEach(([s,d],i)=>{
-        const active=gi===0&&i===0;
-        const col=active?white:'#b7bac9';
-        if(active)box(10,ny,106,30,8,'#292b39');
-        glyph(d,29,ny+15,15,col,active&&i===0,1.6);
-        left(s,46,ny+15.5,13,col,active?700:500);
-        if(s==='小游戏')dot(94,ny+15.5,3,pink);
-        ny+=31;
-      });
-      if(gi<navGroups.length-1){
-        line(18,ny+3,108,ny+3,'#252736',1);
-        ny+=9;
-      }
-    });
-    box(10,496,106,96,10,'#1e202c','#2b2e3d',1);
-    box(18,505,17,17,5,'#11131d');mark(26.5,513.5,11);
-    left('抖音精选',40,514,12,white,700);
-    left('手机随时看更方便',18,534,9.5,'#8d91a5',400);
-    box(18,551,74,24,6,mint);
-    label('桌面模式',55,563,10.5,'#111420','center',750);
-    left('200 OK · 抖音',14,610,9.5,'#5c6073',400);
-    left('京ICP备16016397号',14,624,9,'#4e5264',400);
+    drawStickySidebar(g);
   }
   function railIcons(g,data){
     const x=1216,boss=g.phase==='boss',manual=g.phase==='manual';
@@ -19969,12 +20606,12 @@ function makeLiveSkin() {
     for(const item of sideItems){
       const y=item.y;
       if(item.divBefore)line(18,y-6,108,y-6,'#232635',1);
-      const isCur=item.page&&item.page===sub;
+      const isCur=g.phase==='boss'?item.label==='直播':item.page&&item.page===sub;
       const unlocked=item.page==='feed'||(item.page==='minigame'&&g?.mgUnlocked)||(item.page==='cinema'&&g?.cinUnlocked);
       const locked=item.page&&!unlocked;
       const needSpark=item.page==='minigame'&&unlocked&&!g?.spark&&!g?.key;
       const needKey=item.page==='cinema'&&unlocked&&g?.spark&&!g?.key;
-      const canClick=item.page&&unlocked&&(sub!=='feed'||nearLeft);
+      const canClick=g.phase!=='boss'&&item.page&&unlocked&&(sub!=='feed'||nearLeft);
       if(isCur){
         box(10,y,106,29,8,'#292b35');
       }else if((needSpark||needKey)&&canClick){
@@ -19992,20 +20629,18 @@ function makeLiveSkin() {
       }else if(item.page==='cinema'&&g?.key){
         left('✓',94,y+15,12,'#53f49e',800);
       }else if(item.page&&!isCur&&canClick){
-        label('按 E',111,y+15,8.5,needSpark?'#fcd34d':needKey?mint:'#8fd8ff','right',700);
+        label(g.touch?'进入':'按 E',111,y+15,8.5,needSpark?'#fcd34d':needKey?mint:'#8fd8ff','right',700);
       }else if(item.dot&&!locked&&!g?.spark&&!g?.key){
         dot(94,y+15,3,pink);
       }
     }
-    // Authentic bottom-left "抖音精选 · 下载 APP" card + ICP footer + 3 bottom icons
+    const goal=g.phase==='boss'?'击破推流核心':g.key?'返回塔顶':g.spark?'去放映厅融冰':'收集热门火花';
     box(10,484,106,96,10,'#1c1e2a','#282b3a',1);
     box(18,493,18,18,5,'#0f111a');mark(27,502,12);
-    left('抖音精选',41,502,12,white,700);
-    left('手机随时看更方便',18,523,9.5,'#8d91a5',400);
-    box(18,541,74,24,6,mint);
-    label('桌面模式',55,553,10.5,'#111420','center',750);
-    left('200 OK · 抖音',14,598,9.2,'#595d70',400);
-    left('200 OK · 本地模拟',14,613,8.6,'#4c5063',400);
+    left('我的收藏',41,502,12,white,700);
+    left(g.checkpoint?'已收藏 · 可续玩':'未到收藏点',18,523,10,'#b1b7cd',400);
+    label(goal,63,552,12,mint,'center',650);
+    left('200 OK · 抖音',14,605,10,'#777d97',400);
     glyph('M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8M12 2V5M12 19V22M2 12H5M19 12H22',24,640,13.5,'#6e7285',false,1.6);
     glyph('M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z',56,640,13.5,'#6e7285',false,1.5);
     glyph('M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M9.5 9A2.5 2.5 0 1 1 12 12V14M12 17.5H12.1',88,640,13.5,'#6e7285',false,1.6);
@@ -20077,7 +20712,7 @@ function makeLiveSkin() {
       // Subtle translucent floating keybind pill at bottom-right corner
       box(886,626,374,26,13,'#1a1d2bd8','#ffffff1f',1);
       const sub=g.subPage||'feed';
-      const hint=g.touch?'点双箭头切频道，靠近入口点回车键':sub==='minigame'?'微缩挑战 · J 挥刀砍怪 · E/Q 返回精选 · 穿越三房夺「🔥」'
+      const hint=sub==='feed'&&g.p.y<130&&!g.checkpoint?'向左走出搜索栏，从第一列落到起点  ↓':g.touch?'点双箭头切频道，靠近入口点回车键':sub==='minigame'?'微缩挑战 · J 挥刀砍怪 · E/Q 返回精选 · 穿越三房夺「🔥」'
         :sub==='cinema'?'微缩影院 · J 砍定格与融冰 · E/Q 返回精选 · 穿越三房拿「🔑」'
         :'Q 切频道 · J 挥刀弹射/机关 · E 进出已解锁密室 · Shift 冲刺';
       label(hint,1073,639.5,10.2,'#c7d2fe','center',500);
@@ -20122,8 +20757,8 @@ function makeLiveSkin() {
 // Single-Path 3-Channel Interlocking Douyin Selected Tower
 // + Hard Side-Branch Permission Unlocks (🔒 小游戏 / 🔒 放映厅)
 // + Micro-Hero (scale = 0.28) 3-Chamber Walled-Off Sub-Page Gauntlets!
-//   - Sub-Page 1 ('minigame'): 《羊了个羊》尖刺叠牌 -> 《合成大西瓜》弹力果冻 -> 《节奏电音》激光+一击小怪 -> 🔥 热门火花
-//   - Sub-Page 2 ('cinema'):   《极寒末日》冰刺+一击怪 -> 《星际穿越》重力弹射+双激光 -> 《冰封片库》⏸定格过红线+融冰 -> 🔑 推流密钥
+//   - Sub-Page 1 ('minigame'): 《咩了个咩》尖刺叠牌 -> 《果冻大合成》弹力果冻 -> 《节奏电音》激光+一击小怪 -> 🔥 热门火花
+//   - Sub-Page 2 ('cinema'):   《零度尽头》冰刺+一击怪 -> 《星际穿梭》重力弹射+双激光 -> 《冰封片库》⏸定格过红线+融冰 -> 🔑 推流密钥
 function makeLiveClimb() {
   const pink = '#fe2c55', cyan = '#25f4ee', blue = '#3b82f6', amber = '#ffcf54', mint = '#53f49e', purple = '#a78bfa', white = '#fff';
   const themes = ['food', 'beat', 'chat'];
@@ -20460,7 +21095,7 @@ function makeLiveClimb() {
       g.platform('mg-d1-b', 498, 386, 12, 248, { solid: true });
       g.platform('mg-d2-t', 866, 178, 12, 70, { solid: true });  // Doorway 2: y=248..336
       g.platform('mg-d2-b', 866, 336, 12, 298, { solid: true });
-      // Chamber 1: 《羊了个羊 · 尖刺叠牌》
+      // Chamber 1: 《咩了个咩 · 尖刺叠牌》
       g.platform('mg1-start', 152, 560, 74, 10);
       g.platform('mg1-1', 248, 528, 68, 8);
       g.platform('mg1-2', 338, 494, 72, 8);
@@ -20468,7 +21103,7 @@ function makeLiveClimb() {
       g.platform('mg1-3', 234, 444, 78, 8);
       g.platform('mg1-4', 344, 398, 76, 8);
       g.platform('mg1-exit', 440, 376, 64, 8);
-      // Chamber 2: 《合成大西瓜 · 弹力果冻室》
+      // Chamber 2: 《果冻大合成 · 弹力果冻室》
       g.platform('mg2-in', 510, 376, 58, 8);
       g.platform('mg2-b1', 584, 514, 58, 10, { bouncePad: true, bounceVy: -610 });
       g.platform('mg2-b2', 676, 444, 58, 10, { bouncePad: true, bounceVy: -610 });
@@ -20499,14 +21134,14 @@ function makeLiveClimb() {
       g.platform('cin-d1-b', 498, 330, 12, 304, { solid: true });
       g.platform('cin-d2-t', 866, 178, 12, 266, { solid: true }); // Doorway 2: y=444..530
       g.platform('cin-d2-b', 866, 530, 12, 104, { solid: true });
-      // Movie Room 1: 《极寒末日 · 冰刺峡谷》
+      // Movie Room 1: 《零度尽头 · 冰刺峡谷》
       g.platform('cin1-start', 152, 560, 74, 10);
       g.platform('cin1-1', 250, 514, 80, 8);
       g.platform('cin1-2', 374, 460, 82, 8);
       g.platform('cin1-3', 244, 398, 88, 8);
       g.platform('cin1-4', 356, 344, 74, 8);
       g.platform('cin1-exit', 436, 322, 66, 8);
-      // Movie Room 2: 《星际穿越 · 重力反弹与双激光》
+      // Movie Room 2: 《星际穿梭 · 重力反弹与双激光》
       g.platform('cin2-in', 510, 322, 62, 8);
       g.platform('cin2-b1', 574, 448, 54, 10, { bouncePad: true, bounceVy: -595 });
       g.platform('cin2-mid', 652, 382, 82, 8);
@@ -20529,9 +21164,9 @@ function makeLiveClimb() {
     }
 
     // 4. Main 'feed': Sticky Top Category Tabs + Single-Path 3-Channel Interlocking Tower!
-    g.button('tab-beat', 356, 98, 40, 28, (w) => switchToTheme(w, 'beat'), { fixed: true });
-    g.button('tab-food', 454, 98, 40, 28, (w) => switchToTheme(w, 'food'), { fixed: true });
-    g.button('tab-chat', 614, 98, 92, 28, (w) => switchToTheme(w, 'chat'), { fixed: true });
+    for (const {theme, x, width} of towerTabs) {
+      if (theme) g.button('tab-' + theme, x - 5, 98, width + 10, 30, w => switchToTheme(w, theme), { fixed: true });
+    }
 
     // One-way upward-only Tier Seals (ceil + noLand: blocks jumping UP through, IMPOSSIBLE to stand/walk on from above!)
     for (const sl of feedSeals) g.platform(sl.id, sl.x, sl.y, sl.w, sl.h, { ceil: true, noLand: true });
@@ -20795,11 +21430,11 @@ function makeLiveClimb() {
     // 3 Real Game Card Chamber Backdrops (with dim scrim for crisp micro-platform visibility)
     drawCoverImage(g, 148, 178, 350, 456, 'pic4.jpg', null, null, null);
     box(148, 178, 350, 456, 8, '#0c1f16c8', '#4ade8066', 1.4);
-    label('① 羊了个羊 · 尖刺叠牌', 323, 200, 13, '#86efac', 'center', 750);
+    label('① 咩了个咩 · 尖刺叠牌', 323, 200, 13, '#86efac', 'center', 750);
 
     drawCoverImage(g, 510, 178, 356, 456, 'pic3.jpg', null, null, null);
     box(510, 178, 356, 456, 8, '#29150ec8', '#fb923c66', 1.4);
-    label('② 合成大西瓜 · 弹力果冻', 688, 200, 13, '#fdba74', 'center', 750);
+    label('② 果冻大合成 · 弹力果冻', 688, 200, 13, '#fdba74', 'center', 750);
 
     drawCoverImage(g, 878, 178, 370, 456, 'river-theatre-lights-0718-cover.jpg', null, null, null);
     box(878, 178, 370, 456, 8, '#1b0d26cc', '#fe2c5577', 1.4);
@@ -20860,11 +21495,11 @@ function makeLiveClimb() {
     // 3 Movie Poster Chamber Backdrops
     drawCoverImage(g, 148, 178, 350, 456, 'earth-cover.jpg', null, null, null);
     box(148, 178, 350, 456, 8, '#0b1e30cc', '#38bdf866', 1.4);
-    label('① 极寒末日 · 冰刺峡谷', 323, 212, 13, '#7dd3fc', 'center', 750);
+    label('① 零度尽头 · 冰刺峡谷', 323, 212, 13, '#7dd3fc', 'center', 750);
 
     drawCoverImage(g, 510, 178, 356, 456, 'wind-cover.jpg', null, null, null);
     box(510, 178, 356, 456, 8, '#13122ecc', '#a78bfa66', 1.4);
-    label('② 星际穿越 · 重力激光网', 688, 200, 13, '#c4b5fd', 'center', 750);
+    label('② 星际穿梭 · 重力激光网', 688, 200, 13, '#c4b5fd', 'center', 750);
 
     drawCoverImage(g, 878, 178, 370, 456, 'flower-cover.jpg', null, null, null);
     box(878, 178, 370, 456, 8, '#111d2ecc', '#25f4ee77', 1.4);
@@ -21626,7 +22261,7 @@ function liveAddress(address,broken=false){
 function drawLiveTop(g){
   if(!g.domChrome&&g.phase!=='boss')liveAddress('https://www.douyin.com');
   const p=g.p;
-  if(g.phase==='boss'||g.sendGift){
+  if(g.sendGift){
     label('HP',888,70,11,'#c8cad7','left',600,mono);
     for(let i=0;i<p.max;i++)box(918+13*i,65,10,9,2,i<p.hp?'#fe3862':'#484b5c');
     label('缓存',888,90,11,'#c8cad7','left');
@@ -21637,7 +22272,6 @@ function drawLiveTop(g){
     return;
   }
   // Tucked neatly into the empty dark space between "抖音精选" Logo and center Search Bar (x=148..380)
-  // so all 6 authentic top-right Douyin utility icons & red "登录" button stay 100% unobstructed!
   box(148,62,232,34,9,'#1d202d','#2d3145',1);
   label('HP',158,72,10,'#b8bccd','left',600,mono);
   for(let i=0;i<p.max;i++)box(180+11*i,68,8.5,7.5,2,i<p.hp?'#fe2c55':'#3a3e52');
@@ -21876,14 +22510,15 @@ function createLive(image, prior = null) {
     return true;
   }
 
-  function reset(phase) {
-    const boss = phase === 'boss', climb = phase === 'climb';
+  function reset(phase, progress = {}) {
+    const boss = phase === 'boss', saved = !boss && !!progress.checkpoint;
     scene = boss ? makeLiveCore() : makeLiveClimb();
     Object.assign(g, {
-      phase, subPage: 'feed', resume: climb, checkpoint: climb || boss, key: climb || boss, spark: false,
-      mgUnlocked: boss ? true : g.mgUnlocked, cinUnlocked: boss ? true : g.cinUnlocked, drawer: climb ? 1 : 0,
-      theme: phase === 'manual' ? 'food' : 'beat', video: 0, frozen: 0, cool: 0, slide: 0,
-      next: boss ? 8 : climb ? 3.5 : Infinity, camY: climb ? 340 : 0,
+      phase, subPage: 'feed', resume: saved, checkpoint: saved || boss,
+      key: boss || !!progress.key, spark: !boss && !!progress.spark,
+      mgUnlocked: boss || !!progress.mgUnlocked, cinUnlocked: boss || !!progress.cinUnlocked, drawer: 0,
+      theme: boss ? 'beat' : 'food', video: 0, frozen: 0, cool: 0, slide: 0,
+      next: boss ? 8 : Infinity, camY: saved ? 305 : 0,
       heat: 999999, likes: 0, heartLit: false,
       bullets: [], particles: [], trails: [], impacts: [], rings: [], ghosts: [],
       noticeTime: 0,
@@ -21894,7 +22529,7 @@ function createLive(image, prior = null) {
       stun: 0, slash: 0, castPose: 0, vx: 0, vy: 0, dive: false,
       scale: boss ? .58 : .42,
     });
-    if (!boss && g.checkpoint) g.camY = 350;
+    jumps = 2; dropId = '';
     arenaRig.init(p); arenaRig.step(p, g.time);
     airRecoil = 1;
     beat = grace = still = cooldown = hitstop = respawn = jumpQueue = releaseAfter = count = 0;
@@ -22199,7 +22834,10 @@ function createLive(image, prior = null) {
     }
     if (respawn > 0) {
       respawn -= dt;
-      if (respawn <= 0) { const hadCp = g.checkpoint, hadMg = g.mgUnlocked, hadCin = g.cinUnlocked, hadSp = g.spark, hadK = g.key; reset(g.phase === 'boss' ? 'boss' : 'manual'); g.checkpoint = hadCp; g.mgUnlocked = hadMg; g.cinUnlocked = hadCin; g.spark = hadSp; g.key = hadK; if (hadCp && g.phase !== 'boss') { p.x = 554; p.y = 700; p.on = null; g.camY = 350; } g.cache = Math.max(35, g.cache); }
+      if (respawn <= 0) {
+        reset(g.phase === 'boss' ? 'boss' : 'manual', g);
+        g.cache = Math.max(35, g.cache);
+      }
       return;
     }
     for (const name of ['guard', 'inv', 'stun', 'hurt', 'burst', 'evade', 'slash', 'castPose']) p[name] = Math.max(0, p[name] - dt);
@@ -22249,7 +22887,7 @@ function createLive(image, prior = null) {
     arenaRig.step(p, g.time);
   }
 
-  if (prior?.phase === 'boss' || prior?.checkpoint) reset(prior.phase === 'boss' ? 'boss' : 'climb');
+  if (prior?.phase === 'boss' || prior?.checkpoint) reset(prior.phase === 'boss' ? 'boss' : 'manual', prior);
   else { arenaRig.init(p); arenaRig.step(p, 0); build(); }
   return g;
 }
@@ -22266,7 +22904,7 @@ const routePlay=(()=>{
     '点击「展开全文」搭桥。点两次红框上的 × 减少推荐，或用剑破墙。按住右键可连续发波，移动鼠标瞄准。红虚线预告横幅，跳过或迎面挥刀击碎。击破榜首后用二段跳抵达置顶汽车链接。',
     '试车官有两阶段。黄光出现时按 L 反击，按住可格挡，红色重击用跳跃或冲刺躲开。架势清空后靠近按 E 或再按一次 J 处决。击破第一阶段后可从尊戒 L86 继续。',
     '用输入框或快捷提问生成道路。击破回声的两条引用，再到输入框右下角打断深度思考。',
-    '三频道交错爬塔：按 Q 切换「美食 / 音乐 / 生活vlog」沿单路径攀顶，利用 ⟳ 挥刀高弹与 K 后坐力跨越深渊。挑战左侧高难支路解锁「小游戏」与「放映厅」，按 E 进入微缩三密室夺取 🔥 火花与 🔑 密钥（不可鼠标远程点机关），登顶击碎推流核心进入 Boss 战！'
+    '向左离开搜索栏，落到第一条视频。按 Q 切换频道，挥刀击中 ⟳ 弹起，空中发波借后坐力越过缺口。在左侧支路解锁小游戏和放映厅，靠近后按 E 进入。带上火花和密钥，回到塔顶挑战推流核心。'
   ];
   let lastTabs='',restoreDesk=null,pad,initialLabel='',lastStation=0;
   let visits=[],visit=-1;
@@ -22283,7 +22921,7 @@ const routePlay=(()=>{
     hud.querySelectorAll('[data-run=forward]').forEach(btn=>btn.disabled=visit>=visits.length-1);
     const address=$('.news-address .site-url');
     address.textContent=loading?(offline?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.example'):
-      g.echo?'doujie.example/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
+      g.echo||g.number===3&&g.coupon?'doujie.example/work':(hud.clientWidth<525?'':'https://www.')+routeDomains[g.number-1];
     hud.classList.toggle('unplugged',offline);
     $('nav').innerHTML=Array.from({length:reached},(_,i)=>{
       if(closed.has(i+1))return '';
@@ -22327,7 +22965,7 @@ const routePlay=(()=>{
       const sy=Math.min(sx*1.38,(H-top-bottom-143)/516);
       return {compactDesk:true,rot:false,w:W,h:H,top,bottom,sx,sy,x:0,y:H-bottom-143-516*sy};
     }
-    const rot=portraits()&&isTouch(), w=rot?H:W,h=rot?W:H;
+    const rot=portraits()&&isTouch()&&!game?.coupon, w=rot?H:W,h=rot?W:H;
     const top=game?.echo?.standalone?0:h>=525?88:60;
     const bottom=isTouch()?(game?.echo?64:20):0;
     if(stream&&game?.phase==='boss'){
@@ -22423,7 +23061,7 @@ const routePlay=(()=>{
         case 'forward':if(visit+1<visits.length)start(visits[++visit],false,true);break;
         case 'pause':if(!ended)pause(!paused);break;
         case 'help':if(!ended)pause(!paused||!help,true);break;
-        case 'restart':start(game.number);break;
+        case 'restart':start(game.number,false,false,game.number===3&&game.coupon?{coupon:game.coupon.model}:false);break;
         case 'continue':advance();break;
         case 'station':{
           const target=Number(button.dataset.station);
@@ -22445,8 +23083,9 @@ const routePlay=(()=>{
   }
   function start(n,liveBoss=false,traversing=false,drivePreview=false,course=''){
     if(![1,2,3,4].includes(n))return;
+    const couponModel=n===3&&drivePreview?.coupon;
     const routeKeys=['toutiao','dongchedi','doubao','douyin'];
-    const ride=n===3?game?.drive:null;
+    const ride=n===3?(game?.drive||game?.couponRide):null;
     if(!drivePreview&&!ride?.preview&&typeof openedLevels!=='undefined')openedLevels.unlock(routeKeys[n-1]);
     if(!game){
       if(typeof newsLevel!=='undefined')newsLevel.hideSearch();
@@ -22462,7 +23101,7 @@ const routePlay=(()=>{
     }
     if(!hud)createHud();
     stream?.destroy();stream=null;typing=false;
-    stopInput();releaseAll();game?.drive?.destroy();game?.leave();media.sync(false);
+    stopInput();releaseAll();game?.drive?.destroy();game?.coupon?.destroy();game?.leave();media.sync(false);
     hud.hidden=false;$('.run-modal').hidden=true;
     paused=help=ended=false;carry=0;
     const retry=game?.number===2&&game.trial?.checkpoint===2&&!game.drive;
@@ -22472,13 +23111,18 @@ const routePlay=(()=>{
     const road={marshal,preview:!!drivePreview&&drivePreview!=='saloon',
       checkpoint:course==='saloon'||drivePreview==='saloon'||retry?2:1,track:course==='track'};
     const liveFactory=['#classiclive','#liveboss'].includes(location.hash)?createClassicLive:createLive;
-    game=n===1?createToutiao(media.image):n===4?liveFactory(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
-    game.bladeEffects=createRouteEffects(game);
-    if(ride){
-      game.takeLog?.(ride.record);
-      if(ride.ready&&!ride.finished)game.arrival=ride;
+    if(couponModel){
+      const coupon=createCouponDesk(hud,couponModel,()=>start(3));
+      game={number:3,phase:'ready',coupon,couponRide:ride,release:coupon.release,act:coupon.act,leave(){}};
+    }else{
+      game=n===1?createToutiao(media.image):n===4?liveFactory(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
+      game.bladeEffects=createRouteEffects(game);
     }
-    if(drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='saloon');
+    if(ride&&!couponModel){
+      game.takeLog?.(ride.record);
+      if(!ride.coupon&&ride.ready&&!ride.finished)game.arrival=ride;
+    }
+    if(n===2&&drivePreview)beginDrive(true,drivePreview==='short',drivePreview==='saloon',drivePreview==='coupon');
     if(game.echo)game.echo.bind(pointer,action=>{
       if(action==='reload')start(3);
       if(action==='back')leave();
@@ -22504,14 +23148,21 @@ const routePlay=(()=>{
     stream?.destroy();stream=null;typing=false;
     if(initialLabel)canvas.setAttribute('aria-label',initialLabel);
     else canvas.removeAttribute('aria-label');
-    game.drive?.destroy();game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
+    game.drive?.destroy();game.coupon?.destroy();game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
     releaseAll();draw();
     if(back)restoreDesk?.();restoreDesk=null;
   }
   function stopInput(){pad?.reset();orbit=null;pointers.clear();game?.release()}
-  function beginDrive(preview=false,short=false,luxury=false){
+  function beginCouponSelection(){
+    stopInput();
+    const ride=game.drive;
+    ride.cruise();
+    game.coupon=showCouponSelection(hud,{model:ride.record.car},model=>start(3,false,false,{coupon:model}));
+    resizeHud();render();
+  }
+  function beginDrive(preview=false,short=false,luxury=false,coupon=!!game.escort){
     stopInput();canvas.style.cursor='';
-    game.drive=createDriveOutro(game,hud,{next:()=>start(3),short,luxury},preview);
+    game.drive=createDriveOutro(game,hud,{next:coupon?beginCouponSelection:()=>start(3),short,luxury,coupon},preview);
   }
   function pause(on,controls=false){
     stopInput();paused=on;help=on&&controls;
@@ -22529,7 +23180,7 @@ const routePlay=(()=>{
     $('.run-modal small').textContent=String(id).padStart(2,'0')+'   ·     '+routeDomains[id-1];
     $('.run-modal h2').textContent=ended?(won?names[id-1]+' · 连接成功':'连接中断'):help?'操作方式':'已暂停';
     const guide=game.sendGift?'切换短视频收集火花和密钥。收藏星可以存档，暂停键让弹幕定格成跳板。进入直播间后，用点赞和礼物击破核心。':descriptions[id-1];
-    $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${game.escort?'挥刀切车、拼刀并反推参数条。下砸三次制动踏板，在 404 节点打断删片。下砸发布卡把原片发回车友圈，再向右进入试驾过场。':descriptions[id-1]}</p>
+    $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${game.escort?'挥刀切车、拼刀并反推参数条。下砸三次制动踏板，在 404 节点打断删片。下砸发布卡把原片发回车友圈，再向右进入试驾过场。':guide}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>横斩或空中斩，迎击时可弹反</dd>
       <dt>W + J</dt><dd>向上挑斩</dd>
@@ -22540,7 +23191,9 @@ const routePlay=(()=>{
       if(id===1)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
       $('.run-copy dl').innerHTML='<dt>左侧摇杆</dt><dd>左右移动，向上推配合挥剑上挑</dd><dt>右侧大剑</dt><dd>挥剑攻击</dd><dt>上箭头 / 倒剑</dt><dd>跳跃 / 下劈</dd><dt>双箭头 / 弧光</dt><dd>冲刺 / 发射剑波</dd>'+([1,4].includes(id)?'<dt>十字</dt><dd>消耗缓存回血</dd>':'');
     }
-    if(game.trial&&isTouch()){
+    if(game.coupon){
+      $('.run-copy').textContent=id===2?'划选试驾车型，选择「问问豆姐」。':'左右移动，空格跳跃。空中再跳一次，或贴墙蹬跳。S 下穿平台。';
+    }else if(game.trial&&isTouch()){
       $('.run-copy p').textContent=descriptions[1].replace('按 L','点盾牌').replace('按 E 或再按一次 J','点大剑或「处决」');
     }
     $('[data-run=continue]').textContent=ended?(won?'下一站':game.trial?.checkpoint===2?'从尊戒继续':'重新挑战'):'继续';
@@ -22549,6 +23202,12 @@ const routePlay=(()=>{
     const g=game;if(!g)return;
     ensureRoom();
     const v=screen();
+    if(g.coupon&&!g.drive){
+      c.clearRect(0,0,canvas.width,canvas.height);
+      $('.run-touch').hidden=true;
+      g.coupon.layout(v.top);g.coupon.render?.();tabs(g);
+      return;
+    }
     if(g.arrival&&(g.phase!=='ready'||g.echo.editing()))g.arrival=null;
     const hidePad=!game.touch||paused||ended||typing||!!g.drive||!!g.arrival||!!g.trial?.cinematic||!!game.echo?.editing()||g.phase==='transfer';
     if($('.run-touch').hidden!==hidePad)$('.run-touch').hidden=hidePad;
@@ -22566,7 +23225,9 @@ const routePlay=(()=>{
     c.translate(v.x,v.y);c.scale(v.sx,v.sy);
     c.beginPath();c.rect(0,0,1280,660);c.clip();
     if(g.drive){
-      g.drive.layout(v,paused);g.drive.draw();c.restore();return;
+      g.drive.layout(v,paused);g.drive.draw();c.restore();
+      if(g.coupon)g.coupon.layout(v,g.drive.status(),paused);
+      return;
     }
     if(g.shake>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
       c.translate(Math.sin(g.t*104)*g.shake*18,Math.sin(g.t*130)*g.shake*14);
@@ -22584,6 +23245,17 @@ const routePlay=(()=>{
   }
   function update(seconds){
     if(!game)return;
+    if(game.coupon){
+      if(!paused){
+        carry+=seconds;
+        while(carry>=1/60-1e-10){
+          if(game.drive)game.drive.tick();
+          else game.coupon.tick(1/60);
+          carry-=1/60;
+        }
+      }
+      render();return;
+    }
     if(!paused&&!ended&&!typing&&!game.echo?.editing()){
       carry+=seconds;
       while(carry>=1/60-1e-10){
@@ -22594,7 +23266,10 @@ const routePlay=(()=>{
           game.drive.tick();carry-=1/60;
           if(game.drive.ready){
             const remaining=carry;
-            start(3);carry=remaining;
+            const coupon=game.drive.coupon;
+            game.drive.next();
+            if(coupon)return;
+            carry=remaining;
           }
           continue;
         }
@@ -22621,7 +23296,7 @@ const routePlay=(()=>{
   function pointer(ev,combatOnly=false){
     if(!game)return;
     ev.preventDefault();ev.stopImmediatePropagation();
-    if(game.drive)return;
+    if(game.drive||game.coupon)return;
     const point=game.echo?local(ev.clientX,ev.clientY):local(ev.offsetX,ev.offsetY);
     const onCar=game.orbit&&(!game.trial||game.trial.canOrbit)&&point.x>=332&&point.x<=936&&point.y>101&&point.y<294;
     if(orbit?.id===ev.pointerId){
@@ -22660,13 +23335,26 @@ const routePlay=(()=>{
   function keyboard(ev){
     if(!game)return;
     if(ev.target.closest?.('.stream-room')||game.echo?.editing())return;
+    if(game.coupon){
+      if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+      if(ev.code==='Escape'&&ev.type==='keydown'&&!ev.repeat){
+        pause(!paused);ev.preventDefault();ev.stopImmediatePropagation();return;
+      }
+      if(game.coupon.phase!=='maze')return;
+      if(ev.target.matches('button')&&['Space','Enter'].includes(ev.code))return;
+      const key=bindings[ev.code];
+      if(!['left','right','jump','down'].includes(key))return;
+      ev.preventDefault();ev.stopImmediatePropagation();
+      if(!paused&&!ev.repeat)game.coupon.act(key,ev.type==='keydown');
+      return;
+    }
     if(game.drive&&!paused&&!ev.altKey&&!ev.ctrlKey&&!ev.metaKey){
       if(ev.target.closest?.('button')&&['Enter','Space'].includes(ev.code))return;
       if(!['KeyP','KeyH','KeyF','KeyR'].includes(ev.code)){
         if(ev.code==='Tab')return;
         ev.preventDefault();ev.stopImmediatePropagation();
         if(ev.type!=='keydown'||ev.repeat)return;
-        if(ev.code==='Enter'||ev.code==='Space'){enableAudio();start(3)}
+        if(ev.code==='Enter'||ev.code==='Space'){enableAudio();game.drive.next()}
         if(ev.code==='Escape')leave();
         return;
       }
@@ -22724,6 +23412,7 @@ const routePlay=(()=>{
   document.addEventListener('visibilitychange',()=>{if(game&&document.hidden){stopInput();media.sync(false);if(!ended&&!['rest','transfer'].includes(game.phase))pause(true)}});
   function info(){
     const v=screen(),g=game;
+    if(g.coupon)return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.coupon.phase,viewport:v,coupon:g.coupon.status(),outro:g.drive?.status()};
     const actor=a=>({pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
     if(g.number===4)return {tower:!!g.tower,mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
@@ -22735,6 +23424,7 @@ const routePlay=(()=>{
     const hash=location.hash.slice(1);
     const key=hash==='s800'?'saloon':hash==='s800drive'?'saloondrive':hash;
     if(key==='hotrank')start(1);
+    else if(key==='coupon')start(2,false,false,'coupon');
     else if(key==='driveout')start(2,false,false,true);
     else if(key==='saloondrive')start(2,false,false,'saloon');
     else if(key==='todoubao')start(2,false,false,'short');
@@ -22882,14 +23572,14 @@ const networkControls=(()=>{
 const lessonRun=(()=>{
  const homeTitle=document.title;
  const lessonHost={
-   active:false,toRank:false,
+   active:false,toRank:false,main:false,
    finish(rank=false){
      if(!lessonHost.active)return;
      clearInput();
      lessonHost.active=false;
      document.title=homeTitle;canvas.style.cursor='';
      restoreHostCanvas();
-     if(rank)routePlay.start(1);
+     if(rank)routePlay.start(lessonHost.main?2:1);
      else newsLevel.enter();
    }
  };
@@ -22898,6 +23588,7 @@ const lessonRun=(()=>{
    releaseAll();
    newsLevel.hideSearch();
    lessonHost.toRank=quick==='main'||quick==='#finalhit'||!fromLink;
+   lessonHost.main=quick==='main'||(!fromLink&&location.hash!=='#tutorial');
    lessonHost.active=true;canvas.style.cursor='';
    canvas.focus({preventScroll:true});
    carry=last=0;
@@ -22909,7 +23600,11 @@ const lessonRun=(()=>{
      }
      audio=hostSound();
      if(rivals.preview[quick])rivals.spawn(rivals.preview[quick]);
-     else if(quick==='waterfall'||quick==='main')startFeed();
+     else if(quick==='main'){
+       const checkpoint=loadMainCheckpoint();
+       startFeed(checkpoint>0,checkpoint,true);
+     }
+     else if(quick==='waterfall')startFeed();
      else if(quick&&unlocked)startFeed(true);
      else confirmLink(true);
    }
@@ -24261,7 +24956,11 @@ function tick(){
  tickFx();
  shots.tick();
  if(L.stage==='reflow'){
-   if(L.age>=48)startFeed();
+   if(L.age>=48){
+    const main=typeof lessonHost!=='undefined'&&lessonHost.main;
+    const checkpoint=main?loadMainCheckpoint():0;
+    startFeed(checkpoint>0,checkpoint,main);
+   }
  }
  else if(L.stage==='airdrop')airdrop();
  else if(!L.finished){
@@ -24575,8 +25274,10 @@ function draw(){
   c.translate(0,L.feed.scroll)
  }
  if(L.stage!=='reflow'){
+  const attachedTrain=L.feed?.main&&L.feed.event?.key==='train';
+  if(attachedTrain)drawFeedEvent();
   if(L.stage!=='approach'||L.intro>.79)drawActor();
-  if(L.feed?.event)drawFeedEvent();
+  if(L.feed?.event&&!attachedTrain)drawFeedEvent();
   shots.draw(c);
   arrival()
  }
@@ -24681,6 +25382,35 @@ const feedStories=[
  ['追踪','拦截最后四道异常信号','intercept',4,6,17, 'intercept'],
  ['置顶','击碎封印，修复置顶信息','pin',1,2,9, 'finalhit'],
 ].map(([category,title,key,goal,art,seconds,preview],i)=>({category,title,key,goal,art,seconds,preview,index:i+1}));
+// Main story and the timed archive share physics, not checkpoint or timer rules.
+const mainFeedStories=[
+ ['交通','末班地铁二次开门，晚到乘客赶上列车','train',144,1],
+ ['交通','鸵鸟闯上高速，交警护送它过街','signal',1,5],
+ ['奇闻','浣熊闯进酒铺，躲进了洗手间','raccoon',1,3],
+ ['机场','落客区拥抱限时三分钟','bug',1,4,4],
+ ['热梗','小猫舔脚舔到一半，突然停住','catch',5,3],
+ ['文化','图书馆收到逾期一百五十年的还书','dive',1,6],
+ ['城市','雕像头顶的路锥，今天又回来了','relay',1,3],
+ ['科技','双城重新连线，哪一边才是真画面','bug',1,4,12],
+ ['体育','追着一块奶酪滚下山坡','hurdle',1,1],
+ ['直播','演练音频误播，空间站紧急澄清','repeat',1,5],
+ ['出行','无人出租车深夜鸣笛，车库响成一片','pulse',2,1],
+ ['置顶','年度词汇揭晓，谁让大脑刷到宕机','bug',3,4,20]
+].map(([category,title,key,goal,art,rival],i)=>({category,title,key,goal,art,rival,index:i+1}));
+const catMemes=[['先闻一下','=^.^='],['等一下','=o.o='],['不对劲','=O.O='],['愣住了','=0_0='],['谁的脚','=?!?=']];
+const catLanes=[-.29,.27,-.21,.32,0];
+const mainFeedSave='200ok.toutiao.checkpoint.v1';
+function storiesFor(main){return main?mainFeedStories:feedStories}
+function loadMainCheckpoint(){
+ try{
+  const checkpoint=Number(localStorage.getItem(mainFeedSave));
+  return [4,8,11].includes(checkpoint)?checkpoint:0;
+ }catch{return 0}
+}
+function saveMainCheckpoint(checkpoint){
+ try{localStorage.setItem(mainFeedSave,String(checkpoint))}catch{}
+}
+
 const deliveryOrder=[0,2,1,0];
 const pulseCenters=[.37,.69,.27,.57];
 const crossingRadius=.13;
@@ -24691,7 +25421,7 @@ const clockText=frames=>{
  const sec=Math.ceil(Math.max(0,frames)/60);
  return [Math.floor(sec/60),sec%60].map(v=>String(v).padStart(2,'0')).join(':')
 };
-function currentStory(f=level.feed){return feedStories[f.cleared]}
+function currentStory(f=level.feed){return storiesFor(f.main)[f.cleared]}
 function lockedInTrain(){return level?.feed?.event?.key==='train'&&!level.finished}
 function feedSurfaces(){
  const f=level.feed;
@@ -24705,11 +25435,19 @@ function finishBeat(){
  const f=level.feed,e=f.event;
  if(!e)return;
  const card=f.platforms[++f.cleared];
+ const count=storiesFor(f.main).length;
  f.event=null;f.flash=35;
  burst(card.x,card.y,'#16986d',19);chime();
  dispatch('feed-event-cleared',{card:f.cleared,key:e.key,remaining:f.timeLeft});
- if(f.cleared===feedCount){
+ if(f.cleared===count){
   level.finished=true;clearInput();dispatch('feed-cleared');return;
+ }
+ if(f.main){
+  if([4,8,11].includes(f.cleared)){
+   f.checkpoint=f.cleared;player.hp=5;saveMainCheckpoint(f.checkpoint);
+   hint('已存档，生命值回满',80)
+  }else hint('已修复 '+f.cleared+' / '+count,50);
+  return
  }
  f.checkpoint=f.cleared;
  f.timeLeft=f.limit=cardFrames(f.cleared);
@@ -24725,12 +25463,17 @@ function credit(e){
  if(e.count>=e.goal)finishBeat()
 }
 function startRival(card){
- const {key,goal}=feedStories[card.index-1];
+ const {key,goal}=storiesFor(level.feed.main)[card.index-1];
  level.feed.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
  level.tipTime=0;dispatch('feed-event',{card:card.index,key});rivals.begin(card)
 }
 function feedLanding(card,hammer){
  const f=level.feed;
+ if(f.depart){
+  if(card.id==='car-link')f.depart.ready=true;
+  f.depart.jump=true;
+  return
+ }
  f.highest=Math.max(f.highest,card.index);
  if(card.index!==f.cleared+1){
   if(f.event)f.event.jumped=false;
@@ -24738,13 +25481,16 @@ function feedLanding(card,hammer){
  }
  if(!f.event){
   const {key,goal}=currentStory(f);
-  if(key==='bug'){startRival(card);return}
+  if(key==='bug'){
+   if(f.main&&card.index===mainFeedStories.length&&!hammer)return;
+   startRival(card);return
+  }
   f.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
   level.tipTime=0;dispatch('feed-event',{card:card.index,key});
   if(key==='express'||key==='duelist')crossings.prepare(f.event,card);
-  if(key==='relay')f.event.lane=deliveryOrder[0];
-  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-chapter(f.cleared)*.014});
-  if(key==='catch')Object.assign(f.event,{target:-.31,fall:0});
+  if(key==='relay')f.event.lane=f.main?1:deliveryOrder[0];
+  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-Math.floor(f.cleared/chapterSize)*.014});
+  if(key==='catch')Object.assign(f.event,{target:f.main?catLanes[0]:-.31,fall:0});
   if(key==='signal')Object.assign(f.event,{target:player.x>card.x?-.30:.30,remaining:1,red:false,amber:false});
   if(key==='intercept')Object.assign(f.event,{side:-1,bolt:card.x-card.w*.59});
   if(key==='landing')f.event.target=player.x>card.x?-.29:.29;
@@ -24769,6 +25515,8 @@ function feedLanding(card,hammer){
 }
 function feedHint(){
  const f=level.feed,e=f.event,story=currentStory(f);
+ if(f.depart)return '二段跳 · 跳起后在空中再按一次空格，落到试驾链接';
+ if(f.main&&!e&&story?.rival===20&&player.on==='card12')return '[下劈] 跳起后按 S + J，打开置顶封印';
  if(!story)return '';
  if(e?.key==='bug')return rivals.hintText();
  if(!e||player.on&&player.on!==('card'+story.index)){
@@ -24777,7 +25525,8 @@ function feedHint(){
  }
  const tally='　'+e.count+' / '+e.goal;
  switch(e.key){
-  case 'catch':return '[左右移动] 站在绿标下接住碎片'+tally;
+  case 'raccoon':return '[点击洗手间门 / E] 看看里面是谁';
+  case 'catch':return (f.main?'[左右移动] 站在绿标下接猫梗图':'[左右移动] 站在绿标下接住碎片')+tally;
   case 'signal':
    if(e.foul)return '[闯红灯] 扣 1 秒，等下次绿灯';
    if(e.red)return '[红灯] 保持静止，不要动';
@@ -24799,6 +25548,7 @@ function feedHint(){
 function updateFeedClock(){
  const f=level.feed;
  if(f.flash)f.flash--;
+ if(f.main)return true;
  f.timeLeft--;
  if(f.timeLeft<=0){
   f.lost=true;f.timeout=true;level.finished=true;clearInput();tone(320,65,.44);return false
@@ -24860,10 +25610,13 @@ function tickEvent(){
  if(e.warning)e.warning--;
  if(e.glow)e.glow--;
  switch(e.key){
+  case 'raccoon':
+   if(e.playing&&clock-e.playing>=175)credit(e);
+   break;
   case 'catch':{
-   const period=tier===2?52:64;
+   const period=f.main?66:tier===2?52:64;
    const phase=(e.age-1)%period;
-   e.target=[-.31,.28,-.12,.33][e.count];
+   e.target=(f.main?catLanes:[-.31,.28,-.12,.33])[e.count];
    e.fall=phase/(period-1);
    if(phase===period-1){
     if(on&&Math.abs(here-e.target)<=.13)credit(e);
@@ -24902,9 +25655,10 @@ function tickEvent(){
    }
    break;
   case 'relay':
-   e.lane=deliveryOrder[e.count];
+  const order=f.main?[1]:deliveryOrder;
+  e.lane=order[e.count];
    if(hit){
-    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[e.count]}
+    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=order[e.count]}
     else e.warning=24;
    }
    break;
@@ -24950,7 +25704,7 @@ function tickEvent(){
       (prev-here)*sign<=.03&&(e.sweep-here)*sign>=-.03){
     e.checked=true;
     if(e.jumped&&player.y<card.y-18*layout.scale){e.good=true;credit(e)}
-    else if(on){e.warning=35;f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
+    else if(on){e.warning=35;if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-120);tone(270,80,.15)}
    }
    break;
   }
@@ -25299,9 +26053,9 @@ const rivals=(()=>{
  const tempo=b=>b.rage?enraged:normal;
  const hitPlayer=from=>damage(from);
  const preview=Object.fromEntries(feedStories.filter(s=>s.preview).map(s=>['#'+s.preview,s.index]));
- const mirrorId=preview['#mirror'],kingId=preview['#king'];
+ const mirrorId=12,kingId=20;
  const roster={
-  [preview['#claw']]:{name:'弹窗钳',color:'#ed3b2a',light:'#ffbb43',move:'横冲'},
+  4:{name:'弹窗钳',color:'#ed3b2a',light:'#ffbb43',move:'横冲'},
   [mirrorId]:{name:'复写蛾',color:'#753bc7',light:'#d499ff',move:'镜像交叉'},
   [kingId]:{name:'吞榜兽',color:'#c61039',light:'#ffae2e',move:'重踏'}
  };
@@ -25322,7 +26076,7 @@ const rivals=(()=>{
   tone(105,690,.35);tone(830,88,.24,.32);
  }
  function spawn(i){
-  startFeed(true,i-1);
+  startFeed(true,i-1,false);
   const f=level.feed,card=f.platforms[i];
   Object.assign(player,{x:card.x-card.w*.18,y:card.y,on:card.id});
   f.scroll=layout.floor-player.y-(layout.floor-layout.shell)*.29;
@@ -25343,15 +26097,15 @@ const rivals=(()=>{
   b.next=b.floor+Math.sign(target-b.floor);
   const dest=f.platforms[b.next];
   const farSide=player.x>dest.x?-1:1;
-  b.arrive=farSide*(b.index===mirrorId?.29:.32);
+  b.arrive=farSide*(b.kind===12?.29:.32);
   b.dir=Math.sign(dest.x+dest.w*b.arrive-b.x)||b.dir;
   b.fx.length=0;b.away=0;b.reward=b.block=0;
-  phase(b,'pursue',b.index===mirrorId?24:b.index===kingId?34:29);
+  phase(b,'pursue',b.kind===12?24:b.kind===20?34:29);
   tone(185,520,.14)
  }
  function chasePoint(b,u){
   const cards=level.feed.platforms,from=cards[b.floor],to=cards[b.next];
-  const arc=geometry().step*(b.index===mirrorId?.42:b.index===kingId?.94:.7);
+  const arc=geometry().step*(b.kind===12?.42:b.kind===20?.94:.7);
   return {x:lerp(from.x+from.w*b.lane,to.x+to.w*b.arrive,smooth(u)),
    y:lerp(from.y,to.y,u)-arc*4*u*(1-u)}
  }
@@ -25361,7 +26115,7 @@ const rivals=(()=>{
   b.floor=b.next;b.next=null;b.lane=b.arrive;b.hops++;
   const target=level.feed.platforms.find(t=>t.id===player.on);
   if(target&&target.index!==b.floor){startChase(b,target.index);return}
-  burst(b.x,b.y,roster[b.index].color,8);
+  burst(b.x,b.y,roster[b.kind].color,8);
   warn(b,true);
  }
  function warn(b,closing=false){
@@ -25369,7 +26123,7 @@ const rivals=(()=>{
   b.from=b.lane;
   const card=level.feed.platforms[b.floor];
   // A stomp locks onto the player when the warning appears.
-  b.to=b.index===kingId?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
+  b.to=b.kind===20?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
   b.dir=Math.sign(b.to-b.lane)||b.dir||1;
   b.tagged=false;b.block=0;
   phase(b,'tell',tempo(b).tell-(closing?7:0));tone(249,600,.24)
@@ -25392,16 +26146,16 @@ const rivals=(()=>{
   shots.emit(plunge?'bounce':parry?'parry':'hit',b.x,b.y-24*layout.scale,player.bladeFace||player.face,angle);
   level.stop=parry?.087:.043;
   if(parry){b.parries++;player.inv=Math.max(player.inv,12);b.reward=30;}
-  crack(b,parry?10:6,roster[b.index].color);
+  crack(b,parry?10:6,roster[b.kind].color);
   if(!b.hp){
-   phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.index].color);
+   phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.kind].color);
    tone(310,1330,.48,.07);tone(1130,1590,.17,.49);return
   }
-  if(b.index===kingId&&!b.rage&&b.hp<=b.max/2){
+  if(b.kind===20&&!b.rage&&b.hp<=b.max/2){
    b.rage=true;phase(b,'rage',62);crack(b,11,'#ec233e');
    tone(98,50,.5);tone(200,70,.4,.18);return
   }
-  if(b.index===mirrorId&&b.hp===2&&!b.alt){
+  if(b.kind===12&&b.hp===2&&!b.alt){
    b.alt=true;phase(b,'swap',35);b.from=b.lane;return
   }
   if(b.hits>=2)recover(b);
@@ -25427,23 +26181,31 @@ const rivals=(()=>{
   if(b.phase==='return'){
    if(end){
     f.remain--;
+    if(f.main){
+     if(b.kind===20)detonate();
+     else finishBeat();
+     return
+    }
     f.reclaim={index:b.index,rage:b.rage,start:clock};
-    finishBeat();hint('热榜夺回！',60)
+    finishBeat();hint('热榜夺回！',78)
    }
    return
   }
   if(['enter','rage','recover'].includes(b.phase)){
    if(end){
-    if(target&&target.index!==b.floor)startChase(b,target.index);
+    if(f.main&&b.kind===12&&b.phase==='enter'){b.from=b.lane;phase(b,'swap',42)}
+    else if(target&&target.index!==b.floor)startChase(b,target.index);
     else warn(b)
    }
    return
   }
   if(b.phase==='swap'){
-   b.lane=b.from*Math.cos(Math.PI*u);sync();if(end)warn(b);return
+   b.lane=b.from*Math.cos(Math.PI*u);sync();
+   if(end){if(f.main)stun(b);else warn(b)}
+   return
   }
   if(b.phase==='tell'&&end){
-   phase(b,b.index===kingId?'leap':'rush',b.index===kingId?(b.rage?24:33):24);
+   phase(b,b.kind===20?'leap':'rush',b.kind===20?(b.rage?24:33):24);
    tone(640,91,.25);return
   }
   if(b.phase==='leap'){
@@ -25462,7 +26224,7 @@ const rivals=(()=>{
   const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=(rising?-94:-12)*s&&dy<=(rising?9:49)*s;
   const reach=d=>rising?Math.abs(d)<40*s:Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
   const blade=swing&&reach(dx);
-  const mirror=b.index===mirrorId,clone=card.x-b.lane*card.w;
+  const mirror=b.kind===12,clone=card.x-b.lane*card.w;
   const dive=p.dive&&p.vy>0&&dy>0&&dy<50*s&&Math.abs(dx)<28*s;
   // A pogo on a stunned rival never restarts its damage window.
   if(dive&&!b.hurt&&!b.tagged&&b.phase!=='tell'){
@@ -25497,16 +26259,21 @@ const rivals=(()=>{
  }
  function hintText(){
   const b=active(),touch=layout.touch;
+  if(level.feed.main&&b.phase==='tell'){
+   if(b.kind===4)return '[落客提示弹窗] 跳过冲来的挡板，落地挥刀';
+   if(b.kind===12)return '[双城连线] 青眼的是原画面，锁定它再出刀';
+   return '[榜首循环推荐] 跳过重复推送，趁停顿反击'
+  }
   switch(b.phase){
    case 'pursue':return '[跨层追击] 看落点，准备跳跃或迎击';
    case 'recover':return b.tagged?'[受击] 下轮跳过攻击才能破防':'[回防] 拉开距离，准备迎击';
-   case 'enter':return '[热榜失控] '+roster[b.index].name+' 正在入侵';
+   case 'enter':return '[热榜失控] '+roster[b.kind].name+' 正在入侵';
    case 'return':return '[破防] 推送已被打回热榜';
    case 'rage':return '[暴走] 下一次重踏会加速';
    case 'swap':return '[交换] 看清青色眼睛的位置';
-   case 'open':return b.index===mirrorId?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(2-b.hits)+' 击';
+   case 'open':return b.kind===12?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(level.feed.main?Math.min(b.hp,2-b.hits):2-b.hits)+' 击';
    case 'leap':case 'shock':return '[震波] 跳起躲避，或迎着红浪挥剑';
-   default:return b.index===kingId?'[重踏] 远离落点，跳过震波':'['+roster[b.index].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
+   default:return b.kind===20?'[重踏] 远离落点，跳过震波':'['+roster[b.kind].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
   }
  }
  // Pixel silhouettes with type as armour, limbs and facial features.
@@ -25587,9 +26354,9 @@ const rivals=(()=>{
  function rankRow(f,story,x,mid,side,row){
   const b=active();
   if(!b)return false;
-  const promoted=b.rage&&story.index===chapter(b.index-1)*chapterSize+1;
+  const promoted=b.rage&&story.index===(f.main?Math.floor((b.index-1)/4)*4:chapter(b.index-1)*chapterSize)+1;
   if(!promoted&&story.index!==b.index)return false;
-  const r=roster[b.index],bg=promoted?'#a30627':r.color;
+  const r=roster[b.kind],bg=promoted?'#a30627':r.color;
   box(x+5,mid-row*.44,side-10,row*.88,6,bg);
   label(promoted?'1':'爆',x+23,mid,15,'#fff4a6','center',900);
   label(promoted?'榜首被劫持':b.phase==='return'?'正在恢复':r.name+'  ·  '+(b.phase==='open'?'破防中':'入侵中'),x+43,mid,14,WHITE,'left',800);
@@ -25608,10 +26375,34 @@ const rivals=(()=>{
   }
   if(!b)return;
   const card=f.platforms[b.floor],s=layout.scale,k=Math.min(s*1.12,card.w/174);
-  const u=sat(b.age/b.frames),r=roster[b.index],origin=rankPoint(b);
+  const u=sat(b.age/b.frames),r=roster[b.kind],origin=rankPoint(b);
   const x=b.x,y=b.y+f.scroll,left=card.x-card.w/2;
-  const enter=b.phase==='enter',out=b.phase==='return',moth=b.index===mirrorId,boss=b.index===kingId;
+  const enter=b.phase==='enter',out=b.phase==='return',moth=b.kind===12,boss=b.kind===20;
   c.save();c.beginPath();c.rect(0,feedHead(),W,layout.floor-feedHead());c.clip();
+  if(f.main){
+   if(b.kind===4){
+    const title='落客区 · 拥抱限时';
+    const width=Math.min(card.w*.66,152),px=clamp(x-width/2,left,left+card.w-width),py=y-41*k;
+    box(px,py,width,29*k,3,'#27496c','#6c92b6',1.3);
+    label(title,px+9,py+14*k,11*k,'#eef7fd','left',650,sans,width*.64);
+    label('03:00',px+width-8,py+14*k,12*k,'#ffe69f','right',780,mono);
+   }else if(b.kind===12){
+    const radius=Math.min(card.w*.13,37*k);
+    for(const shift of [-1,1]){
+     const px=card.x+shift*card.w*.24,py=y-33*k;
+     dot(px,py,radius,'#272449');dot(px,py,radius-3,'#8a80bf');
+     for(const q of [-1,0,1])line(px-radius*.58,py+q*radius*.28,px+radius*.58,py+q*radius*.28,'#b8b0dc',1);
+     label(shift<0?'纽约':'都柏林',px,y-8*k,9*k,WHITE,'center',700);
+    }
+   }else{
+    const cy=y-25*k;
+    for(const [i,imitated] of ['小猫舔脚…','小猫舔脚…','小猫舔脚…'].entries()){
+     const width=card.w*.27,px=left+i*(card.w-width)*.5;
+     box(px+2,cy,width,19*k,1,'#fbebe3','#e06b55',1);
+     label(imitated,px+width*.5,cy+9*k,10*k,'#a84537','center',700);
+    }
+   }
+  }
   const open=b.phase==='open';
   const hue=open?'#009882':r.color;
   if(b.phase==='pursue'){
@@ -25624,9 +26415,9 @@ const rivals=(()=>{
    }
    if(!pauseMotion())for(let j=3;j>0;j--){
     const q=chasePoint(b,Math.max(0,u-j*.07));
-    c.globalAlpha=.17;sprite(b.index,q.x,q.y+f.scroll,k,b.dir,'leap')
+    c.globalAlpha=.17;sprite(b.kind,q.x,q.y+f.scroll,k,b.dir,'leap')
    }
-   c.globalAlpha=1;sprite(b.index,x,y,k,b.dir,'leap',false,false,b.rage);
+   c.globalAlpha=1;sprite(b.kind,x,y,k,b.dir,'leap',false,false,b.rage);
    const cx=clamp(mark.x,68,W-68),cy=clamp(py-88*k,feedHead()+17,layout.floor-16);
    box(cx-47,cy-12,94,24,5,'#28172c');
    label('追击 · 第 '+b.next+' 层',cx,cy,12,WHITE,'center',700);
@@ -25646,7 +26437,7 @@ const rivals=(()=>{
     at(px,py,.72+Math.sin(Math.PI*u)*.55,()=>{
      c.rotate(-.2);box(-32,-24,64,48,7,r.color);label('爆',0,0,32,WHITE,'center',950)
     })
-   }else sprite(b.index,px,py+28*k,k*(.45+.55*u),b.dir);
+   }else sprite(b.kind,px,py+28*k,k*(.45+.55*u),b.dir);
   }else{
    if(b.phase==='rage'){
     const wave=Math.sin(Math.PI*u);
@@ -25691,7 +26482,7 @@ const rivals=(()=>{
    }
    if(moth)sprite(12,card.x-b.lane*card.w,y,k,-b.dir,b.phase,true);
    if(rush)for(let j=3;j>=1;j--){
-    c.globalAlpha=.15;sprite(b.index,x-b.dir*j*16*k,y,k,b.dir,b.phase);c.globalAlpha=1
+    c.globalAlpha=.15;sprite(b.kind,x-b.dir*j*16*k,y,k,b.dir,b.phase);c.globalAlpha=1
    }
    const py=y-(b.phase==='leap'?Math.sin(u*Math.PI)*110*k:0);
    c.save();c.translate(x+(b.shake?Math.sin(clock*5)*b.shake*.55:0),py);
@@ -25701,7 +26492,7 @@ const rivals=(()=>{
      label('#',Math.cos(a)*80*k,-30*k+Math.sin(a)*68*k,16,feedRed,'center',900)
     }
    }
-   sprite(b.index,0,0,k,b.dir,b.phase,false,b.flash>0,b.rage);
+   sprite(b.kind,0,0,k,b.dir,b.phase,false,b.flash>0,b.rage);
    const w=b.max*12,top=-(boss?90:moth?79:67)*k;
    for(let i=0;i<b.max;i++)box(i*12-w/2,top,10,5,1,i<b.hp?hue:'#c5c9d1');
    c.restore()
@@ -25772,7 +26563,7 @@ const rivals=(()=>{
    c.rotate(-.076);
    path('M-186 -42H201L179 39H-201Z','#de1734');
    label(embedded&&lessonHost.toRank?'置 顶 解 除':'热 榜 夺 回',0,-3,46,WHITE,'center',950);
-   label(feedCount+' / '+feedCount+(embedded&&lessonHost.toRank?'  ·  热榜仍在异常推送':'  ·  200 OK'),0,66,16,WHITE,'center',800,mono)
+   label(storiesFor(f.main).length+' / '+storiesFor(f.main).length+'  ·  '+(f.main?'二段跳已解锁':embedded&&lessonHost.toRank?'热榜仍在异常推送':'200 OK'),0,66,16,WHITE,'center',800,mono)
   });
   c.restore();return true
  }
@@ -25798,32 +26589,32 @@ function columns(){
  const field=outer-(side?side+26:0);
  return {left,field,side,right:W-left}
 }
-function feedGeometry(){
+function feedGeometry(main=level?.feed?.main){
  const {left,field}=columns(),s=layout.scale;
- const w=Math.min(field*(W<580?.605:.48),404);
+ const w=main?Math.min(field*(W<580?.76:.55),446):Math.min(field*(W<580?.605:.48),404);
  const avoidStick=layout.short&&layout.touch&&W>535;
  // Same jump height and maximum horizontal reach as the training room.
  const stride=Math.min(248,(field-w)*.46);
  const lane=[-1,0,1,0,-1,0,1,0];
- return Array.from({length:feedCount+1},(_,i)=>i?lane[(i-1)%8]:0).map((offset,i)=>({
+ return Array.from({length:storiesFor(main).length+1},(_,i)=>i?lane[(i-1)%8]:0).map((offset,i)=>({
   id:i?'card'+i:'floor',x:i?Math.max(avoidStick?94+w/2:0,left+field*.5+offset*stride):W/2,y:layout.floor-i*geometry().step,
-  w:i?w:W,h:Math.min(108*s,geometry().step*.8),index:i
+  w:i?w:W,h:main?Math.min(w*.21,64,geometry().step*.70):Math.min(108*s,geometry().step*.8),index:i
  }));
 }
 function feedSpeed(){return .8*clamp(W*.48,255,515)}
 const feedSwingFrames=18;
 // Recovery isn't a second attack. Only the six cutting frames deal damage.
 function swordLive(p){return p.swing<=feedSwingFrames-2&&p.swing>=feedSwingFrames-7}
-function startFeed(skip=false,checkpoint=0){
+function startFeed(skip=false,checkpoint=0,main=level.feed?.main||false){
  clearInput();level.fragments=[];level.particles=[];level.tipTime=0;level.finished=false;
- const platforms=feedGeometry(),base=platforms[checkpoint];
+ const platforms=feedGeometry(main),base=platforms[checkpoint];
  // Reserve enough horizontal reach for the first jump on wide screens.
  const edge=platforms[1].x+platforms[1].w/2;
- const bugs=feedStories.filter(story=>story.key==='bug').map(({index,goal})=>{
+ const bugs=storiesFor(main).filter(story=>story.key==='bug').map(({index,goal,rival})=>{
   const card=platforms[index];
-  return {index,hp:index<=checkpoint?0:goal,x:card.x+card.w*.23,y:card.y,dir:-1,hurt:0,flash:0}
+  return {index,kind:rival??({claw:4,mirror:12,king:20})[feedStories[index-1]?.preview]??index,hp:index<=checkpoint?0:goal,x:card.x+card.w*.23,y:card.y,dir:-1,hurt:0,flash:0}
  });
- level.feed={platforms,bugs,scroll:checkpoint*geometry().step,remain:bugs.filter(b=>b.hp).length,
+ level.feed={main,platforms,bugs,scroll:checkpoint*geometry().step,remain:bugs.filter(b=>b.hp).length,
   highest:checkpoint,cleared:checkpoint,checkpoint,limit:cardFrames(checkpoint),timeLeft:cardFrames(checkpoint),
   lost:false,timeout:false,event:null,flash:0};
  Object.assign(player,{hp:5,cache:0,inv:0,on:skip?base.id:null,
@@ -25831,10 +26622,23 @@ function startFeed(skip=false,checkpoint=0){
    vx:0,vy:0,push:0,dive:false,face:1,jumpBuffer:0,coyote:0,swing:0,drop:null});
  setStage(skip?'feed':'airdrop');tabCursor.init()
 }
+function addCarLink(f){
+ const last=f.platforms.at(-1);
+ f.platforms.push({id:'car-link',index:last.index+1,x:last.x,y:last.y-geometry().step*1.77,w:last.w*.72,h:last.h});
+}
+function startFeedDeparture(){
+ const f=level.feed,last=f.platforms.at(-1);
+ Object.assign(player,{x:last.x,y:last.y,on:last.id,vx:0,vy:0,push:0,drop:null,dive:false});
+ f.depart={jump:true,ready:false};
+ addCarLink(f);
+ level.finished=false;
+ hint('已解锁二段跳 · 空中再按一次空格，落到试驾链接',180);
+}
 function resizeFeed(old,oldGeom){
  const f=level.feed,k=geometry().step/oldGeom.step;
  player.y=layout.floor+(player.y-old.floor)*k;
  f.platforms=feedGeometry();f.scroll*=k;
+ if(f.depart)addCarLink(f);
  for(const b of f.bugs){
   const card=f.platforms[b.floor??b.index];
   b.x=card.x+card.w*(b.lane??.23);b.y=card.y
@@ -25848,7 +26652,7 @@ function airdrop(){
 function tickFeed(){
  const f=level.feed;
  // Monsters notice a player waiting on a cleared headline below them.
- if(!f.event&&currentStory(f)?.key==='bug'){
+ if(!f.main&&!f.event&&currentStory(f)?.key==='bug'){
   f.warningFrames=player.on?(f.warningFrames||0)+1:0;
   if(f.warningFrames>=54){
    f.warningFrames=0;startRival(f.platforms[f.cleared+1])
@@ -25860,10 +26664,12 @@ function tickFeed(){
   const safe=f.platforms[f.cleared];
   Object.assign(player,{x:safe.x,y:safe.y,on:safe.id,vx:0,vy:0,push:0,dive:false,drop:null});
   if(f.event)f.event.jumped=false;
-  f.timeLeft=Math.max(1,f.timeLeft-180);hint('跌出信息流，回到上一条　−3 秒',70);
+  if(!f.main)f.timeLeft=Math.max(1,f.timeLeft-180);
+  if(f.depart)f.depart.jump=true;
+  hint(f.main?'回到上一条':'跌出信息流，回到上一条　−3 秒',70);
  }
- const target=clamp(layout.floor-player.y-(layout.floor-layout.shell)*.29,0,feedCount*geometry().step);
- if(!redSignal()||!player.on)f.scroll=lerp(f.scroll,target,.145)
+ const target=clamp(layout.floor-player.y-(layout.floor-layout.shell)*.29,0,(f.platforms.length-1)*geometry().step);
+ f.scroll=lerp(f.scroll,target,.145)
 }
 function photo(img,x,y,w,h){
  c.save();c.beginPath();c.roundRect(x,y,w,h,5);c.clip();
@@ -25917,10 +26723,9 @@ function drawCrossing(card,e){
  }else label(e.foul?'×':'✓',flag,y+2,13,WHITE,'center',800)
 }
 function cover(card,x,y,w,h){
- const id=feedStories[card.index-1].art;
- const key=feedStories[card.index-1].key;
- const pic=photos[key==='hurdle'?1:2];
- if(key!=='duelist'&&pic?.naturalWidth&&(id===1||key==='hurdle')){photo(pic,x,y,w,h);return}
+ const {art:id,key,rival}=storiesFor(level.feed?.main)[card.index-1];
+ const pic=photos[card.index===15?1:2];
+ if(!level.feed?.main&&key!=='duelist'&&pic?.naturalWidth&&(id===1||card.index===15)){photo(pic,x,y,w,h);return}
  c.save();c.beginPath();c.roundRect(x,y,w,h,4);c.clip();
  c.translate(x,y);c.scale(w/96,h/72);
  // Original miniature illustrations, drawn on a 96 by 72 grid.
@@ -25934,6 +26739,16 @@ function cover(card,x,y,w,h){
    box(-26,-10,4,20,1,'#fc8461')
   });
   label('*',48,38,23,WHITE,'center',800,mono)
+ }else if(key==='raccoon'){
+  box(0,0,96,72,0,'#254b50');
+  for(const x of [7,23,68,84]){
+   box(x-2,6,5,20,2,'#7ec4ad');box(x-6,14,13,34,4,'#61a690');
+   box(x-6,21,13,14,1,'#f6d195')
+  }
+  box(0,48,96,24,0,'#132f33');
+  label('/^   ^'+String.fromCharCode(92),48,28,15,'#edf5ed','center',800,mono);
+  label('(@o.o@)',48,44,18,'#edf5ed','center',800,mono);
+  label('  v-v  ',48,58,14,'#f5cc85','center',800,mono)
  }else if(key==='signal'){
   box(0,0,96,72,0,'#9fbccd');
   for(let i=0;i<8;i++)box(13*i,33+i*17%15,12,39,0,'#7191ab');
@@ -26005,7 +26820,8 @@ function cover(card,x,y,w,h){
   box(11,9,74,55,5,'#fbf9ff','#ac8ce0');
   box(11,9,74,12,3,'#8553c4');
   for(let j=0;j<3;j++)dot(18+j*5,15,1.3,'#eddcff');
-  rivals.sprite(card.index,48,60,feedStories[card.index-1].preview==='king'?.49:.63,1)
+  const kind=rival??level.feed?.bugs.find(b=>b.index===card.index)?.kind??4;
+  rivals.sprite(kind,48,60,kind===20?.49:.63,1)
  }else if(id===6){
   for(let i=0;i<13;i++){
    const h=22+i*13%22;
@@ -26022,6 +26838,45 @@ function cover(card,x,y,w,h){
 }
 const redNews='#ea3338';
 const okInk='#00836b',feedRed='#dc293e';
+function mainNewspaper(card){
+ const f=level.feed,story=mainFeedStories[card.index-1];
+ const {w,h,index}=card,x=card.x-w/2,y=card.y,pad=9;
+ const done=index<=f.cleared,ready=index===f.cleared+1;
+ const featured=story.key==='catch';
+ const thumbW=Math.min(w*.33,(h-6)*1.95),textW=w-thumbW-pad*3;
+ const accent=done?okInk:ready?feedRed:'#a8b0bb';
+ c.save();
+ if(!player.on&&Math.abs(player.x-card.x)<w/2+9&&player.y>y+3&&player.y-69*layout.scale<y+h)c.globalAlpha*=.35;
+ if(!done&&!ready)c.globalAlpha*=.86;
+ box(x,y,w,h,7,WHITE,'#dbe0e7');
+ line(x+5,y,x+w-5,y,accent,2);
+ if(ready)line(x,y,x+Math.min(w*.23,78),y,accent,2.5);
+ if(done)label('✓',x-6,y+8,10,okInk,'right',800,sans);
+ const fs=w<310?12:15,tx=x+pad;
+ const title=story.title,cap=Math.max(8,Math.floor(textW/fs));
+ const comma=title.indexOf('，')+1;
+ const split=comma>=cap*.68&&comma<=cap&&title.length-comma<=cap?comma:Math.min(cap,Math.ceil(title.length/2));
+ const lines=title.length>cap?[title.slice(0,split),title.slice(split)]:[title];
+ const titleY=y+(lines.length===1?.40:.26)*h;
+ lines.forEach((part,i)=>label(part,tx,titleY+i*(fs+1),fs,'#1c2027','left',750,sans,textW));
+ const by=y+h-7;
+ label((done?'✓ ':ready?'▶ ':'')+String(index).padStart(2,'0')+'  ·  '+story.category,tx,by-2,11,accent,'left',700,sans,textW);
+ if(featured){
+  box(x+w-thumbW-5,y+5,thumbW,h-10,5,'#fff1da');
+  label(catMemes[Math.floor(clock/48)%catMemes.length][1],x+w-thumbW/2-5,y+h/2,16,'#8b4d28','center',800,mono,thumbW-6)
+ }else cover(card,x+w-thumbW-5,y+5,thumbW,h-10);
+ if(ready&&story.rival===20&&!f.event)label('▾',card.x,y-12,16,accent,'center',800);
+ c.restore();
+}
+function feedFeature(x,y){
+ const f=level.feed,e=f?.event;
+ if(!f?.main||e?.key!=='raccoon')return false;
+ const card=f.platforms[f.cleared+1];
+ if(player.on!==card.id)return false;
+ if(x!==undefined&&(Math.abs(x-card.x)>card.w/2||y<card.y+f.scroll-85||y>card.y+f.scroll+card.h))return false;
+ if(!e.playing){e.playing=clock;clickSound()}
+ return true
+}
 function newspaper(card,t){
  const {w,h,index:i}=card,x=card.x-w/2,y=card.y;
  const f=level.feed,story=feedStories[i-1],last=i===feedCount;
@@ -26139,7 +26994,39 @@ function drawFeedEvent(){
  if(player.on&&player.on!==card.id&&['relay','signal'].includes(e.key))return;
  if(e.key==='signal'){drawCrossing(card,e);return}
  c.save();
- if(e.key==='express'||e.key==='duelist'){
+ if(e.key==='raccoon'){
+   const age=e.playing?clock-e.playing:0;
+   const doorX=clamp(card.x+w*.28,x+34,x+w-32);
+   const unit=Math.min(k,w/280);
+   at(doorX,y,unit,()=>{
+    box(-35,-69,70,69,2,'#182d35','#526264',2);
+    box(-30,-62,60,62,0,'#293245');
+    if(age>8){
+     const lit=age>19&&age<46,peek=smooth((age-12)/15);
+     c.save();c.beginPath();c.rect(-30,-62,60,62);c.clip();
+     c.translate(14-22*peek,-1);
+     c.rotate(-.22+Math.sin(age*.13)*.055);
+     path('M-17 -19Q-39 1 -20 0Q-10 -3 -5 -9',null,'#756b70',9);
+     line(-25,-7,-21,0,'#323045',3);
+     path('M-22 -5L-13 -28L13 -24L22 -4L8 0H-14Z','#3f4c6a');
+     path('M-13 -26L-22 -35L-16 -53L-6 -46L12 -47L19 -57L24 -39L18 -28L4 -19Z','#b9b2ab');
+     path('M-18 -39L-7 -42L0 -35L13 -42L21 -37L14 -30L0 -31L-12 -32Z','#303147');
+     line(-14,-37,-7,-35,'#fff3d3',2);line(7,-35,15,-38,'#fff3d3',2);
+     box(-2,-28,7,4,1,'#242434');
+     line(-13,-18,-6,-7,'#f2813d',4);line(10,-20,15,-9,'#f2813d',4);
+     c.rotate((1-smooth((age-19)/13))*.61);
+     box(11,-21,18,7,1,'#7f8e95');box(24,-22,6,9,1,lit?'#fff5bd':'#b2b8b9');
+     if(lit)path('M29 -22L46 -36V-7L29 -15Z','#ffeaae65');
+     if(age===46||age===47)dot(29,-18,3,'#efb45c');
+     c.restore();
+    }
+    const open=smooth((age-4)/23);
+    box(-30,-62,60*(1-open*.94),62,2,'#758482','#b5c3bb');
+    if(open<.84)dot(22-54*open,-25,2.7,'#d9c27a');
+    line(-36,0,36,0,'#b5c3bb',2);
+   });
+   hover(!e.playing?'敲一下门 · E':age<24?'咔哒。':age<106?'灯是我关的。气氛到了。':'这段别剪。',card.x-w*.15);
+ }else if(e.key==='express'||e.key==='duelist'){
   crossings.draw(e,card,hover);
  }else if(e.key==='landing'||e.key==='catch'){
   const cx=card.x+w*e.target,half=w*(e.key==='landing'?.14:.13);
@@ -26158,9 +27045,18 @@ function drawFeedEvent(){
   }else{
    const py=y-height+(height-10)*e.fall**1.4;
    line(cx,py-15,cx,py,'#4ec8ab',2);
-   box(cx-11,py-8,22,16,3,'#0a9174');
-   label('<>',cx,py,11,WHITE,'center',800,mono);
-   hover(e.warning?'漏接，再试一次':'接住碎片  '+tally,other)
+   if(f.main){
+    const [caption,face]=catMemes[e.count];
+    const top=Math.max(feedHead()+5-f.scroll,py-44);
+    box(cx-28,top,56,43,3,WHITE,'#91aca1');
+    label(face,cx,top+15,15,'#926248','center',800,mono,50);
+    label(caption,cx,top+36,10,'#26262c','center',750,sans,50);
+    hover(e.warning?'这张再接一次':'接住猫梗图  '+tally,other)
+   }else{
+    box(cx-11,py-8,22,16,3,'#0a9174');
+    label('<>',cx,py,11,WHITE,'center',800,mono);
+    hover(e.warning?'漏接，再试一次':'接住碎片  '+tally,other)
+   }
   }
  }else if(e.key==='intercept'){
   const py=y-30*k,r=Math.min(w*.32,88*k),dir=e.side;
@@ -26171,11 +27067,33 @@ function drawFeedEvent(){
   }
   hover(e.warning?'错过了，准备下一道':e.blocked?'成功拦截':(dir<0?'向左':'向右')+'迎击  '+tally);
  }else if(e.key==='train'){
-
-  const cx=clamp(player.x,54*k,W-54*k);
+  const cx=f.main?card.x:clamp(player.x,54*k,W-54*k);
   const open=1-smooth(e.age/12)+smooth((e.age-e.goal+24)/24);
   const jitter=e.warning?Math.sin(clock*1.5)*1.6:0;
-  // Two glazed sliding panels close on the platform. Retain the visible actor.
+  if(f.main){
+   const scale=Math.min(k,w/315),height=Math.min(78*scale,geometry().step*.72);
+   const width=w-8,bodyX=x+4;
+   c.save();c.beginPath();c.rect(bodyX,y-height-4,width,height+4);c.clip();
+   box(bodyX,y-height,width,height,6,'#c2d3dc','#505b69',2);
+   box(bodyX,y-height+height*.72,width,8*scale,0,'#b23b4b');
+   for(const pos of [.17,.83]){
+    const glass=w*.19;
+    box(bodyX+width*pos-glass/2,y-height*.78,glass,height*.38,3,'#283e55','#859fae');
+   }
+   const doorW=width*.32,top=y-height+7*scale;
+   box(cx-doorW/2,top,doorW,y-top,2,'#253447');
+   for(const dir of [-1,1]){
+    const xx=cx+dir*doorW*open*.38-(dir<0?doorW/2:0);
+    box(xx,top,doorW/2,y-top,2,'#dbe4e8','#647482');
+    box(xx+doorW*.10,top+height*.12,doorW*.30,height*.28,2,'#7896ac');
+   }
+   line(bodyX,y-1,bodyX+width,y-1,'#313e50',3);
+   label('末班车',bodyX+width*.17,y-height*.90,9,WHITE,'center',690);
+   c.restore();
+   hover('车门开启 '+((e.goal-e.count)/60).toFixed(1)+' s',cx);
+   box(bodyX,y,width*e.count/e.goal,3,0,feedRed);
+   c.restore();return
+  }
   at(cx+jitter,y,k,()=>{
    for(const d of [-1,1]){
     c.save();c.scale(d,1);c.translate(open*33,0);
@@ -26234,7 +27152,7 @@ function drawFeedEvent(){
    box(xx-4,y-21*k,8,22*k,2,feedRed);
    label(dir>0?'»':'«',xx+dir*13,y-15*k,22,feedRed,'center',900)
   }
-  hover(e.warning?'碰到红线　−2 秒':'避开红线  '+tally)
+  hover(e.warning?(f.main?'再跳一次':'碰到红线　−2 秒'):'避开红线  '+tally)
  }else if(e.key==='pin'){
   hover('最后一击  ↓  下劈');
   for(let j=0;j<20;j++){
@@ -26255,16 +27173,17 @@ function drawFeedRanking(f,t){
  const {right,side}=columns();
  if(!side||!f)return;
  const x=right-side,y=feedHead()+20,h=layout.floor-y-17;
- const start=chapter(f.cleared)*chapterSize;
+ const stories=storiesFor(f.main),size=f.main?4:chapterSize;
+ const start=Math.min(stories.length-size,Math.floor(f.cleared/size)*size);
  c.save();c.globalAlpha=t;
  box(x,y,side,h,10,WHITE);
  at(x+25,y+27,.83,()=>path('M0 -13Q2 -5 -6 -4L-7 -8Q-15 5 -3 11Q-6 4 0 1Q6 6 3 11Q16 5 7 -8L5 -3Q4 -10 0 -13Z',feedRed));
  label('头疼热榜',x+43,y+28,18,dark,'left',750);
- label(['末班车','追查信号','剧场现场'][start/chapterSize],right-17,y+28,13,'#80838a','right',500);
+ label(f.main?f.cleared+' / '+stories.length:['末班车','追查信号','剧场现场'][start/size],right-17,y+28,13,'#80838a','right',500);
  line(x+16,y+52,right-16,y+52,'#ebecef');
- const row=Math.min(48,(h-95)/chapterSize);
- for(let j=0;j<chapterSize;j++){
-  const story=feedStories[start+j],mid=y+55+(j+.5)*row;
+ const row=Math.min(48,(h-95)/size);
+ for(let j=0;j<size;j++){
+  const story=stories[start+j],mid=y+55+(j+.5)*row;
   const on=story.index===f.cleared+1,done=story.index<=f.cleared;
   if(rivals.rankRow(f,story,x,mid,side,row))continue;
   if(on)box(x+7,mid-row*.43,side-14,row*.86,6,'#fff1f1');
@@ -26273,7 +27192,7 @@ function drawFeedRanking(f,t){
  }
  const fy=y+h-20;
  label('本段进度',x+17,fy,12,'#757c86','left',500);
- for(let i=0;i<chapterSize;i++)box(x+85+i*(side-99)/chapterSize,fy-3,(side-99)/chapterSize-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
+ for(let i=0;i<size;i++)box(x+85+i*(side-99)/size,fy-3,(side-99)/size-4,6,2,i+start<f.cleared?okInk:'#e8eaed');
  c.restore()
 }
 function drawFeed(){
@@ -26283,7 +27202,7 @@ function drawFeed(){
  box(0,layout.shell,W,H-layout.shell,0,'#f6f7f9');
  const col=columns();
  c.fillStyle='#dee2e8';c.beginPath();
- for(let x=col.left+7;x<col.left+col.field;x+=21){
+ if(!f?.main)for(let x=col.left+7;x<col.left+col.field;x+=21){
   for(let y=head+scroll%21;y<layout.floor;y+=21){c.moveTo(x+.8,y);c.arc(x,y,.8,0,TAU)}
  }
  c.fill();
@@ -26294,7 +27213,12 @@ function drawFeed(){
   if(top<head+6||top>layout.floor)continue;
   c.save();c.globalAlpha*=smooth((top-head-6)/23);
   const available=layout.floor-top;
-  if(available<card.h+1){
+  if(card.id==='car-link'){
+   const x=card.x-card.w/2;
+   box(x,card.y,card.w,Math.min(available,card.h),4,'#fff7e0','#d69b24',1.6);
+   label('懂车王 · 进入试驾 ↗',card.x,card.y+Math.min(22,card.h/2),14,'#5b3995','center',750,sans,card.w-12);
+  }else if(f?.main)mainNewspaper(card);
+  else if(available<card.h+1){
    const done=f&&card.index<=f.cleared;
    const x=card.x-card.w/2;
    if(available>9)box(x,card.y,card.w,available,6,'#fff');
@@ -26313,7 +27237,12 @@ function drawFeed(){
  box(0,layout.shell,W,head-layout.shell,0,WHITE);
  const y=(head+layout.shell)/2,small=W<610;
  label('今日头疼',12,y,small?18:layout.short?19:27,'#ea303b','left',900);
- if(f){
+ if(f?.main){
+  label(f.cleared+' / '+mainFeedStories.length,W-18,y,15,dark,'right',800,mono);
+  label('♥'.repeat(player.hp),W-92,y,15,feedRed,'right',650,sans);
+  box(0,head-3,W,3,0,'#ebedf1');
+  box(0,head-3,W*f.cleared/mainFeedStories.length,3,0,feedRed);
+ }else if(f){
   const seconds=f.timeLeft/60, urgent=seconds<=5,critical=seconds<=3;
   const accent=critical?'#cf1835':urgent?'#ba6105':dark;
   const timerRight=W-(small?101:143);
@@ -26353,6 +27282,11 @@ function endCard(){
  const f=level.feed,w=Math.min(W-34,380),x=(W-w)/2,y=H*.45;
  box(0,layout.shell,W,H-layout.shell,0,'#1a15214d');
  box(x,y-58,w,136,13,WHITE);
+ if(f.main){
+  label('缓存耗尽',W/2,y-25,22,dark,'center',700);
+  label('已修复 '+f.cleared+' / '+mainFeedStories.length,W/2,y+9,14,'#626a75');
+  label('点击从第 '+(f.checkpoint+1)+' 条重试',W/2,y+46,15,colorRed,'center',650);return
+ }
  label(f.timeout?'本条时间到':f.lost?'缓存耗尽':'信息流已修复',W/2,y-25,22,dark,'center',700);
  label('已完成 '+f.cleared+' / '+feedCount+'　·　剩余 '+clockText(f.timeLeft),W/2,y+9,14,'#626a75','center',500);
  label(f.lost?'点击从第 '+(f.checkpoint+1)+' 条重试 · '+clockText(cardFrames(f.checkpoint)):location.hash==='#practice'?'点击重新挑战':'点击阅读现场报道',W/2,y+46,15,colorRed,'center',650,sans,w-30)
@@ -26373,14 +27307,16 @@ function openReport(){
  else location.assign(location.protocol==='file:'?'prologue.html#hotrank':'./#hotrank');
 }
 function retryOrRead(){
- if(level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
+ if(!level.feed.main&&level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
  if(level.feed.finale!==undefined){
+  if(level.feed.main)return;
   if(clock-level.feed.finale<16)return;
   if(embedded&&lessonHost.toRank){lessonHost.finish(true);return}
  }
  if(level.feed.lost)startFeed(true,level.feed.checkpoint);else openReport();
 }
 function replay(){
+ if(level.feed?.main){startFeed(true,level.feed.checkpoint,true);return}
  if(level.feed){openReport();return;}
  if(level.stage!=='reflow')startFeed(true);
 }
@@ -26411,12 +27347,20 @@ function action(key,aimFace,aimUp=false){
  if(L.finished){retryOrRead();return}
  if(redSignal()){foulSignal();return}
  if(lockedInTrain()){L.feed.event.warning=18;return}
- if(key==='confirm'){confirmLink();return}
+ if(key==='confirm'){
+  if(feedFeature())return;
+  confirmLink();return
+ }
  if(key==='down'&&p.on&&p.on!=='floor'){
   if(L.stage==='links'||L.feed)drop();
   return
  }
  if(key==='jump'){
+  if(L.feed?.depart?.jump&&!p.on&&!p.coyote){
+   L.feed.depart.jump=false;lift(geometry().step*1.04,19);
+   tone(420,700,.09);burst(p.x,p.y,'#b088ed',8);
+   return
+  }
   if(held('down')&&p.on&&p.on!=='floor')drop();
   else p.jumpBuffer=7
  }
@@ -26451,7 +27395,7 @@ function navAction(x,y){
   else if(x>=tx+tw&&x<tx+tw*2&&unlocked)replay();
  }else if(Math.abs(y-dy)<19){
   const i=Math.round((x-layout.refreshX)/step)+2;
-  if(i===2){if(level.feed)startFeed(true);else reset()}
+  if(i===2){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
   else if(i===0&&level.feed)reset();
   else if(unlocked&&(i===1||x>=address&&x<address+aw))replay();
  }
@@ -26478,6 +27422,7 @@ listen(canvas,'pointerdown',e=>{
  if(navAction(x,y))return;
  if(level.stage==='approach'&&inRect(x,y,challengeButton())){swarmStart();return}
  if(level.finished){retryOrRead();return}
+ if(feedFeature(x,y))return;
  if(lockedInTrain()){level.feed.event.warning=18;return}
  if(layout.touch&&thumb.start(e)){canvas.setPointerCapture(e.pointerId);return}
  if(layout.touch&&y>layout.floor){action('jump');return}
@@ -26499,11 +27444,13 @@ listen(canvas,'pointermove',e=>{
  shots.point(e);
  if(thumb.move(e)||shots.move(e))return;
  const x=e.offsetX,y=e.offsetY,{tx,tw,step,h,dy,x:address,aw}=toolbar();
+
  const nav=Math.round((x-layout.refreshX)/step)+2;
  const action=y<h?((level.feed&&x>=tx&&x<tx+tw)||(unlocked&&x>=tx+tw&&x<tx+2*tw)):
    y<layout.shell?(incognito.allowed()&&inRect(x,y,incognito.button())||Math.abs(y-dy)<19&&
      (nav===2||nav===0&&level.feed||unlocked&&(nav===1||x>=address&&x<address+aw))):
-   ((level.stage==='approach'&&inRect(x,y,challengeButton()))||overLink(x,y)||level.finished);
+   ((level.stage==='approach'&&inRect(x,y,challengeButton()))||overLink(x,y)||level.finished||
+    (!!level.feed?.main&&level.feed.event?.key==='raccoon'));
  browserPointer.set(canvas,action?'link':'arrow');
 });
 let last=0,carry=0,manual=false;
@@ -26520,8 +27467,14 @@ function simulate(ms){
   }
   if(player.on!=='link1')wasOnLink=false;
   tick();carry-=dt;
-  const finale=level.feed?.finale;
+  const f=level.feed,finale=f?.finale;
+  if(embedded&&f?.depart?.ready){
+   saveMainCheckpoint(0);
+   lessonHost.finish(true);
+   return
+  }
   if(embedded&&lessonHost.toRank&&finale!==undefined&&clock-finale>=rivals.finaleFrames()){
+   if(f.main){if(!f.depart)startFeedDeparture();continue}
    lessonHost.finish(true);
    return;
   }

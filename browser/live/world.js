@@ -146,14 +146,15 @@ function createLive(image, prior = null) {
     return true;
   }
 
-  function reset(phase) {
-    const boss = phase === 'boss', climb = phase === 'climb';
+  function reset(phase, progress = {}) {
+    const boss = phase === 'boss', saved = !boss && !!progress.checkpoint;
     scene = boss ? makeLiveCore() : makeLiveClimb();
     Object.assign(g, {
-      phase, subPage: 'feed', resume: climb, checkpoint: climb || boss, key: climb || boss, spark: false,
-      mgUnlocked: boss ? true : g.mgUnlocked, cinUnlocked: boss ? true : g.cinUnlocked, drawer: climb ? 1 : 0,
-      theme: phase === 'manual' ? 'food' : 'beat', video: 0, frozen: 0, cool: 0, slide: 0,
-      next: boss ? 8 : climb ? 3.5 : Infinity, camY: climb ? 340 : 0,
+      phase, subPage: 'feed', resume: saved, checkpoint: saved || boss,
+      key: boss || !!progress.key, spark: !boss && !!progress.spark,
+      mgUnlocked: boss || !!progress.mgUnlocked, cinUnlocked: boss || !!progress.cinUnlocked, drawer: 0,
+      theme: boss ? 'beat' : 'food', video: 0, frozen: 0, cool: 0, slide: 0,
+      next: boss ? 8 : Infinity, camY: saved ? 305 : 0,
       heat: 999999, likes: 0, heartLit: false,
       bullets: [], particles: [], trails: [], impacts: [], rings: [], ghosts: [],
       noticeTime: 0,
@@ -164,7 +165,7 @@ function createLive(image, prior = null) {
       stun: 0, slash: 0, castPose: 0, vx: 0, vy: 0, dive: false,
       scale: boss ? .58 : .42,
     });
-    if (!boss && g.checkpoint) g.camY = 350;
+    jumps = 2; dropId = '';
     arenaRig.init(p); arenaRig.step(p, g.time);
     airRecoil = 1;
     beat = grace = still = cooldown = hitstop = respawn = jumpQueue = releaseAfter = count = 0;
@@ -469,7 +470,10 @@ function createLive(image, prior = null) {
     }
     if (respawn > 0) {
       respawn -= dt;
-      if (respawn <= 0) { const hadCp = g.checkpoint, hadMg = g.mgUnlocked, hadCin = g.cinUnlocked, hadSp = g.spark, hadK = g.key; reset(g.phase === 'boss' ? 'boss' : 'manual'); g.checkpoint = hadCp; g.mgUnlocked = hadMg; g.cinUnlocked = hadCin; g.spark = hadSp; g.key = hadK; if (hadCp && g.phase !== 'boss') { p.x = 554; p.y = 700; p.on = null; g.camY = 350; } g.cache = Math.max(35, g.cache); }
+      if (respawn <= 0) {
+        reset(g.phase === 'boss' ? 'boss' : 'manual', g);
+        g.cache = Math.max(35, g.cache);
+      }
       return;
     }
     for (const name of ['guard', 'inv', 'stun', 'hurt', 'burst', 'evade', 'slash', 'castPose']) p[name] = Math.max(0, p[name] - dt);
@@ -519,7 +523,7 @@ function createLive(image, prior = null) {
     arenaRig.step(p, g.time);
   }
 
-  if (prior?.phase === 'boss' || prior?.checkpoint) reset(prior.phase === 'boss' ? 'boss' : 'climb');
+  if (prior?.phase === 'boss' || prior?.checkpoint) reset(prior.phase === 'boss' ? 'boss' : 'manual', prior);
   else { arenaRig.init(p); arenaRig.step(p, 0); build(); }
   return g;
 }

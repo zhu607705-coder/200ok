@@ -1,5 +1,12 @@
 'use strict';
 
+const towerTabs=['全部','公开课','游戏','二次元','音乐','影视','美食','知识','小剧场','生活vlog','体育','旅行','亲子','动物','三农','汽车','美妆穿搭'].map((label,i,all)=>{
+  const theme=({美食:'food',音乐:'beat',生活vlog:'chat'})[label];
+  const width=label.length*13+4;
+  const x=138+all.slice(0,i).reduce((sum,t)=>sum+t.length*13+23,0);
+  return {label,theme,x,width};
+});
+
 function makeLiveSkin() {
   const pink='#fe2c55', mint='#25f4ee', blue='#3b82f6', bg='#161823', white='#fff';
   const muted='#acafbf', rail='#1e202e', stroke='#3a3f58', tau=2*Math.PI;
@@ -9,65 +16,14 @@ function makeLiveSkin() {
     beat:{num:2,name:'低空飞行现场',caption:'把夜色点燃，下一拍一起跳！   #篝火派对  #电子音乐',music:'失重节拍',stats:['16.4万','1352','3.2万','9577']},
     chat:{num:3,name:'越过天台',caption:'翻过这道墙，能看到整座城市。   #街头跑酷  #夜行',music:'楼顶追风',stats:['12.8万','2591','2.6万','7521']}
   };
-  const navGroups=[
-    [
-      ['精选','M12 2C7 2 4 6 4 11C4 16 7 20 12 20C17 20 20 16 20 11C20 6 17 2 12 2ZM9 10A1.2 1.2 0 1 0 9 10.1M15 10A1.2 1.2 0 1 0 15 10.1M9 14Q12 16.5 15 14'],
-      ['推荐','M11 2Q12 11 21 12Q12 13 11 22Q10 13 1 12Q10 11 11 2ZM19 1V7M16 4H22'],
-      ['AI抖音','M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5Z']
-    ],
-    [
-      ['关注','M14 8A4.5 4.5 0 1 1 5 8A4.5 4.5 0 1 1 14 8M2 21Q2 15 9.5 15Q17 15 17 21M19 6V14M15 10H23'],
-      ['朋友','M6 8A4 4 0 1 0 14 8A4 4 0 1 0 6 8M2 21Q2 14 10 14Q18 14 18 21M16 4Q23 8 16 12M18 14Q23 15 23 20'],
-      ['我的','M7 8A5 5 0 1 0 17 8A5 5 0 1 0 7 8M3 22Q3 15 12 15Q21 15 21 22Z']
-    ],
-    [
-      ['直播','M5 4H19Q22 4 22 7V17Q22 20 19 20H5Q2 20 2 17V7Q2 4 5 4ZM8 10V14M12 7V17M16 10V14'],
-      ['放映厅','M3 8H21V20H3ZM3 8L2 4L20 1L21 5ZM9 12L14 15L9 18Z'],
-      ['短剧','M5 2H19Q21 2 21 4V20Q21 22 19 22H5Q3 22 3 20V4Q3 2 5 2ZM9 8L16 12L9 16Z'],
-      ['小游戏','M6 8H18Q22 8 22 12V15Q22 19 18 19H15L13 16H11L9 19H6Q2 19 2 15V12Q2 8 6 8ZM8 11V15M6 13H10M16 12H16.1M18 14H18.1']
-    ]
-  ];
-  const categoryTabs=['全部','公开课','游戏','二次元','音乐','影视','美食','知识','小剧场','生活vlog','体育','旅行','亲子','动物','三农','汽车','美妆穿搭'];
   const headerTools=[
-    ['充钻石','M6 4H18L22 9L12 21L2 9ZM2 9H22M12 4L8 9L12 21L16 9Z',false],
-    ['客户端','M3 5H21V16H3ZM8 20H16M12 16V20',true],
+    ['道具','M6 4H18L22 9L12 21L2 9ZM2 9H22M12 4L8 9L12 21L16 9Z',false],
+    ['设备','M3 5H21V16H3ZM8 20H16M12 16V20',true],
     ['壁纸','M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5Z',false],
     ['通知','M18 8A6 6 0 0 0 6 8C6 15 3 17 3 17H21S18 15 18 8M10 20A2 2 0 0 0 14 20',false],
     ['消息','M22 2L11 13M22 2L15 22L11 13L2 9Z',false],
     ['投稿','M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM12 8V16M8 12H16',false],
   ];
-  const feedCards={
-    food:[
-      ['深夜一碗热油拌面，香到隔壁敲门 #深夜食堂','@小栗的深夜厨房 · 2小时前','3.5万','07:18','#283c3c','#49312a'],
-      ['凌晨两点街头炭火烧烤，一口沦陷 #美食探店','@夜宵研究所 · 1天前','12.3万','11:42','#3a2926','#1f2b38'],
-      ['手工拉面教学：劲道爽滑的秘诀全在这 #厨房','@面点老张 · 3天前','8.0万','04:08','#2a3833','#3d2f24'],
-      ['还原动漫里的黄金炒饭，粒粒分明！ #料理','@次元食客 · 5天前','24.1万','06:39','#3b3120','#22283a'],
-      ['冰室限定甜品：零下十度锁鲜秘密 #甜品','@冰镇小馆 · 10月5日','5.1万','09:55','#1c3545','#24293b'],
-      ['一锅浓郁豚骨汤底熬制全记录 #日式拉面','@雨夜拉面屋 · 11月10日','19.2万','14:29','#382b23','#242736'],
-      ['挑战50元做一桌高颜值宵夜大餐 #生活vlog','@厨房小能手 · 12月7日','6.4万','08:15','#29333d','#362930'],
-      ['为什么老店的辣椒油这么香？秘方揭晓','@川味实验室 · 昨天','31.8万','05:14','#3d2124','#232535']
-    ],
-    beat:[
-      ['百大DJ现场：失重节拍点燃整座夜空 #电音','@低空飞行现场 · 刚刚','78.1万','07:24','#2c1738','#42162d'],
-      ['合成器即兴演奏：赛博霓虹下的律动 #音乐','@霓虹音轨 · 2天前','16.4万','04:29','#1b1d3f','#3a183b'],
-      ['黑胶唱片里藏着的80年代城市夜景 #CityPop','@午夜唱片行 · 4天前','9.8万','06:12','#261a3b','#1b2a40'],
-      ['超燃踩点混剪：一秒进入高能节奏 #踩点','@节拍制造机 · 6天前','326.3万','01:08','#3c1630','#1e1d3b'],
-      ['电子鼓手挑战200BPM极限手速！ #乐器','@鼓点实验室 · 10月12日','14.2万','03:45','#221c3d','#3c1b2c'],
-      ['灯光舞美全纪实：万人电音节幕后 #现场','@舞台视觉 · 11月2日','5.3万','12:18','#1b263d','#32193c'],
-      ['用浏览器音效做一首赛博朋克舞曲 #创意','@代码音乐人 · 3天前','42.6万','05:50','#1a2c38','#2e1b3b'],
-      ['耳机警告！3D环绕低音炮测试曲 #无损音乐','@声场玩家 · 昨天','21.5万','04:14','#281938','#1d2236']
-    ],
-    chat:[
-      ['第一视角越过天台：夜幕下的城市跑酷 #极限','@越过天台 · 3小时前','12.8万','04:18','#1d2240','#34244a'],
-      ['城市霓虹摄影：如何拍出赛博电影感 #vlog','@夜行摄影师 · 1天前','19.2万','08:42','#1c2a3e','#2f2345'],
-      ['从屋顶俯瞰凌晨三点的跨海大桥 #城市夜景','@高空视角 · 2天前','8.6万','03:25','#212542','#2c1f3d'],
-      ['街头滑板少女：雨后广场的丝滑连招 #街头','@滑板日记 · 5天前','45.2万','02:56','#262240','#1f3042'],
-      ['独立开发者的一天：用代码复刻整个互联网','@像素建筑师 · 10月5日','28.4万','11:30','#1b2538','#282442'],
-      ['天台音响改造计划：把客厅搬上楼顶 #生活','@楼顶追风 · 11月18日','7.9万','09:12','#292142','#1f293c'],
-      ['城市探索指南：藏在写字楼顶的秘密花园','@城市漫游 · 12月1日','15.6万','06:48','#1f2c3d','#312440'],
-      ['极限挑战：一口气跑完城市最高观景台！','@极速光标 · 昨天','53.1万','05:33','#241f3f','#1d2d3d']
-    ]
-  };
   const heart='M12 21C9 18 1 13 1 7.9C1 1.2 8.1 .3 12 5C15.9 .3 23 1.2 23 7.9C23 13 15 18 12 21Z';
   const star='M12 1L15.4 8.1L23 9.4L17.5 15L18.8 23L12 19.2L5.2 23L6.5 15L1 9.4L8.6 8.1Z';
   const music='M10 1H15Q15 6 21 7V12Q17 12 15 10V16A7 7 0 1 1 8 9V14A2.5 2.5 0 1 0 10 16Z';
@@ -344,7 +300,6 @@ function makeLiveSkin() {
     icon('search',781,80,14.5,white,2);
     left('搜索',796,80,13,white,600);
 
-    // 3. Top-Right Authentic Douyin PC Utility Icons (充钻石 / 客户端[NEW] / 壁纸 / 通知 / 消息 / 投稿)
     headerTools.forEach(([name,d,isNew],i)=>{
       const cx=892+i*48;
       glyph(d,cx,71,14.5,'#c9ccd8',false,1.6);
@@ -355,55 +310,27 @@ function makeLiveSkin() {
       }
     });
 
-    // 4. Far-Right Authentic Red "登录" Pill Button
     box(1184,63,78,33,10,pink);
     glyph('M12 8A3.5 3.5 0 1 0 12 15A3.5 3.5 0 1 0 12 8M5 20Q5 15 12 15Q19 15 19 20',1205,79.5,14,white,true);
-    left('登录',1217,80,13.5,white,700);
+    left('访客',1217,80,13.5,white,700);
 
     // 5. Authentic 17-Tab Category Bar (y=102..128 across full width x=138..1258)
     const activeTab=g?.phase==='boss'?'全部':g?.theme==='food'?'美食':g?.theme==='beat'?'音乐':'生活vlog';
     const interactive=g?.phase==='manual';
-    let tx=138;
-    for(const tab of categoryTabs){
+    for(const {label:tab,theme,x:tx,width:tw} of towerTabs){
       if(tx>1232)break;
       const on=tab===activeTab;
-      const isSwitch=interactive&&(tab==='美食'||tab==='音乐'||tab==='生活vlog');
-      const tw=tab.length*13+4;
+      const isSwitch=interactive&&theme;
       left(tab,tx,114,13,on?white:isSwitch?'#dce6ff':'#9a9eb2',on?700:500);
       if(on)box(tx+3,125,Math.max(18,tw-10),2.5,1.5,pink);
       else if(isSwitch)box(tx+4,125,Math.max(14,tw-12),1.5,1,'#25f4ee55');
-      tx+=tw+19;
     }
     line(396,128,1264,128,'#2e3347',1.5);
   }
   function shell(g){
     box(0,0,1280,660,0,bg);
     drawStickyHeader(g);
-    // Fixed sidebar for single-screen Boss mode
-    let ny=136;
-    navGroups.forEach((group,gi)=>{
-      group.forEach(([s,d],i)=>{
-        const active=gi===0&&i===0;
-        const col=active?white:'#b7bac9';
-        if(active)box(10,ny,106,30,8,'#292b39');
-        glyph(d,29,ny+15,15,col,active&&i===0,1.6);
-        left(s,46,ny+15.5,13,col,active?700:500);
-        if(s==='小游戏')dot(94,ny+15.5,3,pink);
-        ny+=31;
-      });
-      if(gi<navGroups.length-1){
-        line(18,ny+3,108,ny+3,'#252736',1);
-        ny+=9;
-      }
-    });
-    box(10,496,106,96,10,'#1e202c','#2b2e3d',1);
-    box(18,505,17,17,5,'#11131d');mark(26.5,513.5,11);
-    left('抖音精选',40,514,12,white,700);
-    left('手机随时看更方便',18,534,9.5,'#8d91a5',400);
-    box(18,551,74,24,6,mint);
-    label('桌面模式',55,563,10.5,'#111420','center',750);
-    left('200 OK · 抖音',14,610,9.5,'#5c6073',400);
-    left('京ICP备16016397号',14,624,9,'#4e5264',400);
+    drawStickySidebar(g);
   }
   function railIcons(g,data){
     const x=1216,boss=g.phase==='boss',manual=g.phase==='manual';
@@ -577,12 +504,12 @@ function makeLiveSkin() {
     for(const item of sideItems){
       const y=item.y;
       if(item.divBefore)line(18,y-6,108,y-6,'#232635',1);
-      const isCur=item.page&&item.page===sub;
+      const isCur=g.phase==='boss'?item.label==='直播':item.page&&item.page===sub;
       const unlocked=item.page==='feed'||(item.page==='minigame'&&g?.mgUnlocked)||(item.page==='cinema'&&g?.cinUnlocked);
       const locked=item.page&&!unlocked;
       const needSpark=item.page==='minigame'&&unlocked&&!g?.spark&&!g?.key;
       const needKey=item.page==='cinema'&&unlocked&&g?.spark&&!g?.key;
-      const canClick=item.page&&unlocked&&(sub!=='feed'||nearLeft);
+      const canClick=g.phase!=='boss'&&item.page&&unlocked&&(sub!=='feed'||nearLeft);
       if(isCur){
         box(10,y,106,29,8,'#292b35');
       }else if((needSpark||needKey)&&canClick){
@@ -600,20 +527,18 @@ function makeLiveSkin() {
       }else if(item.page==='cinema'&&g?.key){
         left('✓',94,y+15,12,'#53f49e',800);
       }else if(item.page&&!isCur&&canClick){
-        label('按 E',111,y+15,8.5,needSpark?'#fcd34d':needKey?mint:'#8fd8ff','right',700);
+        label(g.touch?'进入':'按 E',111,y+15,8.5,needSpark?'#fcd34d':needKey?mint:'#8fd8ff','right',700);
       }else if(item.dot&&!locked&&!g?.spark&&!g?.key){
         dot(94,y+15,3,pink);
       }
     }
-    // Authentic bottom-left "抖音精选 · 下载 APP" card + ICP footer + 3 bottom icons
+    const goal=g.phase==='boss'?'击破推流核心':g.key?'返回塔顶':g.spark?'去放映厅融冰':'收集热门火花';
     box(10,484,106,96,10,'#1c1e2a','#282b3a',1);
     box(18,493,18,18,5,'#0f111a');mark(27,502,12);
-    left('抖音精选',41,502,12,white,700);
-    left('手机随时看更方便',18,523,9.5,'#8d91a5',400);
-    box(18,541,74,24,6,mint);
-    label('桌面模式',55,553,10.5,'#111420','center',750);
-    left('200 OK · 抖音',14,598,9.2,'#595d70',400);
-    left('200 OK · 本地模拟',14,613,8.6,'#4c5063',400);
+    left('我的收藏',41,502,12,white,700);
+    left(g.checkpoint?'已收藏 · 可续玩':'未到收藏点',18,523,10,'#b1b7cd',400);
+    label(goal,63,552,12,mint,'center',650);
+    left('200 OK · 抖音',14,605,10,'#777d97',400);
     glyph('M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8M12 2V5M12 19V22M2 12H5M19 12H22',24,640,13.5,'#6e7285',false,1.6);
     glyph('M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z',56,640,13.5,'#6e7285',false,1.5);
     glyph('M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M9.5 9A2.5 2.5 0 1 1 12 12V14M12 17.5H12.1',88,640,13.5,'#6e7285',false,1.6);
@@ -685,7 +610,7 @@ function makeLiveSkin() {
       // Subtle translucent floating keybind pill at bottom-right corner
       box(886,626,374,26,13,'#1a1d2bd8','#ffffff1f',1);
       const sub=g.subPage||'feed';
-      const hint=g.touch?'点双箭头切频道，靠近入口点回车键':sub==='minigame'?'微缩挑战 · J 挥刀砍怪 · E/Q 返回精选 · 穿越三房夺「🔥」'
+      const hint=sub==='feed'&&g.p.y<130&&!g.checkpoint?'向左走出搜索栏，从第一列落到起点  ↓':g.touch?'点双箭头切频道，靠近入口点回车键':sub==='minigame'?'微缩挑战 · J 挥刀砍怪 · E/Q 返回精选 · 穿越三房夺「🔥」'
         :sub==='cinema'?'微缩影院 · J 砍定格与融冰 · E/Q 返回精选 · 穿越三房拿「🔑」'
         :'Q 切频道 · J 挥刀弹射/机关 · E 进出已解锁密室 · Shift 冲刺';
       label(hint,1073,639.5,10.2,'#c7d2fe','center',500);
