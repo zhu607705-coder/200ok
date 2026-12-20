@@ -94,7 +94,7 @@ async function check(browser){
   assert.equal(s.stage,'combat');assert.equal(s.pack[1].hp,2);
   assert(s.ad.alive&&!s.pogo,'a bug is not a shortcut to the search bar');
 
-  for(const key of ['level2','level4','hotrank']){
+  for(const key of ['level2','classiclive','hotrank']){
     await open(key);await k.press('j');await step(13);await k.press('j');
     s=await step(1);assert(s.player.buffered,key+' did not remember the late tap');
     s=await step(7);assert.equal(s.player.pose,'slash2',key);

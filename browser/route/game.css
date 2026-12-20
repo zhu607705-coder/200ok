@@ -179,3 +179,5 @@
 #run-hud .run-touch [data-move=guard]{bottom:calc(var(--pad-bottom) + 55px);right:calc(var(--pad-right) + 116px);color:#ffc640;background:#17283bed;border-color:#ffdd77}
 #run-hud .run-touch [data-move=guard].held{background:#ffd263;color:#13243f}
 #run-hud .run-touch.can-finish [data-move=blade]{color:#09203c;background:#ffd363;border-color:#fff7be;box-shadow:0 0 14px #ffd641b5}
+#run-hud .run-touch [data-move=switch]{bottom:calc(var(--pad-bottom) + 123px)}
+#run-hud .run-touch [data-move=use]{right:calc(var(--pad-right) + 116px);bottom:calc(var(--pad-bottom) + 55px)}

@@ -11,13 +11,26 @@ function liveAddress(address,broken=false){
 function drawLiveTop(g){
   if(!g.domChrome&&g.phase!=='boss')liveAddress('https://www.douyin.com');
   const p=g.p;
-  label('HP',888,70,11,'#c8cad7','left',600,mono);
-  for(let i=0;i<p.max;i++)box(918+13*i,65,10,9,2,i<p.hp?'#fe3862':'#484b5c');
-  label('缓存',888,90,11,'#c8cad7','left');
-  box(918,87,127,6,3,'#474858');if(g.cache)box(918,87,1.27*g.cache,6,3,'#2be6da');
-  label(g.touch?'＋':'F5',1060,89,11,'#96f1ec','left',500,mono);
-  if(g.combo)label('♥ 连击',1128,79,13,'#62ecad','center',550);
-  if(g.ultimate)label(g.touch?'穿透波':'Ctrl+V',1214,79,14,g.cache>=50?'#ff5374':'#8592a7','center',600,mono);
+  if(g.phase==='boss'||g.sendGift){
+    label('HP',888,70,11,'#c8cad7','left',600,mono);
+    for(let i=0;i<p.max;i++)box(918+13*i,65,10,9,2,i<p.hp?'#fe3862':'#484b5c');
+    label('缓存',888,90,11,'#c8cad7','left');
+    box(918,87,127,6,3,'#474858');if(g.cache)box(918,87,1.27*g.cache,6,3,'#2be6da');
+    label('F5',1060,89,11,'#96f1ec','left',500,mono);
+    if(g.combo)label('♥ 连击',1128,79,13,'#62ecad','center',550);
+    if(g.ultimate)label('Ctrl+V',1214,79,14,g.cache>=50?'#ff5374':'#8592a7','center',600,mono);
+    return;
+  }
+  // Tucked neatly into the empty dark space between "抖音精选" Logo and center Search Bar (x=148..380)
+  // so all 6 authentic top-right Douyin utility icons & red "登录" button stay 100% unobstructed!
+  box(148,62,232,34,9,'#1d202d','#2d3145',1);
+  label('HP',158,72,10,'#b8bccd','left',600,mono);
+  for(let i=0;i<p.max;i++)box(180+11*i,68,8.5,7.5,2,i<p.hp?'#fe2c55':'#3a3e52');
+  label('缓存',158,87,10,'#b8bccd','left');
+  box(184,84,108,5,2.5,'#373a4c');if(g.cache)box(184,84,1.08*g.cache,5,2.5,'#25f4ee');
+  label('F5',298,86.5,10,'#96f1ec','left',600,mono);
+  if(g.combo)label('♥×3',332,79,10.5,'#62ecad','left',700);
+  if(g.ultimate)label('Ctrl+V',368,86.5,9.5,g.cache>=50?'#ff5374':'#7e8399','right',700,mono);
 }
 function drawLiveEnding(g){
   const t=g.transition;

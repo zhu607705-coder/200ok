@@ -431,12 +431,14 @@ return {init,step,render,select};
   }
   function draw(a,dark){
     lightInk=dark;
-    cursorV13.render(c,a,1,false,a.y<85?.62:.8);
+    const sc=a.scale??(a.y<85?.62:.8);
+    cursorV13.render(c,a,1,false,sc);
   }
   function drawGhost(a,dark,alpha=.35){
     lightInk=dark;
+    const sc=a.scale??(a.y<85?.65:.8);
     c.save();c.globalAlpha=alpha;
-    cursorV13.render(c,a,1,true,a.y<85?.65:.8);
+    cursorV13.render(c,a,1,true,sc);
     c.restore();
   }
   return {step,draw,drawGhost,init:cursorV13.init,

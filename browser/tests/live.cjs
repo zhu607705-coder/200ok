@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
  const p=await b.newPage({viewport:{width:1280,height:720},locale:'zh-CN',offline:true});
  const errors=[];
  p.on('pageerror',e=>{console.log('Error',e.message);errors.push(e.message)});
- await p.goto(pathToFileURL(path.resolve(__dirname,'../../抖音·无限刷屏机.html')).href);
+ await p.goto(pathToFileURL(path.resolve(__dirname,'../../抖音·无限刷屏机.html')).href+'#classiclive');
  let s;
  const step=async frames=>{s=await p.evaluate(n=>{advanceTime(n*1000/60);return JSON.parse(render_game_to_text())},frames);return s};
  const snap=async name=>{if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})};

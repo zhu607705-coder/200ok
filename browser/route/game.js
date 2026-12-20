@@ -8,7 +8,7 @@ const routePlay=(()=>{
     '点击「展开全文」搭桥。点两次红框上的 × 减少推荐，或用剑破墙。按住右键可连续发波，移动鼠标瞄准。红虚线预告横幅，跳过或迎面挥刀击碎。击破榜首后用二段跳抵达置顶汽车链接。',
     '试车官有两阶段。黄光出现时按 L 反击，按住可格挡，红色重击用跳跃或冲刺躲开。架势清空后靠近按 E 或再按一次 J 处决。击破第一阶段后可从尊戒 L86 继续。',
     '用输入框或快捷提问生成道路。击破回声的两条引用，再到输入框右下角打断深度思考。',
-    '切换视频时，位置和物品都会保留。找电音现场的火花，利用街头音响台回到厨房融冰，近身击中评论。收藏星可以存档，左下角的暂停键能让弹幕定格成跳板。直播中避开红色礼物和火箭，定格后踩上冰蓝礼物。'
+    '三频道交错爬塔：按 Q 切换「美食 / 音乐 / 生活vlog」沿单路径攀顶，利用 ⟳ 挥刀高弹与 K 后坐力跨越深渊。挑战左侧高难支路解锁「小游戏」与「放映厅」，按 E 进入微缩三密室夺取 🔥 火花与 🔑 密钥（不可鼠标远程点机关），登顶击碎推流核心进入 Boss 战！'
   ];
   let lastTabs='',restoreDesk=null,pad,initialLabel='',lastStation=0;
   let visits=[],visit=-1;
@@ -49,7 +49,7 @@ const routePlay=(()=>{
     $('.news-address').hidden=on||!addressVisible||!!game.echo&&!hud.classList.contains('short-bar');
   }
   function ensureRoom(){
-    if(game?.number!==4||game.phase!=='boss'){
+    if(game?.number!==4||game.phase!=='boss'||!game.sendGift){
       if(hud.classList.contains('broadcasting'))setBroadcastChrome(false);
       stream?.destroy();stream=null;typing=false;return;
     }
@@ -104,7 +104,7 @@ const routePlay=(()=>{
     hud.classList.toggle('with-address',v.top>0);
     game.domChrome=v.top>0;
     game.touch=isTouch();pad.sync(game);
-    const broadcast=game.number===4&&game.phase==='boss';
+    const broadcast=game.number===4&&game.phase==='boss'&&!!game.sendGift;
     $('.news-address').hidden=(!!game.echo&&v.top===88)||broadcast||!game.domChrome;
     $('.broadcast-address').hidden=!broadcast||!game.domChrome;
     $('.run-touch').hidden=!isTouch();
@@ -213,7 +213,8 @@ const routePlay=(()=>{
     const marshal=n===2&&(!!drivePreview||!!course||['#marshal','#track','#saloon','#s800'].includes(location.hash));
     const road={marshal,preview:!!drivePreview&&drivePreview!=='saloon',
       checkpoint:course==='saloon'||drivePreview==='saloon'||retry?2:1,track:course==='track'};
-    game=n===1?createToutiao(media.image):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
+    const liveFactory=['#classiclive','#liveboss'].includes(location.hash)?createClassicLive:createLive;
+    game=n===1?createToutiao(media.image):n===4?liveFactory(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
     game.bladeEffects=createRouteEffects(game);
     if(ride){
       game.takeLog?.(ride.record);
@@ -269,12 +270,13 @@ const routePlay=(()=>{
     $('.run-modal').hidden=false;
     $('.run-modal small').textContent=String(id).padStart(2,'0')+'   ·     '+routeDomains[id-1];
     $('.run-modal h2').textContent=ended?(won?names[id-1]+' · 连接成功':'连接中断'):help?'操作方式':'已暂停';
+    const guide=game.sendGift?'切换短视频收集火花和密钥。收藏星可以存档，暂停键让弹幕定格成跳板。进入直播间后，用点赞和礼物击破核心。':descriptions[id-1];
     $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${game.escort?'挥刀切车、拼刀并反推参数条。下砸三次制动踏板，在 404 节点打断删片。下砸发布卡把原片发回车友圈，再向右进入试驾过场。':descriptions[id-1]}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>横斩或空中斩，迎击时可弹反</dd>
       <dt>W + J</dt><dd>向上挑斩</dd>
       ${game.trial?'<dt>L · E</dt><dd>格挡或精准反击 · 贴身处决</dd>':''}
-      <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===3?'<dt>Q · E</dt><dd>换一种提问 · 输入问题、停止生成或打开视频</dd>':''}${id===1||id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互进入链接</dd>':''}${id===4?'<dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
+      <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===3?'<dt>Q · E</dt><dd>换一种提问 · 输入问题、停止生成或打开视频</dd>':''}${id===1?'<dt>F5 · E</dt><dd>缓存回血 · 交互进入链接</dd>':id===4?'<dt>Q · E · F5</dt><dd>切换频道 · 进出已解锁密室 · 缓存回血</dd>':''}${id===4?'<dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
       <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
     if(isTouch()&&!ended){
       if(id===1)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
@@ -379,7 +381,7 @@ const routePlay=(()=>{
       if(ev.type==='pointermove'&&pointers.get(ev.pointerId)==='wave')game.aimWave(point);
     }
     if(ev.type==='pointermove'&&onCar){canvas.style.cursor='grab';return}
-    if(ev.type==='pointermove'){browserPointer.set(game.echo?.port||canvas,game.buttons.some(b=>point.x>=b.x&&point.x<b.x+b.w&&point.y>=b.y&&point.y<b.y+b.h)?'link':'arrow');return}
+    if(ev.type==='pointermove'){browserPointer.set(game.echo?.port||canvas,game.buttons.some(b=>(!game.tower||b.fixed)&&point.x>=b.x&&point.x<b.x+b.w&&point.y>=b.y&&point.y<b.y+b.h)?'link':'arrow');return}
     if(ev.type!=='pointerdown'){release(ev);return}
     if(paused||ended)return;
     enableAudio();canvas.focus({preventScroll:true});
@@ -439,9 +441,9 @@ const routePlay=(()=>{
     // cut selects the rising strike. Space is the neutral jump everywhere.
     if(game.number!==1&&ev.code==='KeyW'&&!ev.repeat&&!paused&&!ended&&
       !ev.altKey&&!ev.ctrlKey&&!ev.metaKey)game.act('up',ev.type==='keydown');
-    if(game.number===4&&((ev.code==='KeyV'&&(ev.ctrlKey||ev.metaKey))||ev.code==='F5'||ev.code==='KeyE')){
+    if(game.number===4&&((ev.code==='KeyV'&&(ev.ctrlKey||ev.metaKey))||ev.code==='F5'||ev.code==='KeyE'||ev.code==='KeyQ')){
       ev.preventDefault();ev.stopImmediatePropagation();
-      if(!paused&&ev.type==='keydown'&&!ev.repeat)game.act(ev.code==='KeyV'?'ultimate':ev.code==='F5'?'heal':'use');
+      if(!paused&&ev.type==='keydown'&&!ev.repeat)game.act(ev.code==='KeyV'?'ultimate':ev.code==='F5'?'heal':ev.code==='KeyQ'?'switch':'use');
       return;
     }
     if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
@@ -465,7 +467,7 @@ const routePlay=(()=>{
   function info(){
     const v=screen(),g=game;
     const actor=a=>({pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
-    if(g.number===4)return {mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
+    if(g.number===4)return {tower:!!g.tower,mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
       coords:'1280x660. Origin top-left, feet anchors. x right, y down. Scale then translate. If rot, rotate clockwise.',viewport:v,
       player:actor(g.p),enemy:g.e?actor(g.e):null,speed:g.speed,gravity:g.gravity,ice:g.ice,wind:g.wind,move:g.move,bounds:[g.left,g.right],
@@ -481,8 +483,8 @@ const routePlay=(()=>{
     else if(key==='level2')start(2);
     else if(key==='marshal'||key==='saloon'||key==='track')start(2,false,false,false,key);
     else if(key==='level3')start(3);
-    else if(key==='level4')start(4);
-    else if(key==='liveboss')start(4,true);
+    else if(key==='level4'||key==='classiclive')start(4);
+    else if(key==='liveboss'||key==='towerboss')start(4,true);
     else if(!key&&document.body.dataset.story&&/^[1-4]$/.test(document.body.dataset.story))
       start(Number(document.body.dataset.story));
   }
