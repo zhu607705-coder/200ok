@@ -3,9 +3,9 @@
 // used for hit detection is also the train nose / cutting edge we draw.
 const crossings=(()=>{
  const trains=[
-  {name:'区间车',wait:54,travel:56,dir:1,cars:2},
-  {name:'快车',wait:40,travel:35,dir:-1,cars:1},
-  {name:'末班车',wait:58,travel:44,dir:1,cars:3}
+  {name:'01 区间',color:'#167dc1',wait:54,travel:56,dir:1,cars:2},
+  {name:'02 快车',color:'#cc3448',wait:40,travel:35,dir:-1,cars:1},
+  {name:'03 末班',color:'#7443c2',wait:58,travel:44,dir:1,cars:3}
  ];
  const attacks=[
   {name:'蓄力斩',windup:44,travel:35,fake:0},
@@ -104,23 +104,41 @@ const crossings=(()=>{
    const x=-37-i*32;
    box(x, -24, i?31:37,20,i?3:7,'#28405b');
    box(x+1,-23,i?29:34,17,3,'#e8f1f8');
-   box(x+1,-12,i?29:34,3,0,'#e83240');
+   box(x+1,-12,i?29:34,3,0,e.plan.color);
    for(let j=0;j<3;j++)box(x+3+j*9,-21,7,7,1,j===1?'#ffc256':'#285987');
    for(const z of [6,24]){dot(x+z,-4,3.5,dark);dot(x+z,-4,1.45,'#a2b1c4')}
    if(!i){dot(-2,-10,2,'#ffca59');label('»',-6,-17,9,WHITE,'center',700,mono)}
   }
-  g.restore()
+  g.save();g.translate(-17,-33);g.scale(e.direction,1);
+  box(-10,-6,20,12,3,e.plan.color);label(e.plan.name.slice(0,2),0,0,10,WHITE,'center',800,mono);
+  g.restore();g.restore()
  }
  function blade(e,feint){
   const col=feint?'#de8c30':e.plan.travel<25?'#ab2762':'#c12336';
   const tick=1-e.left/e.duration;
+  const attacking=e.phase==='cross',fast=e.plan.travel<25;
   c.save();c.scale(e.direction,1);
   for(let i=1;i<6;i++){
    c.globalAlpha=.8-i*.13;
    label(['+','-','~','=','>'][i-1],-i*10,-10+Math.sin(i*10+tick*18)*7,14,col,'center',800,mono)
   }
   c.globalAlpha=1;
+  const cx=-25,cy=-23+Math.sin(clock*.24)*2;
+  // A fencer made of type. An amber projection leaves its mask behind.
+  for(let i=0;i<3;i++){
+   const a=attacking?i*3:0;
+   label([' .xKp.','dM#0X>',' v0V '][i],cx-a,cy+(i-1)*8,9,feint?col:'#513051','center',800,mono);
+  }
+  label('=',cx+6,cy,13,feint?'#ffe27a':'#ed3455','center',900,mono);
   label('>>',-9,-16,15,col,'center',900,mono);
+  if(attacking){
+   for(let i=0;i<12;i++){
+    const u=(i*.38+tick*2)%1;
+    c.globalAlpha=.94*(1-u);
+    label(i%2?'+':'-',-9-u*(fast?94:67),-16+Math.sin(i*77)*(5+u*22),10,col,'center',800,mono);
+   }
+   c.globalAlpha=1
+  }
   for(let j=-3;j<=3;j++){
    label(j<0?'\\':j>0?'/':'>',-Math.abs(j)*4,-16+j*5,10,col,'center',900,mono)
   }
@@ -131,6 +149,15 @@ const crossings=(()=>{
   const side=x-d*w*.45,train=rail(e),q=1-e.left/e.duration;
   const tally='  '+e.count+'/'+e.goal;
   if(e.phase==='rest'){
+   if(e.parried){
+    const xx=x+e.sweep*w;
+    c.save();c.globalAlpha=1-q;
+    for(let i=0;i<12;i++){
+     const a=i*Math.PI/6,r=(13+q*55)*k;
+     label('/+*-'[i%4],xx+r*Math.cos(a),y-19*k+r*Math.sin(a),13,i%2?'#087fa5':'#e29311','center',800,mono);
+    }
+    c.restore();
+   }
    hover(e.failed?'擦伤  −2 秒':e.parried?'完美弹反':e.good?'通过'+tally:'回到平台',card.x);
    return
   }
@@ -144,7 +171,7 @@ const crossings=(()=>{
     for(let j=0;j<3;j++)label(d>0?'>':'<',side+d*(17+j*11),y-19,13,warn?feedRed:'#be6511','center',800,mono);
    }else{
     const xx=x+w*e.sweep;
-    c.save();c.beginPath();c.rect(x-w*.5-7,y-40,w+14,46);c.clip();
+    c.save();c.beginPath();c.rect(x-w*.5-7,y-51,w+14,57);c.clip();
     c.translate(xx,y);c.scale(d,1);
     for(let i=1;i<5;i++)label(i%2?'-':'+',-e.length*w-i*8,-11+Math.sin(i+clock*.3)*6,12,'#a64a3b','center',700,mono);
     trainSprite(c,e,e.length*w/(e.plan.cars*32+5));c.restore()

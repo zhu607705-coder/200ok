@@ -52,10 +52,14 @@ const file=pathToFileURL(path.resolve(__dirname,'../../序章·瀑布迷宫.html
    if(wave<3)frames(level.nextPair+2)
   }
   check(cleared===1,'three pairs complete once');
-  press('Space',65);check(level.misses===1&&!level.assist,'one miss');
-  press('Space',65);check(level.assist,'assisted after two jumps');
-  go(geometry().padX);press('Space',65);check(player.on==='assist','stand on assist');
-  press('Space',64);check(level.stage==='lock'&&player.on==='search','assist to search');
+  const base=layout.floor;
+  press('Space',23);
+  check(Math.abs(base-player.y-geometry().jump)<.01&&player.y>layout.searchTop,'reduced jump apex');
+  press('Space',42);check(level.misses===1&&player.on==='floor','no free second jump');
+  for(let i=0;i<3;i++){press('Space',22);key('KeyS');press('KeyJ',2);key('KeyS',false);frames(38)}
+  check(level.misses===4&&level.ad.alive&&!level.adPogo&&surfaces().length===2,'missed dives give no extra ledge');
+  go(level.ad.x-8);press('Space',23);key('KeyS');press('KeyJ',2);key('KeyS',false);frames(42);
+  check(level.adPogo&&level.stage==='lock'&&player.on==='search','dive on the ad to reach search');
   press('KeyJ',15);press('KeyJ',42);check(level.stage==='links','chain and typing');
   press('Space',38);check(player.on==='link1','jump to row 1');
   press('KeyS',20);check(player.on==='link2'&&level.popup>0,'row 2 bubble');

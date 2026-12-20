@@ -51,7 +51,8 @@ const valley=(()=>{
   function sync(){
     const q=state.hero;
     Object.assign(player,{x:X(q.x),y:Y(q.h),face:q.face,vx:q.vx*ux(),vy:-q.v*scale(),
-      on:q.on,diving:q.dive,cast:q.cast,lastAim:null});
+      on:q.on,diving:q.dive,cast:q.cast,lastAim:null,castDuration:q.heavy?.42:.32,
+      slashStyle:q.heavy&&(isBattle()||state.stage==='feishu')?'castWave':q.backhand?'slash2':'slash1'});
   }
   function sound(f,b,d=.1,type='triangle',vol=.055,delay=0){
     if(!soundOn||audio?.state!=='running')return;
@@ -134,6 +135,7 @@ const valley=(()=>{
     const a=state,q=a.hero;
     if(q.cast>0||q.dive||q.recover>0)return;
     if(aim!==undefined&&Math.abs(aim-q.x)>4)q.face=aim>=q.x?1:-1;
+    if(!strong)q.backhand=q.backhand===false;
     q.cast=strong?.42:.32;q.heavy=strong;q.facing=q.face;q.swept=false;a.swingHit=false;
     if(strong && (isBattle()||a.stage==='feishu')){
       fireWave();
@@ -523,7 +525,7 @@ const valley=(()=>{
     sync();tabCursor.step();
   }
   function info(){
-    return {page:state.stage==='feishu'?'feishu':'offline',mode:state.stage,clock:state.age,
+    return {page:state.stage==='feishu'?'feishu':'offline',mode:state.stage,clock:state.age,pose:tabCursor.pose(),effects:bladeFx.state(),
       coords:'x 0..1100 left to right, h is altitude above floor, y up',
       player:state.hero,test:state.test,charging:state.charge??0,shots:state.wave.length,activeBlade:bladeActive(),signal:state.signal,locks:state.locks,night:isNight(),key:state.key,
       points:[0,1,2].map(lockAt),bridge:state.bridge,platforms:floors(),dino:state.dino,hazards:state.hazards,

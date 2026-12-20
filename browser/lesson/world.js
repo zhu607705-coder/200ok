@@ -32,8 +32,8 @@ function geometry(){
  const base=b+layout.searchHeight+12*s;
  const adX=W*.565,adY=layout.floor-Math.max(116*s,gap*.36);
  return {gap,s,base,rowH,adX,adY,bugX:W*.435,trigger:Math.max(.21*W,.435*W-148*s),
-   padX:W/2-Math.min(178*s,W*.295),padY:layout.floor-Math.max(62*s,.2*gap),
-   reach:95*s,jump:gap-39*s,step:Math.min(132*s,(layout.floor-layout.shell)*.24)}
+   // Clear the moving ad by a short, consistent margin even on tall displays.
+   reach:95*s,jump:layout.floor-adY+38*s,step:Math.min(132*s,(layout.floor-layout.shell)*.24)}
 }
 function configure(){
  layout=measurePage();
@@ -56,8 +56,8 @@ function reset(){
  player={x:Math.max(28,W*.092),y:layout.floor,vx:0,vy:0,face:1,on:'floor',hp:5,cache:0,inv:0,
   cast:0,dive:false,push:0,jumpBuffer:0,coyote:0,swing:0,hit:false,drop:null,falling:false};
  const {bugX,adX,adY}=geometry();
- level={stage:'approach',intro:0,age:0,stop:0,bug:{x:bugX,y:layout.floor,hp:3,dir:-1,flash:0,hurt:0},
-  ad:{x:adX,y:adY,alive:true},pack:[],packAge:0,pair:0,nextPair:0,slashId:0,attempt:false,misses:0,assist:false,lock:2,adPogo:false,chainFlash:0,
+ level={stage:'approach',hatTicks:0,picked:false,coolHat:0,flight:0,intro:0,age:0,stop:0,bug:{x:bugX,y:layout.floor,hp:3,dir:-1,flash:0,hurt:0},
+  ad:{x:adX,y:adY,alive:true},pack:[],packAge:0,pair:0,nextPair:0,slashId:0,attempt:false,misses:0,lock:2,adPogo:false,chainFlash:0,
   particles:[],fragments:[],popup:0,healthGlow:0,cacheGlow:0,feed:null,tip:'',tipTime:0,finished:false};
  tabCursor.init();
 }
@@ -97,7 +97,6 @@ function surfaces(){
  const {floor,width,searchTop}=layout,m=geometry(),L=level;
  if(L.feed)return feedSurfaces();
  const list=[{id:'floor',x:W/2,y:floor,w:W},{id:'search',x:W/2,y:searchTop,w:width-layout.searchHeight*.5}];
- if(L.assist&&L.stage==='combat')list.push({id:'assist',x:m.padX,y:m.padY,w:125*m.s});
  if(L.stage==='links')for(let i=0;i<3;i++)list.push({id:'link'+(i+1),x:W/2,y:m.base+i*m.rowH,w:width-24});
  return list;
 }
@@ -140,7 +139,7 @@ function strike(down=false){
   tone(540,100,.12);return;
  }
  if(p.dive||p.swing>0)return;
- p.swing=L.feed?feedSwingFrames:12;p.hit=false;p.bladeFace=p.face;L.slashId++;
+ p.swing=L.feed?feedSwingFrames:12;p.hit=false;p.bladeFace=p.face;L.slashId++;p.swingStyle=L.slashId%2?'slash1':'slash2';
  tone(670,185,L.feed?.145:.088,0,.03);
 }
 function damage(from,amount=1){
@@ -149,7 +148,7 @@ function damage(from,amount=1){
  p.hp=Math.max(level.feed?0:1,p.hp-amount);p.inv=75;
  p.push=Math.sign(p.x-from||-1)*2.4*layout.scale;
  if(!level.feed&&p.hp===1&&!level.protection){
-  level.protection=true;hint('无痕保护已开启，保留最后一格血。',100);dispatch('protection');
+  level.protection=true;hint('新手保护已开启，保留最后一格血。',100);dispatch('protection');
  }
  level.healthGlow=17;tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
  if(p.hp===0){level.finished=true;level.feed.lost=true}
@@ -160,6 +159,7 @@ function hitBug(b){
  b.x=clamp(b.x+Math.sign(b.x-p.x||p.face)*5*layout.scale,16,W-16);
  if(!p.hit)clickSound();level.stop=.035;p.hit=true;
  p.cache=Math.min(3,p.cache+1);level.cacheGlow=17;
+ shots.emit('hit',b.x,b.y-11*layout.scale);
  burst(b.x,b.y-11*layout.scale,'#6d44c6',9);
  if(!b.hp){if(b===level.bug)releasePack();fracture('bug',b.x,b.y-11*layout.scale);tone(680,1310,.17,.05)}
  dispatch('bug-hit',{hp:b.hp,cache:p.cache})
@@ -216,7 +216,7 @@ function fightBug(b,lo,hi,swarm=false){
  const extra=swarm?4:0;
  const vertical=p.y>=b.y-(16+extra)*s&&p.y<=b.y+46*s;
  if(vertical&&p.swing>=6&&b.hitBy!==level.slashId&&dx*p.bladeFace>=-18*s&&Math.abs(dx)<=geometry().reach)hitBug(b);
- else if(b.hp&&!b.hurt&&vertical&&Math.abs(dx)<(21+extra)*s)damage(b.x)
+ else if(!incognito.active()&&b.hp&&!b.hurt&&vertical&&Math.abs(dx)<(21+extra)*s)damage(b.x)
 }
 function combat(lastY){
  const m=geometry(),L=level,p=player,b=L.bug,a=L.ad;
@@ -231,17 +231,17 @@ function combat(lastY){
  if(!a.alive)return;
  a.y=m.adY+Math.sin(L.age*.067)*5*m.s;
  const d=Math.abs(p.x-a.x);
- if(p.dive&&d<22*m.s&&lastY<=a.y+10*m.s&&p.y+18*m.s>=a.y){
+ if(p.dive&&d<16*m.s&&lastY<=a.y+3*m.s&&p.y+18*m.s>=a.y){
   a.alive=false;L.adPogo=true;L.attempt=false;
   fracture('ad',a.x,a.y+11*m.s);chime();
-  p.y=a.y-6*m.s;lift(p.y-layout.searchTop+61*m.s,25);
+  p.y=a.y-6*m.s;lift(p.y-layout.searchTop+21*m.s,23);
   p.inv=Math.max(40,p.inv);p.push=0;
   dispatch('pogo',{target:'ad'});return;
  }
  // Include the player half-width in each contact, independently of the sprite. The three lower teeth face downward.
  const shoulder=d>11*m.s&&d<26*m.s&&p.y>=a.y+6*m.s&&p.y-67*m.s<=a.y+12*m.s;
  const underside=d<15*m.s&&p.y>a.y+11*m.s&&p.y-67*m.s<a.y+11*m.s;
- if(shoulder||underside){
+ if(!incognito.safe()&&(shoulder||underside)){
   const fresh=!p.inv;
   damage(a.x);
   // An underside graze must not push a vertical jump past the entire ledge.
@@ -253,9 +253,13 @@ function land(b){
  p.on=b.id;p.y=b.y;p.vy=0;p.dive=false;p.drop=null;
  if(b.id==='floor'&&L.attempt&&L.stage==='combat'){
   L.attempt=false;
-  if(++L.misses>=2&&!L.assist){L.assist=true;chime();hint('临时悬浮提示框已出现，跳上去再跳一次。',125)}
+  L.misses++;
  }
- if(b.id==='search'&&L.stage==='combat'){
+ // If the rebound missed the bar, let the player try again.
+ if(b.id==='floor'&&L.stage==='combat'&&L.adPogo){
+  L.adPogo=false;L.ad.alive=true;L.misses++;
+ }
+ if(b.id==='search'&&L.stage==='combat'&&L.adPogo){
   L.attempt=false;L.tipTime=0;L.ad.alive=false;
   setStage('lock');chime();dispatch('search-reached',{url:'toutiao.com'});
  }
@@ -280,7 +284,7 @@ function tickPlayer(){
   const low=p.on==='search'||p.on?.startsWith('link');
   if(p.on==='search'&&L.stage==='links')p.drop='search';
   feedTakeoff(p.on);
-  lift(jumpHeight(),low?15:L.feed?22:29);
+  lift(jumpHeight(),low?15:L.feed?22:L.stage==='combat'||L.stage==='approach'?23:29);
   tone(280,580,.09,0,.034);burst(p.x,p.y,'#7395a9',6)
  }
  const lastY=p.y;
@@ -309,9 +313,10 @@ function tickPlayer(){
 }
 function tick(){
  const L=level;
- clock++;gameTime=clock*dt;L.age++;
+ clock++;gameTime=clock*dt;L.age++;incognito.step();
  if(L.intro<1)L.intro=held('left')||held('right')||player.jumpBuffer||player.swing?1:sat(clock/58);
  tickFx();
+ shots.tick();
  if(L.stage==='reflow'){
    if(L.age>=48)startFeed();
  }

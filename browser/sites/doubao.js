@@ -324,7 +324,7 @@ siteUI.register(
         const b = document.createElement('button');
         b.textContent = label;
         if (label === settings[key] || (key === 'skill' && selectedSkill === i))
-          b.append(ico('check', 16));
+          b.insertAdjacentHTML('beforeend', ico('check', 16));
         b.onclick = () => {
           if (key === 'skill') prompt(i);
           else if (key === 'auto') {

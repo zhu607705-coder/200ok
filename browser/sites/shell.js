@@ -130,8 +130,9 @@ const siteUI = (() => {
             desk.change(desk.priorMode);
             switchTo(active);
           }else{
-            const unlockedList = Object.keys(pages).filter((id) => openTabs.includes(id) || (typeof openedLevels !== 'undefined' && openedLevels.has(id)));
-            openTabs = unlockedList.length ? unlockedList : [active];
+            // A fresh stack needs the two backing windows even on the first
+            // visit to the workbench. Mounting a page doesn't clear its level.
+            openTabs = Object.keys(pages);
             desk.change('stack', true);
             switchTo(openTabs.includes('doubao') ? 'doubao' : active);
           }
@@ -247,6 +248,14 @@ const siteUI = (() => {
       p.address=address;
       if(active===key)get('.address span').textContent=address;
     } });
+    if(key==='doubao'){
+      const entry=document.createElement('button');
+      entry.className='db-case-entry';
+      entry.type='button';
+      entry.innerHTML=ico('sparkle',18)+'<span>追踪第二次点击</span><small>第三关</small>';
+      entry.onclick=e=>{ e.stopPropagation();routePlay.start(3); };
+      p.el.querySelector('.db-recent').before(entry);
+    }
   }
   function updatePlayback() {
     for (const [key, p] of Object.entries(pages)) {
@@ -312,6 +321,26 @@ const siteUI = (() => {
   }
   return {
     register,
+    // Lend the real workspace to the encounter. Keep its form, data and event
+    // handlers intact, then restore the same node to its original window.
+    borrowWorkbench(){
+      if(!root)chrome();
+      mount('doubao');
+      const page=pages.doubao.el, parent=page.parentElement;
+      const hidden=page.hidden;
+      const scrolls=[...page.querySelectorAll('.db-side,.db-messages,.db-skills,.db-content')].map(el=>[el,el.scrollTop,el.scrollLeft]);
+      const port=document.createElement('div');
+      port.className='echo-port';
+      root.classList.add('echo-open');
+      root.hidden=false;
+      page.hidden=false;
+      root.append(port);port.append(page);
+      return {port,page,ico,restore(){
+        parent.append(page);page.hidden=hidden;port.remove();
+        root.classList.remove('echo-open');root.hidden=true;
+        for(const [el,y,x] of scrolls){el.scrollTop=y;el.scrollLeft=x}
+      }};
+    },
     prepare(key){
       if(!pages[key].el){mount(key);pages[key].frame.hidden=true;}
       return pages[key];

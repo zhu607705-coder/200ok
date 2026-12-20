@@ -11,7 +11,7 @@ const rivals=(()=>{
   12:{name:'复写蛾',color:'#753bc7',light:'#d499ff',move:'镜像交叉'},
   20:{name:'吞榜兽',color:'#c61039',light:'#ffae2e',move:'重踏'}
  };
- const preview={'#express':7,'#feint':13,'#heartbeat':16,'#catch':9,'#signal':10,'#landing':14,'#intercept':18,'#claw':4,'#mirror':12,'#king':20,'#finalhit':24};
+ const preview={'#relay':6,'#express':7,'#feint':13,'#heartbeat':16,'#catch':9,'#signal':10,'#landing':14,'#intercept':18,'#claw':4,'#mirror':12,'#king':20,'#finalhit':24};
  const active=()=>level?.feed?.event?.key==='bug'?level.feed.bugs.find(b=>b.index===level.feed.cleared+1):null;
  const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const pauseMotion=()=>lessMotion.matches;
@@ -92,7 +92,7 @@ const rivals=(()=>{
   if(b.hurt||!b.hp)return;
   b.hits++;b.hp--;b.hurt=15;b.flash=4;b.hitBy=level.slashId;
   level.feed.event.count=b.max-b.hp;
-  player.hit=true;
+  player.hit=true;shots.emit('hit',b.x,b.y-24*layout.scale);
   level.stop=parry?.087:.043;
   if(parry){b.parries++;player.inv=Math.max(player.inv,12);b.reward=30;}
   crack(b,parry?10:6,roster[b.index].color);
@@ -480,5 +480,9 @@ const rivals=(()=>{
   });
   c.restore();return true
  }
- return {active,begin,step,hintText,render,sprite,rankRow,spawn,preview,detonate,finishFrame};
+ function waveHit(b){
+  if(b.phase==='open'&&!b.hurt&&b.hits<2)wound(b);
+  else if(b.phase!=='return'){b.block=14;tone(260,130,.08)}
+ }
+ return {waveHit,active,begin,step,hintText,render,sprite,rankRow,spawn,preview,detonate,finishFrame};
 })();

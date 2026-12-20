@@ -32,13 +32,13 @@ function createFight(number, image){
     },
     get phase(){return phase}, get resultTime(){return resultTime},
     orbit:stage.orbit ? dx=>{stage.orbit(dx);build()} : null, status:()=>stage.status?.(g)??{},leave(){stage.leave?.(g)},
-    draw(){stage.draw(g)},update,act,point,begin,release:()=>keys.clear()
+    draw(){stage.draw(g)},update,act,point,begin,release(){keys.clear();pendingJump=0;heldAim=null}
   };
   const inside=(b,x,y,r=0)=>x>=b.x-r&&x<=b.x+b.w+r&&y>=b.y-r&&y<=b.y+b.h+r;
   function build(){
     g.platforms=[];g.buttons=[];
     stage.build(g);
-    g.platform('start-search',475,number===1?60:70,330);
+    if(!stage.workspace)g.platform('start-search',475,number===1?60:70,330);
     g.platform('floor',0,624,1280,36);
   }
   function fx(x,y,ink,n=12){
@@ -50,8 +50,13 @@ function createFight(number, image){
   }
   function hit(a,n,kx=0,ky=-160){
     if(a.guard>0||a.inv>0||a.hp<=0)return false;
+    if(a===e&&stage.damage){
+      n=stage.damage(g,n);
+      if(!n)return false;
+      kx=ky=0;
+    }
     a.hp=clamp(a.hp-n,0,a.max);a.hurt=.11;a.inv=a===e?(.36):.92;
-    if(a===e&&!e.lock&&n>0){
+    if(a===e&&!stage.workspace&&!e.lock&&n>0){
       e.combo++;
       if(e.combo%3===0&&e.hp>0){
         // Escape consecutive hits by crossing the opponent, then counter.
@@ -73,6 +78,7 @@ function createFight(number, image){
   }
   function act(key,on=true,aim){
     if(!on){keys.delete(key);return}
+    if(stage.command?.(g,key))return;
     begin();
     if(phase!=='live')return;
     if(key==='left'||key==='right'){
@@ -96,7 +102,7 @@ function createFight(number, image){
   }
   function attack(key,aim){
     if(p.cooldown>0||p.stun>0)return;
-    const target=aim||{x:e.x,y:e.y-31};
+    const target=aim||stage.aim?.(g,key)||{x:e.x,y:e.y-31};
     const dx=target.x-p.x,dy=target.y-(p.y-32);
     p.face=dx===0?p.face:Math.sign(dx);
     if(key==='blade'){
@@ -104,7 +110,7 @@ function createFight(number, image){
       p.swingCount=(p.swingCount||0)+1;
       p.slashStyle=p.swingCount%2===1?'slash1':'slash2';
       p.vx+=p.face*115;
-      const button=g.buttons.find(b=>inside(b,p.x+p.face*48,p.y-29,36))||
+      const button=stage.melee?stage.melee(g):g.buttons.find(b=>inside(b,p.x+p.face*48,p.y-29,36))||
         g.buttons.find(b=>inside(b,p.x,p.y-15,21));
       if(button)button.handler(g,'blade');
       tone(660+(p.swingCount%2)*80,157,.1);
@@ -252,14 +258,14 @@ function createFight(number, image){
         fx(b.x,b.y,'#ffb629');tone(1020,1740,.08);return true;
       }
       const a=b.owner==='p'?e:p;
-      if(Math.abs(b.x-a.x)<=17+b.r&&Math.abs(b.y-a.y+30)<=30+b.r){
+      if(Math.abs(b.x-a.x)<=(a.radius||17)+b.r&&Math.abs(b.y-a.y+30)<=(a.radius||30)+b.r){
         hit(a,b.damage,Math.sign(b.vx)*205,-135);return false;
       }
       if(b.owner==='p'){
         const btn=g.buttons.find(k=>inside(k,b.x,b.y,2));
         if(btn){btn.handler(g,'wave');return false}
       }
-      if(g.platforms.some(k=>k.block&&inside(k,b.x,b.y,2))){fx(b.x,b.y,b.ink,5);return false}
+      if(g.platforms.some(k=>(k.block||b.owner==='e'&&k.cover)&&inside(k,b.x,b.y,2))){fx(b.x,b.y,b.ink,5);return false}
       return true;
     });
   }
@@ -272,17 +278,18 @@ function createFight(number, image){
     const dt=seconds*g.speed;
     g.t+=dt;g.shake=Math.max(0,g.shake-dt);
     timers(p,dt);timers(e,dt);
-    build();ride(p);ride(e);
+    build();ride(p);if(!stage.workspace)ride(e);
     stage.tick(g,dt);
-    control(dt);think(dt);
-    move(p,dt);move(e,dt);blades();projectiles(dt);
+    control(dt);if(!stage.workspace)think(dt);
+    move(p,dt);if(!stage.workspace)move(e,dt);blades();projectiles(dt);
     previous=new Map(g.platforms.map(b=>[b.id,b]));
     for(const b of particles){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=490*dt;b.life-=dt}
     for(const b of trails)b.life-=dt;
     for(const list of [particles,trails])for(let i=list.length-1;i>=0;i--)if(list[i].life<=0)list.splice(i,1);
-    for(const a of [p,e])arenaRig.step(a,g.t);
+    arenaRig.step(p,g.t);if(!stage.workspace)arenaRig.step(e,g.t);
     if(!e.hp||!p.hp){
       phase=e.hp<=0?'won':'lost';keys.clear();
+      stage.finish?.(g,phase);
       if(phase==='won'){tone(554,880,.21);tone(820,1240,.25,.18)}
       else tone(340,83,.36);
     }

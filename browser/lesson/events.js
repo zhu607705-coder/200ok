@@ -27,7 +27,8 @@ const feedStories=[
  ['追踪','拦截最后四道异常信号','intercept',4,6],
  ['置顶','修复信息流，打开现场报道','pin',1,2]
 ].map(([category,title,key,goal,art],i)=>({category,title,key,goal,art,index:i+1}));
-const deliveryOrder=[0,2,1,0,2,0];
+// Different book routes, reproducible on restart.
+const deliveryOrder={6:[0,2,1,0],11:[2,1,0,2,1]};
 const pulseCenters=[.37,.69,.27,.57];
 const crossingRadius=.13;
 const feedLimit=180*60;
@@ -87,6 +88,8 @@ function feedLanding(card,hammer){
   f.event={key,goal,count:0,age:0,glow:0,jumped:false,warning:0,hit:level.slashId};
   level.tipTime=0;dispatch('feed-event',{card:card.index,key});
   if(key==='express'||key==='duelist')crossings.prepare(f.event,card);
+  if(key==='relay')f.event.lane=deliveryOrder[card.index][0];
+  if(key==='pulse')Object.assign(f.event,{marker:0,zone:pulseCenters[0],radius:.13-Math.floor(f.cleared/8)*.014});
   if(key==='catch')Object.assign(f.event,{target:-.31,fall:0});
   if(key==='signal')Object.assign(f.event,{target:player.x>card.x?-.30:.30,remaining:1,red:false,amber:false});
   if(key==='intercept')Object.assign(f.event,{side:-1,bolt:card.x-card.w*.59});
@@ -132,7 +135,7 @@ function feedHint(){
   case 'repeat':return '[原地跳] 跳起再落回本条'+tally;
   case 'dive':return (layout.touch?'[下劈] 跳起后下推摇杆':'[下劈] 跳起后 S + 攻击')+tally;
   case 'wind':return '[逆风移动] 留在绿色区域内　'+Math.floor(e.count/e.goal*100)+'%';
-  case 'relay':return '[移动] 站到亮起的编号上挥剑'+tally;
+  case 'relay':return '[移动] 站到亮起的字母上挥剑'+tally;
   case 'pin':return layout.touch?'[最后一击] 上推跳起，再下推砸碎置顶':'[最后一击] 跳起后 S + 攻击，砸碎置顶';
   case 'pulse':return e.retry?'[补刀] 现在再挥一刀'+tally:'[节拍] 指针进入绿色区时挥剑'+tally;
   case 'express':case 'duelist':return crossings.hint(e);
@@ -233,9 +236,9 @@ function tickEvent(){
    }
    break;
   case 'relay':
-   e.lane=deliveryOrder[e.count];
+   e.lane=deliveryOrder[card.index][e.count];
    if(hit){
-    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[e.count]}
+    if(Math.abs(here-(e.lane-1)*.32)<.16){credit(e);if(f.event)e.lane=deliveryOrder[card.index][e.count]}
     else e.warning=24;
    }
    break;

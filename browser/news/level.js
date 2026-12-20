@@ -64,11 +64,11 @@ const newsLevel=(()=>{
     if(toolbar&&!toolbar.hidden)return [toolbar.firstChild];
     return [$('.story-clue')];
   }
-  function fire(el,x,y,range=null){
+  function fire(el,x,y,range=null,kind='auto'){
     if(transfer||!el||!commands.has(el))return;
     stopPrompt();
     const token=transition;
-    newsActor.attack(x,y,(px,py)=>{
+    return newsActor.attack(x,y,(px,py)=>{
       if(token!==transition||!el.isConnected||!activeTargets().includes(el))return false;
       const boxes=range?range.getClientRects():el.getClientRects();
       if(!Array.from(boxes).some(b=>px>=b.left-2&&px<=b.right+2&&py>=b.top-2&&py<=b.bottom+2)){
@@ -76,7 +76,28 @@ const newsLevel=(()=>{
       }
       commands.get(el)(range);
       return true;
-    });
+    },kind);
+  }
+  function strikeAt(point,melee=false){
+    if(transfer||!newsActor.active)return false;
+    for(const el of activeTargets().filter(Boolean)){
+      const r=[...el.getClientRects()].find(b=>point.x>=b.left&&point.x<=b.right&&point.y>=b.top&&point.y<=b.bottom);
+      if(r&&el.contains(document.elementFromPoint(point.x,point.y)))
+        return fire(el,point.x,point.y,null,melee?'melee':'wave');
+    }
+    return false;
+  }
+  function useAbove(){
+    const {x,y}=newsActor.info;
+    for(const el of activeTargets().filter(Boolean)){
+      for(const r of el.getClientRects()){
+        if(x<r.left-10||x>r.right+10||r.bottom<layout.shell||r.top>=y)continue;
+        const px=clamp(x,r.left+1,r.right-1),py=(Math.max(layout.shell,r.top)+Math.min(y,r.bottom))/2;
+        if(!el.contains(document.elementFromPoint(px,py)))continue;
+        return fire(el,px,py);
+      }
+    }
+    return false;
   }
   function aimFromHero(e){
     if(transfer||!['feed','article'].includes(screen)||e.button!==0)return false;
@@ -84,12 +105,7 @@ const newsLevel=(()=>{
     if(Math.abs(e.clientX-x)>21||e.clientY>y+6||e.clientY<y-62)return false;
     if(e.target.closest('button,nav,form,.toolbar,.tabbar'))return false;
     e.preventDefault();e.stopImmediatePropagation();
-    const targets=activeTargets().filter(Boolean);
-    for(const el of targets){
-      const b=[...el.getClientRects()].find(r=>r.left<=x&&r.right>=x&&r.bottom>layout.shell&&r.top<y);
-      if(b){fire(el,x,b.top+b.height/2);return true;}
-    }
-    newsActor.attack(x,layout.shell+4);
+    if(!useAbove())newsActor.attack(x,layout.shell+4);
     return true;
   }
   function markClue(range){
@@ -101,13 +117,14 @@ const newsLevel=(()=>{
     selectedText(true);
   }
   function guide(){
+    const touch=navigator.maxTouchPoints>0;
     if(screen==='feed'){
-      if(!data.homeClosed)prompt($('.repeat-banner button'),'瞄准 ×，发剑波击碎推荐');
-      else prompt($('.story-cards'),'瞄准报道发波，或站到下方点角色');
+      if(!data.homeClosed)prompt($('.repeat-banner button'),touch?'点 × 关闭重复推荐':'点 × 关闭，或走到下方按 E');
+      else prompt($('.story-cards'),touch?'点一篇想看的报道':'选篇报道，点击或在下方按 E');
     }
     if(screen==='article'){
-      if($('.article-plug'))prompt($('.article-plug button'),'击中 ×，移开这条推荐');
-      else prompt($('.story-clue'),'点这句发波选中，或拖选原文');
+      if($('.article-plug'))prompt($('.article-plug button'),'关掉这条推荐，读下一段');
+      else prompt($('.story-clue'),'拖选提到现场视频的句子');
     }
   }
   function bindFeed(el){
@@ -285,7 +302,7 @@ const newsLevel=(()=>{
     toolbar.addEventListener('pointerdown',e=>e.preventDefault());
     trigger(toolbar.querySelector('[data-ask]'),beginTransfer);
     document.body.append(toolbar);position(toolbar,first);
-    tone(490,620,.07);prompt(toolbar.firstChild,'剑波击中「问问豆包」即可引用');
+    tone(490,620,.07);prompt(toolbar.firstChild,'问问豆包，带上这段原文');
   }
   window.addEventListener('pointerup',e=>{
     if(screen!=='article'||transfer||!article?.contains(e.target)||e.target.closest('button,video'))return;
@@ -425,6 +442,11 @@ const newsLevel=(()=>{
       return;
     }
     if(!newsActor.active||e.target.closest?.('input,textarea,[contenteditable=true]'))return;
+    if(['feed','article'].includes(screen)&&e.code==='KeyE'){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!e.repeat&&!useAbove())prompt(activeTargets().find(Boolean),'走到这里的正下方，再按 E',0);
+      return;
+    }
     if(screen==='article'&&e.code==='Escape'){
       e.preventDefault();
       if(newsActor.info.projectile){newsActor.cancelShot();return;}
@@ -434,10 +456,12 @@ const newsLevel=(()=>{
       e.preventDefault();
       article.scrollBy(0,(e.code.startsWith('Page')?article.clientHeight*.78:54)*(e.code.endsWith('Up')?-1:1));
     }
-    if(screen==='chat'&&e.code==='KeyE'&&assistant){
+    if(['chat','work','sent'].includes(screen)&&e.code==='KeyE'&&assistant){
       e.preventDefault();
       const input=page.querySelector('.db-compose'),area=input.getBoundingClientRect();
-      if(newsActor.x>=area.left-42&&newsActor.x<=area.right+42)assistant.edit();
+      if(newsActor.x>=area.left-42&&newsActor.x<=area.right+42){
+        if(!assistant.edit())input.querySelector('textarea').focus({preventScroll:true});
+      }
       else prompt(input,'用 A / D 走近输入框，再按 E',0);
     }
   },true);
@@ -476,9 +500,10 @@ const newsLevel=(()=>{
         assistant?.receive(data.quote,data.message);
       if(site.el.classList.contains('db-quoted')){
         screen=data.message?'sent':'chat';newsActor.start(false);
-        if(!data.message)prompt($('.db-compose'),'可以问：想看原视频');
+        if(!data.message)prompt($('.db-compose'),'可以问「想看原视频」');
         return;
       }
+      screen='work';newsActor.start(false);return;
     }
     newsActor.stop();
   }
@@ -503,7 +528,7 @@ const newsLevel=(()=>{
     btn.classList.toggle('ready',ready);
     btn.classList.toggle('too-far',!ready);
     const sub=btn.querySelector('small');
-    if(sub)sub.textContent=ready?'👆 已靠近链接 · 按 E / F 或点击进入今日头条':'请跳到搜索栏 / 蓝色链接附近，再按 E / F 或点击进入';
+    if(sub)sub.textContent=ready?'按 E / F 或点击进入':'跳回搜索栏后打开';
   }
   function tryFollowSearchLink(){
     if(!previewBypass&&!isNearSearchLink()){
@@ -521,7 +546,7 @@ const newsLevel=(()=>{
     if(!fromHash&&!searchReached)return;
     previewBypass=Boolean(fromHash);
     askOpen=true;suggestion=document.createElement('div');suggestion.className='story-search-menu';
-    suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头条　toutiao.com</span><small>👆 已靠近链接 · 按 E / F 或点击进入今日头条</small></button>
+    suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头条　toutiao.com</span><small>按 E / F 或点击进入</small></button>
       <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>怎么退出卡死的浏览器？</div>
       <div class="story-locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>dongchedi.com / doubao.com / douyin.com …（未解锁）</div>`;
     Object.assign(suggestion.style,{width:(layout.width-2)+'px',left:((W-layout.width)/2)+'px',top:(layout.searchTop+layout.searchHeight-2)+'px'});
@@ -550,5 +575,5 @@ const newsLevel=(()=>{
     return {screen:transfer?'takeover':screen,completed:data.completed,article:data.article,closed:data.closed,homeClosed:data.homeClosed,
       selection:selected?.ref?.text,quote:data.quote,message:data.message,actor:newsActor.info};
   }
-  return {view,enter,aimFromHero,followLink,showSearch,hideSearch,syncSearchLinkState,chatReady,sent,editing,info,get suggesting(){return askOpen;}};
+  return {view,enter,aimFromHero,strikeAt,followLink,showSearch,hideSearch,syncSearchLinkState,chatReady,sent,editing,info,get suggesting(){return askOpen;}};
 })();

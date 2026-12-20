@@ -3,6 +3,7 @@ import base64
 import json
 import mimetypes
 import re
+import runpy
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -26,6 +27,9 @@ effects = '\n'.join(render[render.index(a):render.index(b, render.index(a))]
                     for a, b in [('function whoosh(', '// Pose data'),
                                  ('function drawFx(', 'function hud(')])
 generate('effects', {'wave': (wind / 'wave.js').read_text(), 'fx': effects})
+# Rebuild standalone lessons and the in-game runtime from the newly
+# generated effects before embedding any entry points.
+runpy.run_path(str(assets / 'lesson' / 'build.py'))
 image = base64.b64encode((assets / 'offline.png').read_bytes()).decode()
 (assets / 'sprite.js').write_text("const dinosaurSource='data:image/png;base64," + image + "';\n")
 

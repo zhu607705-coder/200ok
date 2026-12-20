@@ -1,7 +1,7 @@
 'use strict';
 // Reuse the 60 Hz animation data and sound envelopes from 风隙. All of the
 // renderer globals are scoped here, so the Google tab keeps its own clock.
-const bladeFx=(()=>{
+function createBladeFx(overlay=null){
   const mix=(x,y,t)=>x+(y-x)*t,rand=Math.random,TAU=2*Math.PI;
   const sound=true;
   let clock=0,floor=0,shakes=0,particles=[],arcs=[],shadows=[],serial=0,full=false;
@@ -25,7 +25,7 @@ const bladeFx=(()=>{
   }
   /* @import-wave */
   /* @import-fx */
-  const scale=()=>Math.max(.66,Math.min(1.04,actorScale(),W/555));
+  const scale=()=>overlay?overlay.scale():Math.max(.66,Math.min(1.04,actorScale(),W/555));
   function emit(kind,x,y,dir=1,d=0){
     const z=scale();
     effect(kind,x/z,y/z,dir,d);
@@ -44,32 +44,57 @@ const bladeFx=(()=>{
     sample(w);
     stopTrace(w,kind);
   }
+  // Observe the result of a physics tick. Particles never control collisions.
+  let previous=null;
+  function motion(p){
+    const old=previous;
+    const grounded=p.on!=null;
+    const speed=p.vx||0,vertical=p.vy||0,face=p.face||1;
+    previous={x:p.x,y:p.y,grounded,speed,vertical,slash:p.slash||p.swing||0,dive:p.dive,burst:p.burst||0};
+    if(!old||Math.hypot(p.x-old.x,p.y-old.y)>120)return;
+    if(grounded&&!old.grounded&&old.vertical>0)
+      emit('land',p.x,p.y,face,clamp(old.vertical/650,.3,1));
+    if(!grounded&&vertical<0&&(old.grounded||vertical<old.vertical-190))
+      emit(old.grounded?'jump':'jump2',p.x,p.y,face);
+    if(grounded&&Math.abs(speed)>60&&clock%6===0)emit('foot',p.x,p.y,face);
+    if(grounded&&Math.abs(old.speed)>80&&(speed*old.speed<=0||Math.abs(speed)<65))
+      emit('brake',p.x,p.y,Math.sign(old.speed));
+    if(previous.burst>old.burst)emit('dash',p.x,p.y-30,face);
+    if(previous.slash>old.slash||p.dive&&!old.dive)
+      emit('slash',p.x,p.y-32*scale(),face,p.dive||p.slashStyle==='slashDown'?1:p.slashStyle==='slashUp'?-1:0)
+  }
   function clear(){
+    previous=null;
     traces=[];particles=[];arcs=[];shadows=[];shakes=0;full=false;
-    for(const w of waves)begin(w,true);
+    if(!overlay)for(const w of waves)begin(w,true);
   }
   function power(){
+    if(overlay)return overlay.power();
     return charging===null?0:heavy?1:clamp((gameTime-charging)/HOLD,0,1);
   }
   function chargePeak(){
     if(full)return;
     full=true;
-    const a=bladePose();
+    const a=overlay?overlay.pose():bladePose();
     tone(860,1580,.13);
     tone(1510,2100,.11,.06);
     emit('clash',a.x,a.y);
   }
   function step(){
-    clock++;floor=layout.floor/scale();
+    clock++;floor=(overlay?overlay.floor():layout.floor)/scale();
     updateEffects();
     traces=traces.filter(t=>t.ended===null||clock-t.ended<46);
-    if(charging===null)full=false;
+    const windingUp=overlay?overlay.charging():charging!==null;
+    if(!windingUp)full=false;
     else if(power()===1)chargePeak();
   }
   function draw(g){
     g.save();
     g.scale(scale(),scale());
     drawTraces(g,1);drawFx(g);
+    for(const a of arcs)if(a.kind==='hit'||a.kind==='clash'){
+      drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:'#088fac'});
+    }
     g.restore();
   }
   function state(){
@@ -77,5 +102,6 @@ const bladeFx=(()=>{
       flying:traces.filter(t=>t.ended===null).length,
       fading:traces.filter(t=>t.ended!==null).length};
   }
-  return {begin,sample,end,emit,clear,step,draw,power,chargePeak,state};
-})();
+  return {begin,sample,end,emit,motion,clear,step,draw,power,chargePeak,state};
+}
+const bladeFx=createBladeFx();

@@ -23,7 +23,7 @@ A、D 移动，空格跳跃。在迷宫中击败三只热榜怪物，下劈击�
 | codex/news-doubao | 站点外壳、头条、豆包与引用传递 |
 | codex/route-live | 主线战斗与抖音关卡 |
 
-修改源码后运行 `python3 browser/pack.py` 生成整合版。序章独立页面使用 `python3 browser/lesson/build.py`。安装 Playwright 和 Chrome 并启动本地服务后，运行 `node browser/tests/news.cjs` 验证头条到豆包流程。
+运行 `python3 browser/pack.py` 一次即可重建角色、特效、教学关、图鉴和全部独立游戏文件。内嵌脚本和生成后的 HTML 由构建脚本维护。安装 Playwright 和 Chrome 并启动本地服务后，运行 `node browser/tests/news.cjs` 验证头条到豆包流程。
 
 用 `node browser/tests/waterfall.cjs` 从第 1 条回放至第 24 条。可选宽度参数为 1280、390 或 844。设置 `TEST_RETRY=1` 可测试超时与检查点恢复，`SHOTS` 可指定已有的截图目录。
 
@@ -33,4 +33,10 @@ A、D 移动，空格跳跃。在迷宫中击败三只热榜怪物，下劈击�
 
 看红色预警，跳过攻击，趁绿色破防时靠近连击。也可对着冲锋或来袭震波适时挥刀格挡。复写蛾真身是青眼。置顶时空格跳起，在空中按住 S 并攻击。手机上推摇杆起跳，下推下劈，点按挥剑。
 
-修改 browser/lesson/rivals.js 后依次运行 `python3 browser/lesson/build.py`、`python3 browser/pack.py` 和 `node browser/tests/waterfall.cjs`。
+修改 browser/lesson/rivals.js 后运行 `python3 browser/pack.py` 和 `node browser/tests/waterfall.cjs`。
+
+### 跨场景角色和特效
+
+- A / D 移动，空格跳跃，J 近战，K 发波。断网解谜期间 K 先执行重击。输入框编辑、技能解锁和关卡资源限制各自生效。鼠标和触屏沿用各页面的点击、选字和机关规则。
+- 角色帧来自 `风隙/game/cursor-v13.js`，武器和月牙斩在 `browser/art.js`。各场景通过 `browser/effects-adapter.js` 复用粒子和剑波，各自保留物理、碰撞和场景时钟。
+- `node browser/tests/unified.cjs` 检查整合版和各独立文件的攻击姿势及特效。服务器运行时还可用 `GAME_URL=http://127.0.0.1:8174/ node browser/tests/unified.cjs` 检查开发入口。飞书回归用独立的已解锁测试存档。

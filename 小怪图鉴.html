@@ -6,8 +6,52 @@
 </head><body><canvas width="2880" height="1800" aria-label="卡顿杂点小虫与尖刺广告小弹窗的动作图鉴"></canvas>
 <script>
 'use strict';
+
+// Draw cutscene pointers and live mouse cursors from the same two outlines.
+// Coordinates are in a 28px square, including the white edge on dark pages.
+const browserPointer=(()=>{
+  const shapes={
+    arrow:{tip:[3,3],path:'M3 3L4 22L9 17L13 25L17 23L13 15L20 15Z',accent:'M6 9L6.5 16L10 13'},
+    link:{tip:[10,3],path:'M9 24L3 15Q2 11 5 12L8 15V5Q8 1 12 4V11Q14 8 16 11Q19 9 20 12Q24 11 23 16L21 24Z',accent:'M12 12V15M16 12V15M20 13V16'}
+  };
+  const style=document.createElement('style');
+  const stroke='#192b40',accent='#008ca6';
+  function cursor(type,fallback){
+    const d=shapes[type];
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="white" stroke-linejoin="round" stroke-linecap="round"><path d="${d.path}" stroke="white" stroke-width="3.7"/><path d="${d.path}" stroke="${stroke}" stroke-width="1.8"/><path d="${d.accent}" fill="none" stroke="${accent}" stroke-width="1.6"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${d.tip.join(' ')}, ${fallback}`;
+  }
+  style.textContent=`
+    :root{--ok-arrow:${cursor('arrow','default')};--ok-link:${cursor('link','pointer')}}
+    @media(any-pointer:fine){
+      body,body>canvas,#sites,#run-hud{cursor:var(--ok-arrow)}
+      body :is(#sites,#run-hud,.story-search-menu) :is(button:enabled,a[href],[role="button"],.ref-ghost,.ec-stop-label),
+      body .story-toolbar button:enabled,body .story-clue{cursor:var(--ok-link)}
+      body :is(#sites,#run-hud,.story-search-menu) :is(button:disabled,[aria-disabled="true"],.too-far){cursor:not-allowed}
+      body :is(textarea,input:not([type]),input[type=text],input[type=search],[contenteditable=true]){cursor:text}
+      body>canvas.story-flight{cursor:none}
+    }`;
+  document.head.append(style);
+  function set(el,mode){
+    const value=mode==='link'?'var(--ok-link)':mode==='arrow'?'var(--ok-arrow)':mode;
+    if(el.style.cursor!==value)el.style.cursor=value;
+  }
+  function draw(ctx,type,x,y,size,angle=0){
+    const d=shapes[type],k=size/28;
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(k,k);ctx.translate(-d.tip[0],-d.tip[1]);
+    ctx.lineJoin=ctx.lineCap='round';
+    const p=new Path2D(d.path);
+    ctx.fillStyle='#fff';ctx.fill(p);ctx.lineWidth=3.7;ctx.strokeStyle='white';ctx.stroke(p);
+    ctx.lineWidth=1.8;ctx.strokeStyle=stroke;ctx.stroke(p);
+    ctx.lineWidth=1.6;ctx.strokeStyle=accent;ctx.stroke(new Path2D(d.accent));ctx.restore();
+  }
+  return {set,draw};
+})();
+
+'use strict';
 const canvas = document.querySelector('canvas');
-const c = canvas.getContext('2d', {alpha:false});
+// Level 3 draws actors over the actual workbench DOM.
+const c = canvas.getContext('2d', {alpha:true});
 const INK='#202124', MUTED='#5f6368', BLUE='#1a73e8', WHITE='#fff';
 const colors=['#4285f4','#ea4335','#fbbc05','#34a853'];
 const sans='"Segoe UI",Arial,"Microsoft YaHei","PingFang SC",sans-serif';
@@ -110,9 +154,24 @@ function shortcut(i,x,y,s){
   });
 }
 function arrow(x,y,s,angle=0){
-  at(x,y,s/28,()=>{c.rotate(angle);path('M0 0L1 24 7 18 12 28 17 25 12 16 21 16Z',WHITE,'#141c29',2.2);});
+  browserPointer.draw(c,'arrow',x,y,s,angle);
 }
-
+function hand(x,y,s){
+  browserPointer.draw(c,'link',x-3*s,y-20*s,44*s);
+}
+function keyboardNote(text,x,y,w,accent='#536984'){
+ if(!text)return;
+ const small=layout.narrow||layout.short;
+ const parts=text.match(/^\[([^\]]+)\]\s*(.*)/);
+ const fs=small?12:14;
+ if(!parts){label(text,x,y,fs,accent,'center',550,sans,w);return}
+ c.font='600 '+fs+'px '+sans;
+ const k=Math.min(w*.50,c.measureText(parts[1]).width+20),l=Math.min(w-15-k,c.measureText(parts[2]).width);
+ const left=x-(k+l+11)*.5;
+ box(left,y-fs*.97,k,fs*1.91,6,'#f1f5fb','#c7d5e6');
+ label(parts[1],left+k/2,y,fs-1,accent,'center',650,sans,k-8);
+ label(parts[2],left+k+11,y,fs,accent,'left',550,sans,l)
+}
 // The sword is typeset entirely from ASCII, right down to the glint and guard.
 // The origin is the wielder's fist. The last '>' is the gameplay tip.
 function asciiSword(len,time,{hot=false,attack=false,night=false,ctx=c}={}){
@@ -143,6 +202,121 @@ function asciiSword(len,time,{hot=false,attack=false,night=false,ctx=c}={}){
   ctx.globalAlpha*=Math.sin(u*Math.PI);
   glyph(hot?'*':'+',10+u*(len-12),-6,hot?13:9,light);
   ctx.restore();
+}
+
+// The route and the article overlay use the same attack silhouettes.
+function drawBladeArc(c,style,prog,ink,glow,dark,rotation){
+  const fadeOut=clamp((1-prog)*1.7,0,1);
+  c.save();
+  const flipY=style==='slash2'||style==='slashUp'?-1:1;
+  const baseRot=rotation??(style==='slashUp'?-Math.PI/2:style==='slashDown'?Math.PI/2:0);
+  c.rotate(baseRot);
+  c.scale(1,flipY);
+  const R=style==='slashUp'||style==='slashDown'?64:74;
+  const startA=-1.35+prog*.35;
+  const endA=startA+1.85+prog*.45;
+  // Outer glowing crescent body
+  c.globalAlpha=fadeOut*.32;
+  c.fillStyle=ink;
+  c.beginPath();
+  c.arc(0,0,R+10,startA,endA);
+  c.arc(-10,0,R-14,endA,startA,true);
+  c.closePath();c.fill();
+  // Razor white-hot inner edge
+  c.globalAlpha=fadeOut*.92;
+  c.fillStyle=dark?'#ffffff':'#e8fdff';
+  c.beginPath();
+  c.arc(0,0,R+4,startA+.15,endA);
+  c.arc(-5,0,R-5,endA,startA+.15,true);
+  c.closePath();c.fill();
+  // Sharp outer stroke
+  c.globalAlpha=fadeOut*.85;
+  c.strokeStyle=glow;c.lineWidth=2.6;
+  c.beginPath();c.arc(0,0,R+4,startA+.1,endA);c.stroke();
+  // Layered ASCII blade marks riding the crescent
+  const marks=['/','=','>','*','+'];
+  for(let j=0;j<6;j++){
+    const ma=startA+.25+(endA-startA-.3)*(j/5);
+    c.globalAlpha=fadeOut*(.35+.65*(j/5));
+    c.font='800 13px '+mono;c.fillStyle=glow;c.textAlign='center';c.textBaseline='middle';
+    c.fillText(marks[j%marks.length],Math.cos(ma)*(R-2),Math.sin(ma)*(R-2));
+  }
+  c.restore();
+}
+function drawImpactCross(c,im){
+  const k=clamp(im.life/im.maxLife,0,1);
+  c.save();c.translate(im.x,im.y);c.rotate(im.ang);
+  // Long crisp impact slash cross (Hollow Knight hit-spark!)
+  c.globalAlpha=k;
+  const len=im.len*(1.15-k*.35);
+  const thick=Math.max(1,im.thick*k);
+  c.fillStyle=im.ink;
+  c.beginPath();
+  c.moveTo(-len,0);c.lineTo(0,-thick);c.lineTo(len,0);c.lineTo(0,thick);c.closePath();c.fill();
+  c.fillStyle='#ffffff';
+  c.beginPath();
+  c.moveTo(-len*.78,0);c.lineTo(0,-thick*.55);c.lineTo(len*.78,0);c.lineTo(0,thick*.55);c.closePath();c.fill();
+  c.rotate(Math.PI/2);
+  c.globalAlpha=k*.75;
+  c.fillStyle='#ffffff';
+  c.beginPath();
+  c.moveTo(-len*.42,0);c.lineTo(0,-thick*.45);c.lineTo(len*.42,0);c.lineTo(0,thick*.45);c.closePath();c.fill();
+  c.restore();
+}
+
+function paintChargeGlyphs(g,a,s,time,charge,shine){
+  g.save();g.translate(a.x,a.y);g.scale(s,s);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle=shine;
+  for(let i=0;i<28;i++){
+    const t=(i*.618+time*1.9)%1,angle=i*2.4+time*2;
+    const radius=5+(1-t)*(35+charge*24);
+    g.globalAlpha=Math.sin(t*Math.PI)*.92;
+    g.font='700 '+(8+4*t)+'px '+mono;
+    g.fillText('+*.:;/'[i%6],Math.cos(angle)*radius,Math.sin(angle)*radius);
+  }
+  g.restore();
+}
+function paintCursorSword(g,p,a,s,time,hot,attack,night){
+  g.save();
+  g.font='700 '+7*s+'px '+mono;
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle=night?'#c5ebff':'#254156';
+  for(let i=0;i<5;i++){
+    const w=i/4;
+    g.fillText('+=#@+'[i],p.x+(a.handX-p.x)*w,p.y-32*s+(a.handY-p.y+32*s)*w);
+  }
+  g.translate(a.handX,a.handY);g.scale(s,s);g.rotate(a.angle);
+  asciiSword(a.length/s,time,{hot,attack,night,ctx:g});
+  g.restore();
+}
+// One gesture and blade renderer for every canvas, including the HTML overlay.
+// Each scene supplies feet in its own world coordinates. This has no hitboxes.
+function drawCursorWeapon(g,p,s,time,options={}){
+  const {style='idle',progress=0,hot=false,night=false,charge=null,anchor=null}=options;
+  const active=style!=='idle',face=anchor?.face||p.face||1;
+  const up=style==='slashUp',down=style==='slashDown',wave=style==='castWave';
+  const rotation=options.rotation??(up?-Math.PI/2:down?Math.PI/2:0);
+  const t=clamp(progress,0,1);
+  const swing=1-(1-t)**3;
+  let angle=-.46+.07*Math.sin(time*3);
+  if(charge!==null||wave||down)angle=rotation;
+  else if(active)angle=rotation+(style==='slash2'?1:-1)*(1.25-2.45*swing);
+  if(!active&&options.rest!==undefined)angle=options.rest;
+  const a=anchor||{
+    handX:p.x+face*(up?4:down?2:13)*s,handY:p.y-(up?40:down?31:34)*s,
+    angle:face===1?angle:Math.PI-angle,
+    length:(down?42:charge!==null?58:active?56:47)*s
+  };
+  const color=hot?'#f48123':night?'#66eeff':'#08b5cc';
+  if(active){
+    g.save();g.translate(a.handX,a.handY);g.scale(s*face,s);
+    drawBladeArc(g,style,t,color,night?'#edffff':hot?'#b44c0a':'#006c82',night,rotation);
+    g.restore()
+  }
+  if(charge!==null){
+    const tip={x:a.handX+Math.cos(a.angle)*a.length,y:a.handY+Math.sin(a.angle)*a.length};
+    paintChargeGlyphs(g,tip,s,time,charge,hot?'#da6011':night?'#aff9ff':'#087399')
+  }
+  paintCursorSword(g,p,a,s,time,hot,active,night);
 }
 
 </script>

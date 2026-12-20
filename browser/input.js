@@ -188,8 +188,10 @@ canvas.addEventListener('pointermove',e=>{
   const f=fingers.get(e.pointerId);
   const x=e.offsetX,y=e.offsetY;
   if(!f){
-    const overInteractive = navAt(x,y)>=0 || Boolean(openedTabAt(x,y));
-    canvas.style.cursor = overInteractive ? 'pointer' : 'default';
+    const i=navAt(x,y);
+    hover=i===2||i===0&&past.length||i===1&&future.length?i:null;
+    const interactive=hover!==null||openedTabAt(x,y)||canCast()&&hit(x,y)!==null||dinoHit(x,y,4);
+    browserPointer.set(canvas,interactive?'link':'arrow');
     if((canCast()||inBattle())&&e.pointerType==='mouse')pointAt(x,y);
     return;
   }

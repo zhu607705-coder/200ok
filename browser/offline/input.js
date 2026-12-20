@@ -3,13 +3,13 @@
 const networkControls=(()=>{
   const pointers=new Map();
   const stick=makeStick(v=>drag=v,()=>valley.act('jump'),()=>valley.act('dive'));
-  const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',Space:'jump'};
+  const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',Space:'jump',KeyJ:'attack',KeyK:'strong'};
   function clear(){
     stick.clear();pointers.clear();pressed.clear();drag=0;
     if(valley.active)valley.data.charge=null;
   }
   function enter(key='offline'){
-    clear();valley.start(key);draw();
+    clear();canvas.style.cursor='';valley.start(key);draw();
   }
   function active(){
     return valley.active&&!siteUI.active;
@@ -28,6 +28,7 @@ const networkControls=(()=>{
     if(e.code==='Escape'){clear();valley.leave();return;}
     enableAudio();
     if(name==='left'||name==='right')pressed.add(name);
+    else if(name==='strong')valley.act('attack',true);
     else valley.act(name);
   }
   function up(e){
@@ -84,6 +85,10 @@ const networkControls=(()=>{
     e.stopImmediatePropagation();
     const f=pointers.get(e.pointerId);
     if(stick.move(e))return;
+    const x=e.offsetX,y=e.offsetY;
+    const action=y<layout.shell?([0,2].includes(navAt(x,y))||x>W-33||Math.abs(x-W+58)<19):
+      ['story','defeat'].includes(valley.data.stage);
+    browserPointer.set(canvas,action?'link':'arrow');
     if(f){
       if(e.pointerType!=='mouse'&&f.key!=='dive'&&e.offsetY-f.y>28){
         f.key='dive';valley.act('dive');return;

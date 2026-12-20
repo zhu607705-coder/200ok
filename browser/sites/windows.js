@@ -150,8 +150,11 @@ function createSiteDesk(root, pages, ico, select) {
       p.frame.style.zIndex = order.indexOf(key) + 1;
       p.frame.classList.toggle('is-front', key === id);
     }
-    if (mode !== 'single') {
-      if (gate.parentElement !== pages[target].frame) pages[target].frame.append(gate);
+    const behind=open.filter(key=>key!=='doubao'&&pages[key]?.frame);
+    if(mode==='single'||!behind.length)gate.remove();
+    else{
+      if(!behind.includes(target))target=behind[0];
+      if(gate.parentElement!==pages[target].frame)pages[target].frame.append(gate);
     }
     const launch = root.querySelector('.desk-launch');
     launch.title = mode === 'single' ? '分屏' : '排列窗口';

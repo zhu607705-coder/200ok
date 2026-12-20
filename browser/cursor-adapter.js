@@ -42,11 +42,20 @@ const tabCursor=(()=>{
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
-    if(p.diving){a.attackPose='slashDown';a.attackProgress=.4;}
-    else if(p.cast>0){
-      a.attackPose=p.melee?(p.comboSwing?'slash2':'slash1'):'castWave';
-      a.attackProgress=clamp(1-p.cast/.24,0,1);
+    if(p.diving||p.dive){a.attackPose='slashDown';a.attackProgress=.4;}
+    else if(p.wavePose>0){
+      a.attackPose='castWave';a.attackProgress=1-p.wavePose/12;a.face=p.waveFace;
+    }else if(p.swing>0){
+      // The tutorial and waterfall count the swing down in simulation frames.
+      if(!a.swingFrames||!a.swingLeft||p.swing>a.swingLeft)a.swingFrames=p.swing+1;
+      a.face=p.bladeFace||p.face;
+      a.attackPose=p.swingStyle||'slash1';
+      a.attackProgress=clamp(1-p.swing/a.swingFrames,0,1);
+    }else if(p.cast>0){
+      a.attackPose=p.slashStyle||(p.melee?(p.comboSwing?'slash2':'slash1'):'castWave');
+      a.attackProgress=clamp(1-p.cast/(p.castDuration||.24),0,1);
     }else{a.attackPose=null;a.attackProgress=0;}
+    a.swingLeft=p.swing||0;
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
     while(motes.length&&motes[0].life<=0)motes.shift();

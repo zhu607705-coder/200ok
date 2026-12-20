@@ -39,6 +39,18 @@ async function check(browser, url, width, height) {
   assert(await p.locator('.db-hero img').evaluate((img) => img.complete && img.naturalWidth > 0));
   assert.doesNotMatch(await p.innerText('body'), /下载|登录|扫码|推广/);
   await snap('home');
+  for (const [key,choice] of [['machine','云电脑'],['skill','图文排版'],['model','豆包 2.1 Turbo']]) {
+    const chip=p.locator('.db-tools [data-tool="'+key+'"]');
+    if(!await chip.isVisible())continue;
+    await chip.click();
+    const menu=p.locator('.db-menu');
+    await menu.getByRole('button',{name:choice,exact:true}).click();
+    await chip.click();
+    assert.doesNotMatch(await menu.innerText(), /<svg|<path|viewBox|stroke=|�/);
+    assert.equal(await menu.locator('button:has(svg)').innerText(),choice);
+    await p.keyboard.press('Escape');
+  }
+  await p.fill('.db-compose textarea','');
   if (width >= 1040) {
     await p.click('.db-recent button:first-child');
     assert.match(await p.inputValue('.db-content'), /箭尖挑起/);

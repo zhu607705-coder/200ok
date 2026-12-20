@@ -233,27 +233,14 @@ function drawSword(){
       label('.',a.x+(target.x-a.x)*u,a.y+(target.y-a.y)*u,10,shine,'center',700,mono);
     }
     label(hot?'[*]':'[+]',target.x,target.y,14,shine,'center',700,mono);
-    at(a.x,a.y,s,()=>{
-      for(let i=0;i<28;i++){
-        const t=(i*.618+gameTime*1.9)%1;
-        const angle=i*2.4+gameTime*2;
-        const radius=5+(1-t)*(35+charge*24);
-        c.globalAlpha=Math.sin(t*Math.PI)*.92;
-        label('+*.:;/'[i%6],Math.cos(angle)*radius,Math.sin(angle)*radius,8+4*t,shine,'center',700,mono);
-      }
-    });
   }
   if(inBattle()&&charging===null&&gameTime<boss.tip)
     label('距离太远，按住再松开发波',clamp(player.x,94,W-94),player.y-105*s,12,'#135c79','center',600);
-  for(let i=0;i<5;i++){
-    const w=i/4;
-    label('+=#@+'[i],player.x+(a.handX-player.x)*w,player.y-32*s+(a.handY-player.y+32*s)*w,
-      7*s,'#254156','center',700,mono);
-  }
-  at(a.handX,a.handY,s,()=>{
-    c.rotate(a.angle);
-    asciiSword(a.length/s,gameTime,{hot,attack});
-  });
+  const style=player.diving?'slashDown':attack?player.melee?(player.slashStyle||'slash1'):'castWave':'idle';
+  const goal=player.lastAim;
+  const rot=goal?Math.atan2(goal.y-a.handY,a.face*(goal.x-a.handX)):0;
+  drawCursorWeapon(c,player,s,gameTime,{style,anchor:a,hot,charge:charging===null?null:charge,
+    progress:player.diving?.4:1-player.cast/(player.melee?.24:.22),rotation:player.diving?Math.PI/2:rot});
 }
 function drawStory(){
   if(boss)return;
@@ -261,41 +248,16 @@ function drawStory(){
   const dockedCount=tiles.filter(t=>isStairTile(t.id)&&(t.phase==='docked'||t.phase==='docking')).length;
   const near=searchReached&&isNearSearchLink();
 
-  // 1. Dynamic 3-step objective guide bar (above logo / top center, never blocks dropdown)
-  let stepText='';
-  let stepBg='#edf4ff', stepFg='#194981', stepBorder='#c8dcfb';
-  if(!searchReached){
-    if(dockedCount<STAIR_IDS.length){
-      stepText=mobile
-        ?`① 点击打落带蓝框的 4 个页面元素搭成空中楼梯（已就位 ${dockedCount}/4）`
-        :`① 用 K / 鼠标左键发波打落带蓝框的 4 个元素（2个快捷图标、地址栏、右上角头像）搭楼梯（${dockedCount}/4）`;
-    }else{
-      stepText='② 空中楼梯已搭好！沿着 4 级阶梯跳上中央「搜索栏」上方！';
-    }
-  }else if(entered){
-    stepText='正在跳转到 今日头条 (toutiao.com)…';
-    stepBg='#e8f8ef';stepFg='#166534';stepBorder='#a7e3be';
-  }else if(near){
-    stepText='③ 蓝色链接已就绪！按 E / F 或点击下方蓝色链接进入「今日头条」 👆';
-    stepBg='#e6f0ff';stepFg='#174ea6';stepBorder='#8ab4f8';
-  }else{
-    stepText='③ 搜索栏已解锁！请跳回搜索栏 / 蓝色链接附近，再按 E / F 或点击进入';
-    stepBg='#fff7ed';stepFg='#9a3412';stepBorder='#fdba74';
-  }
-  const barY=layout.short?layout.shell+14:Math.max(layout.shell+42,layout.logoY-28);
-  const barW=Math.min(W-28,Math.max(260,stepText.length*13.2+34));
-  const barH=layout.short?24:28;
-  box((W-barW)/2,barY-barH/2,barW,barH,14,stepBg,stepBorder,1);
-  label(stepText,W/2,barY+.5,layout.short?11:13,stepFg,'center',600,sans,barW-20);
+  // Use the tutorial's keycap and keep the stairs clear of instructions.
+  let msg;
+  if(entered)msg='正在打开今日头条…';
+  else if(searchReached)msg=near?'[E / F] 打开今日头条':'[空格] 跳回搜索栏';
+  else if(dockedCount===STAIR_IDS.length)msg=mobile?'[上推摇杆] 沿台阶跳上搜索栏':'[空格] 沿台阶跳上搜索栏';
+  else msg=(mobile?'[点按]':'[K / 左键]')+' 击落蓝框目标搭台阶　'+dockedCount+' / '+STAIR_IDS.length;
+  const y=layout.logoY-(layout.short?17:22);
+  keyboardNote(msg,W/2,y,Math.min(510,W-30),near?'#1766d6':'#425c7c');
 
-  // 2. Proximity hand-pointer indicator when player is close enough to jump through link
-  if(searchReached&&!entered&&near){
-    const px=clamp(player.x,88,W-88), py=Math.max(layout.shell+46,player.y-76*actorScale());
-    box(px-78,py-13,156,26,13,'#174ea6');
-    label('👆 按 E / F 或点击进入',px,py+.5,12,'#ffffff','center',600);
-  }
-
-  // 3. Lightweight toast feedback (e.g. too far from link)
+  // Out-of-reach feedback.
   if(guideToast&&gameTime<guideToastUntil){
     const ty=layout.searchTop-22;
     const tw=Math.min(W-24,guideToast.length*13.2+28);
@@ -303,7 +265,7 @@ function drawStory(){
     label(guideToast,W/2,ty+.5,12,'#ffffff','center',500,sans,tw-16);
   }
 
-  // 4. Clean keybind reference card (bottom-left, toggleable with H, hidden on narrow touch screens)
+  // Keep the hero, charge effects and the Chrome customization button clear.
   if(!mobile&&W>=560){
     if(showKeyHelp){
       const lines=[
@@ -315,15 +277,17 @@ function drawStory(){
         'E / F（靠近后）确认跳转蓝色链接',
       ];
       const cw=266, lh=18, ch=lines.length*lh+16;
-      const cx=14, cy=layout.floor-ch-12;
+      const right=player.x<W/2;
+      const cx=right?W-cw-14:14,cy=layout.floor-ch-(right?61:12);
       box(cx,cy,cw,ch,10,'#ffffffeb','#d8e2f0',1);
       label(lines[0],cx+12,cy+15,12,'#174ea6','left',700,sans,cw-24);
       for(let i=1;i<lines.length;i++){
         label(lines[i],cx+12,cy+15+i*lh,11.5,'#3c4043','left',400,sans,cw-24);
       }
     }else{
-      box(14,layout.floor-34,116,24,12,'#ffffffde','#d8e2f0',1);
-      label('按 H 显示按键说明',72,layout.floor-22,11,'#5f6368','center',500);
+      const cx=player.x<W/2?W-285:14;
+      box(cx,layout.floor-34,116,24,12,'#ffffffde','#d8e2f0',1);
+      label('按 H 显示按键说明',cx+58,layout.floor-22,11,'#5f6368','center',500);
     }
   }
 }
@@ -343,6 +307,7 @@ function draw() {
     }
     drawElement(tile);
   }
+  drawStory();
   drawBossWorld();
   drawBossHUD();
   for(const bit of sparks){
@@ -361,6 +326,5 @@ function draw() {
   drawSword();
   c.restore();
   bladeFx.draw(c);
-  drawStory();
   moveStick.draw(c);
 }

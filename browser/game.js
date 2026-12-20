@@ -23,7 +23,7 @@ const openedLevels = (() => {
   };
 })();
 let player, tiles, waves, sparks, gameTime, searchReached, drag = 0;
-let guideToast = '', guideToastUntil = 0, showKeyHelp = true;
+let guideToast = '', guideToastUntil = 0, showKeyHelp = false;
 function showGuideToast(text, duration = 2.0) {
   guideToast = text;
   guideToastUntil = gameTime + duration;
@@ -321,7 +321,8 @@ function meleeStrike(){
   }
   const tip=swing(aim);
   player.melee=true;
-  player.comboSwing=!player.comboSwing;
+  player.comboSwing=player.comboSwing===false;
+  player.slashStyle=pressed.has('up')?'slashUp':player.comboSwing?'slash2':'slash1';
   player.cast=.24;
   player.vx+=player.face*110*s;
   tone(player.comboSwing?460:540,190,.08);
@@ -353,9 +354,12 @@ function meleeStrike(){
 // Match the projectile origin to the final glyph in the blade, including
 // the moving hand, the jump pose, and the wind-up at full charge.
 function bladePose(target){
-  const s=actorScale(),moving=player.on===null;
-  const attack=player.cast>0,aim=charging!==null;
-  const goal=target||(aim?aimPoint():attack?player.lastAim:null);
+  return cursorBladePose(player,actorScale(),gameTime,target,charging!==null?aimPoint():null);
+}
+function cursorBladePose(player,s,gameTime,target,aimTarget){
+  const moving=player.on===null;
+  const attack=player.cast>0,aim=!!aimTarget;
+  const goal=target||aimTarget||(attack?player.lastAim:null);
   const face=goal?(goal.x>=player.x?1:-1):player.face;
   const lift=goal?clamp((player.y-goal.y-34*s)/Math.max(1,Math.abs(goal.x-player.x)),0,1):0;
   const handX=player.x+face*(13+15*lift)*s;
@@ -363,8 +367,10 @@ function bladePose(target){
   const rest=player.pushing!=null?-1.14:moving?-.82:-.46+.07*Math.sin(gameTime*3);
   let angle=goal?Math.atan2(goal.y-handY,goal.x-handX):face>0?rest:Math.PI-rest;
   if(!target&&attack&&!aim){
-    const sweep=player.melee?clamp((.30-player.cast-.05)/.12,0,1):0;
-    angle+=face*(player.melee?-1.04+1.94*sweep:.56*Math.sin((1-player.cast/.22)*Math.PI));
+    const duration=player.castDuration||(player.melee?.24:.22);
+    const u=clamp(1-player.cast/duration,0,1);
+    if(player.melee)angle+=face*(player.comboSwing?1:-1)*(1.25-2.45*(1-(1-u)**3));
+    else angle+=face*.56*Math.sin(u*Math.PI);
   }
   if(player.diving)angle=Math.PI/2;
   const length=(player.diving?42:aim?58:attack?56:47)*s;
@@ -386,7 +392,7 @@ function releaseCharge(strong){
   }
 }
 function swing(target){
-  player.melee=false;
+  player.melee=false;player.slashStyle=null;
   const tip=bladePose(target);
   player.face=tip.face;
   player.cast=.22;

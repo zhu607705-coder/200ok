@@ -3,7 +3,7 @@ function createLive(image,prior=null) {
   const skin=makeLiveSkin();
   const keys=new Set();
   const p={id:1,x:620,y:65,px:620,py:65,vx:0,vy:0,on:'search',face:-1,hp:10,max:10,
-    guard:0,inv:0,dive:false,evade:0,burst:0,attackAge:1,slash:0,hurt:0,land:0,brake:0,stun:0,lock:0};
+    guard:0,inv:0,dive:false,evade:0,burst:0,attackAge:1,slash:0,castPose:0,hurt:0,land:0,brake:0,stun:0,lock:0};
   const storage='200ok.douyin.gifts.v1';
   let reward=false;
   try{reward=localStorage.getItem(storage)==='ok'}catch{}
@@ -62,7 +62,7 @@ function createLive(image,prior=null) {
       theme:phase==='manual'?'food':'beat',video:0,frozen:0,cool:0,slide:0,next:boss?8:climb?3.5:Infinity,
       heat:999999,likes:0,heartLit:false,bullets:[],particles:[],trails:[],pogos:0,noticeTime:0});
     const [x,y,on]=boss?[900,344,'core-tag-r']:climb?[488,470,'checkpoint']:[620,65,'search'];
-    Object.assign(p,{x,y,px:x,py:y,on,hp:p.max,inv:.95,guard:0,burst:0,evade:0,stun:0,slash:0,vx:0,vy:0,dive:false});
+    Object.assign(p,{x,y,px:x,py:y,on,hp:p.max,inv:.95,guard:0,burst:0,evade:0,stun:0,slash:0,castPose:0,vx:0,vy:0,dive:false});
     arenaRig.init(p);arenaRig.step(p,g.time);
     beat=grace=still=cooldown=respawn=jumpQueue=releaseAfter=count=0;
     g.release();prev.clear();changeScene=false;build();
@@ -78,7 +78,7 @@ function createLive(image,prior=null) {
   function go(){
     if(g.phase!=='rest'||g.transition<.6)return;
     g.release();g.phase='transfer';g.transition=0;g.buttons=[];
-    Object.assign(p,{x:452,y:542,on:'loader',vx:0,vy:0,dive:false,slash:0});
+    Object.assign(p,{x:452,y:542,on:'loader',vx:0,vy:0,dive:false,slash:0,castPose:0});
     arenaRig.init(p);arenaRig.step(p,g.time);g.sound(550);
   }
   function build(){
@@ -133,7 +133,10 @@ function createLive(image,prior=null) {
     const goal=aim||g.buttons.find(b=>b.id==='patrol'||b.id==='core')||{x:p.x+p.face*190,y:p.y-29};
     const tx=goal.x+(goal.w||0)/2,ty=goal.y+(goal.h||0)/2;
     if(wave||aim)p.face=tx<p.x?-1:1;
-    cooldown=wave?.35:.265;p.slash=.19;tone(wave?369:710,wave?880:196,.11);
+    cooldown=wave?.35:.265;
+    if(wave){p.castPose=.20;p.slash=0}
+    else{p.castPose=0;p.slash=.19;p.slashDur=.19;p.slashStyle=p.slashStyle==='slash1'?'slash2':'slash1'}
+    tone(wave?369:710,wave?880:196,.11);
     if(wave){
       const a=Math.atan2(ty-p.y+30,tx-p.x);
       // Ordinary waves expire at the edge of the video. A side control is
@@ -241,7 +244,7 @@ function createLive(image,prior=null) {
       if(respawn<=0){reset(g.phase==='boss'?'boss':g.checkpoint?'climb':'manual');g.cache=Math.max(35,g.cache)}
       return;
     }
-    for(const name of ['guard','inv','stun','hurt','burst','evade','slash'])p[name]=Math.max(0,p[name]-dt);
+    for(const name of ['guard','inv','stun','hurt','burst','evade','slash','castPose'])p[name]=Math.max(0,p[name]-dt);
     p.land=Math.max(0,p.land-60*dt);
     for(const name of ['noticeTime','cool','frozen','shake'])g[name]=Math.max(0,g[name]-dt);
     const dec=x=>Math.max(0,x-dt);

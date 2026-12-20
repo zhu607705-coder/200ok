@@ -189,3 +189,14 @@
 .story-reader :is(h1,figure video){transform-origin:top left}
 .news-stick-zone{position:fixed;bottom:3px;left:2px;width:104px;height:106px;border-radius:50%;z-index:13;touch-action:none;user-select:none}
 @media(min-width:651px) and (not (any-pointer:coarse)){.news-stick-zone{display:none}}
+
+/* Leave the walking surface clear below the in-game workbench. */
+#sites[data-layout=single] .doubao:not(.db-quoted) .db-bottom{padding-bottom:88px}
+@media(any-pointer:coarse),(max-width:650px){
+  #sites[data-layout=single] .doubao:not(.db-quoted) .db-bottom{padding-bottom:108px}
+}
+@media(max-height:480px){
+  #sites[data-layout=single] .doubao:not(.db-quoted) .db-bottom{padding-bottom:54px}
+}
+body:has(#sites:not([hidden]) .doubao:not([hidden]) .db-menu:not([hidden])) .news-stick-zone,
+body:has(#sites:not([hidden]) .doubao.db-editing:not([hidden])) .news-stick-zone{pointer-events:none}

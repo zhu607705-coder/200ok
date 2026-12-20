@@ -25,12 +25,13 @@ const buttons=new Set(),touches=new Map();
 let lastTap=-100,wasOnLink=false,queued=false;
 const held=key=>buttons.has(key)||[...touches.values()].includes(key);
 function clearInput(){
- buttons.clear();touches.clear();thumb.clear();queued=false;lastTap=-100;wasOnLink=false;
+ shots.clear();buttons.clear();touches.clear();thumb.clear();queued=false;lastTap=-100;wasOnLink=false;
  if(player)player.jumpBuffer=0;
 }
 function soundOn(){
  const Ac=window.AudioContext||window.webkitAudioContext;
  if(!Ac)return;
+ if(embedded){audio=hostSound();return}
  audio??=new Ac();if(audio.state==='suspended')audio.resume().catch(()=>{})
 }
 function confirmLink(skip=false){
@@ -48,7 +49,7 @@ function action(key){
  if(lockedInTrain()){L.feed.event.warning=18;return}
  if(key==='confirm'){confirmLink();return}
  if(key==='down'&&p.on&&p.on!=='floor'){
-  if(L.stage==='links'||L.feed||p.on==='assist')drop();
+  if(L.stage==='links'||L.feed)drop();
   return
  }
  if(key==='jump'){
@@ -65,17 +66,19 @@ function action(key){
  }
 }
 const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'down',
- ArrowDown:'down',Space:'jump',KeyJ:'hit',KeyE:'confirm',KeyF:'confirm'};
+ ArrowDown:'down',Space:'jump',KeyJ:'hit',KeyK:'wave',KeyE:'confirm',KeyF:'confirm'};
 listen(window,'keydown',e=>{
  const key=bindings[e.code];
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  e.preventDefault();if(e.repeat)return;
  soundOn();if(lockedInTrain()){level.feed.event.warning=18;return}
+ if(key==='wave'){shots.keyboard();return}
  buttons.add(key);action(key)
 });
-listen(window,'keyup',e=>buttons.delete(bindings[e.code]));
+listen(window,'keyup',e=>{if(e.code==='KeyK')shots.releaseKey();buttons.delete(bindings[e.code])});
 function navAction(x,y){
  if(y>=layout.shell)return false;
+ if(incognito.press(x,y))return true;
  const {tx,tw,step,h,dy,x:address,aw}=toolbar();
  if(y<h){
   if(x>=tx&&x<tx+tw&&level.feed)reset();
@@ -96,7 +99,13 @@ function overLink(x,y){
  const m=geometry();
  return level.stage==='links'&&Math.abs(x-W/2)<layout.width/2&&y>=m.base&&y<=m.base+m.rowH
 }
+listen(canvas,'contextmenu',e=>e.preventDefault());
 listen(canvas,'pointerdown',e=>{
+ if(e.button===2||(e.button===0&&e.ctrlKey)){
+  e.preventDefault();soundOn();
+  if(e.offsetY>layout.shell&&e.offsetY<layout.floor)shots.begin(e,false);
+  return
+ }
  if(e.button!==0)return;
  e.preventDefault();soundOn();
  const x=e.offsetX,y=e.offsetY;
@@ -114,14 +123,22 @@ listen(canvas,'pointerdown',e=>{
  }
  lastTap=-100;
  if(level.stage==='links'&&player.on==='link1')return;
+ if(e.pointerType==='touch'||e.pointerType==='pen'){shots.begin(e,true);return}
  if(Math.abs(player.x-x)>6)player.face=x>=player.x?1:-1;
  action('hit')
 });
 listen(canvas,'dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
-for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>thumb.end(e));
+for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>{thumb.end(e);shots.end(e)});
 listen(canvas,'pointermove',e=>{
- if(thumb.move(e))return;
- canvas.style.cursor=(level.stage==='approach'&&inRect(e.offsetX,e.offsetY,challengeButton()))||e.offsetY<layout.shell||overLink(e.offsetX,e.offsetY)||level.finished?'pointer':'default'
+ shots.point(e);
+ if(thumb.move(e)||shots.move(e))return;
+ const x=e.offsetX,y=e.offsetY,{tx,tw,step,h,dy,x:address,aw}=toolbar();
+ const nav=Math.round((x-layout.refreshX)/step)+2;
+ const action=y<h?((level.feed&&x>=tx&&x<tx+tw)||(unlocked&&x>=tx+tw&&x<tx+2*tw)):
+   y<layout.shell?(incognito.allowed()&&inRect(x,y,incognito.button())||Math.abs(y-dy)<19&&
+     (nav===2||nav===0&&level.feed||unlocked&&(nav===1||x>=address&&x<address+aw))):
+   ((level.stage==='approach'&&inRect(x,y,challengeButton()))||overLink(x,y)||level.finished);
+ browserPointer.set(canvas,action?'link':'arrow');
 });
 let last=0,carry=0,manual=false;
 function simulate(ms){
@@ -149,8 +166,8 @@ listen(window,'blur',blurGame);
 listen(document,'visibilitychange',blurGame);
 listen(window,'resize',()=>{resizeGame();draw()});
 const describe=()=>JSON.stringify({
- stage:level.stage,pack:level.pack,pair:level.pair,nextPair:level.nextPair,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
- player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,assist:level.assist,
+ stage:level.stage,pose:tabCursor.pose(),wave:shots.state(),plugin:{active:incognito.active(),safe:incognito.safe(),frames:level.hatTicks},pack:level.pack,pair:level.pair,nextPair:level.nextPair,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
+ player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,
  protection:player.hp===1&&!level.feed,pogo:level.adPogo,unlocked,freeze:level.stop,
  surfaces:surfaces(),trigger:geometry().trigger,jump:geometry().jump,feed:level.feed,finished:level.finished
 },(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);

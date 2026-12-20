@@ -1,223 +1,218 @@
-// Page-space stages. Each visit gets its own stream, diff and prompt state.
-(() => {
-  'use strict';
-  const W='#fff', ink='#202125', gray='#858891', blue='#306bfa', mint='#39ed91';
-  const txt=(s,x,y,size=14,color=ink,weight=400,w)=>label(s,x,y,size,color,'left',weight,sans,w);
-  const code=(s,x,y,size,color,weight=400)=>label(s,x,y,size,color,'left',weight,mono);
-  function glyph(d,x,y,size,color=ink,lw=1.65) {
-    at(x-size/2,y-size/2,size/24,()=>{
-      c.lineCap=c.lineJoin='round';
-      path(d,null,color,lw);
-    });
-  }
-  function dots(x,y,color) {
-    for (let i=-1;i<=1;i++) dot(x+i*5.3,y,1.25,color);
-  }
-  function glow(x,y,r,color) {
-    const grad=c.createRadialGradient(x,y,0,x,y,r);
-    grad.addColorStop(0,color); grad.addColorStop(1,color.slice(0,7)+'00');
-    dot(x,y,r,grad);
-  }
-  function arc(x,y,r,t,color,w=2,start=-Math.PI/2) {
-    c.beginPath(); c.arc(x,y,r,start,start+Math.PI*2*t);
-    c.strokeStyle=color; c.lineWidth=w; c.stroke();
-  }
-  const plus='M4 12h16M12 4v16',check='M4 12l5 5L20 6',copy='M7 14H4V3h11v4M8 8h12v13H8z';
-  const send='M12 20V4m-7 7 7-7 7 7', right='M9 6l6 6-6 6';
-  const branch='M6 8a2.5 2.5 0 1 1 .1 0M6 8v8m0 0a2.5 2.5 0 1 1-.1 0M6 16q0-4 6-4t6-4m0 0a2.5 2.5 0 1 1 .1 0';
-  const pencil='M13 4H6Q3 4 3 7v11q0 3 3 3h11q3 0 3-3v-6M10 11l8-8a2.1 2.1 0 0 1 3 3l-8 8-4 1z';
-  const sidebar='M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3M9 4v16';
-  const folder='M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2z';
-  const mic='M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4';
-  const loop='M12 7C7-1 2 7 2 12s5 13 10 5c5 8 10 0 10-5s-5-13-10-5Zm0 0L8 13m4 4 4-6';
-  function avatar(g,x,y,s) {
-    dot(x,y,s/2,'#e2ecfe');
-    g.image('work.png',x-s/2,y-s/2,s,s,s/2);
-  }
-  function doubaoChrome(g) {
-    box(0,0,1280,660,0,W);
-    box(0,0,228,660,0,'#f7f8fa');
-    line(227.5,0,227.5,660,'#efeff2');
-    avatar(g,34,32,34); txt('豆包',59,33,19,ink,650);
-    icon('search',167,32,20,'#53565e');
-    glyph(sidebar,202,32,20,'#53565e');
-    box(13,68,202,41,12,W,'#e4e5ea');
-    glyph(pencil,35,88,19); txt('新对话',55,89,15,ink,550);
-    label('⌘ K',189,89,12,'#92949b');
-    [
-      ['AI 创作','M3 8h18v12H3zM3 16l5-5 5 5 3-3 5 5M7 4h10'],
-      ['云盘','M7 19a5 5 0 1 1 0-10 6 6 0 0 1 12 1 4.6 4.6 0 0 1-1 9z'],
-      ['智能体','M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 18h6m-3-3v6'],
-      ['项目',folder],
-    ].forEach(([name,d],i)=>{
-      glyph(d,34,138+i*39,19,'#474a53');
-      txt(name,55,139+i*39,14,'#353741',500);
-      if (i===3) glyph(plus,191,138+i*39,16,gray);
-    });
-    txt('历史对话',23,303,12,gray); glyph(right,79,303,11,gray);
-    const chats=['追踪第二次点击','一条没有回音的消息','浏览器离线时发生了什么','小恐龙的像素画','做一个会呼吸的光标','异步事件与时间差','雨夜列车的分镜'];
-    chats.forEach((v,i)=>{
-      const y=341+37*i;
-      if(!i){box(12,y-17,204,34,10,'#e8eaef');dots(193,y,gray);}
-      txt(v,24,y,14,i?'#50535d':ink,i?400:550);
-    });
-    dot(32,626,15,'#d6e6ff');label('H',32,627,15,'#3062a7','center',700);
-    txt('HUSH',55,627,14,ink,550); dots(196,626,ink);
-    txt('追踪第二次点击',254,29,16,ink,600); icon('down',379,28,16,gray);
-    glyph('M4 11v7q0 3 3 3h10q3 0 3-3v-7M12 15V3M7 8l5-5 5 5',1197,28,18);
-    txt('分享',1212,29,13); dots(1255,29,ink);
-    box(1273,289,5,209,3,'#e6e6ea');
-  }
-  function replyTools(x,y) {
-    const actions=[copy,'M3 11h4v10H3zM7 11q4-3 5-9 4 0 2 7h5q3 0 2 4l-2 7H7',
-      'M3 13h4V3H3zM7 13q4 3 5 9 4 0 2-7h5q3 0 2-4l-2-7H7',
-      'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14'];
-    actions.forEach((d,i)=>glyph(d,x+i*32,y,16,gray));
-    icon('reload',x+128,y,16,gray,1.65);
-    dots(x+160,y,gray);
-  }
+'use strict';
 
-  routeStage(3,()=>{
-    const asks=[
-      [848,76,316,'我只点了一次，为什么会有两个请求？'],
-      [895,226,269,'能帮我找出第二次是谁点的吗？']
-    ];
-    const answers=[
-      ['我查到了另一条记录，它跟你的点击只差了一帧。','const echo = events.find(e => e.time === first.time + 16);'],
-      ['两个请求坐标完全相同，但第二条的来源是一支虚拟指针。','const source = echo.pointerType ?? "unknown";'],
-      ['这支指针正在逐帧重放你的动作，连撤销也没落下。','const replay = history.filter(e => e.pointerId === 404);']
-    ];
-    let elapsed=0,index=0,stopped=0,burst=0,interrupts=0,casts=0,miss=0;
-    const chargeAt=4.45,fireAt=8.45,bx=1129,by=588;
-    function stream(){
-      const [answer,snippet]=answers[index];
-      const words=answer.slice(0,7+Math.floor(elapsed*9));
-      const chars=snippet.slice(0,8+Math.floor(Math.max(0,elapsed-2.15)*25));
-      return {words,chars,w:words.length*16+46,bridge:136+chars.length*7.9,
-        charging:elapsed>=chargeAt && !stopped && !burst};
-    }
-    function restart(){
-      index=(index+1)%answers.length;
-      stopped=burst=elapsed=0;
-    }
-    function stop(g,source) {
-      if(stopped||burst) return;
-      if(source!=='blade' && Math.hypot(g.p.x-bx,g.p.y-30-by)>132) {
-        miss=.65; return;
-      }
-      if(stream().charging) {
-        interrupts++;
-        g.e.lock=Math.max(g.e.lock,1.45); g.e.stun=Math.max(g.e.stun,1.1);
-        g.fx(g.e.x,g.e.y-35,blue,22);
-        g.clearShots();
-      }
-      stopped=1.65; g.fx(bx,by,blue,14);g.sound(330);
-    }
-    function compose(g,charging) {
-      c.save(); c.shadowColor='#1c294b19'; c.shadowBlur=19; c.shadowOffsetY=4;
-      box(340,516,824,108,24,W,'#dedfe5'); c.restore();
-      txt('发消息或输入 / 选择技能',362,544,16,'#a0a3ac');
-      box(358,571,34,34,17,W,'#e5e6ea'); glyph(plus,375,588,19);
-      box(402,571,119,34,17,'#edf3ff');
-      glyph(loop,421,588,17,blue); txt('深度思考',436,589,14,blue,500); icon('down',503,588,14,blue);
-      box(530,571,104,34,17,W,'#eaebef');
-      glyph('M3 12h18M12 3q8 9 0 18-8-9 0-18M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0',548,588,17);
-      txt('联网搜索',562,589);
-      glyph(mic,1090,588,20);
-      if(charging || miss>0){
-        arc(bx,by,23+2*Math.sin(g.t*9),1,miss>0?'#4276fa':'#a8c4ff',2.5);
-        box(982,572,84,32,16,'#edf4ff');
-        label('停止生成',1024,589,14,blue,'center',550);
-      }
-      dot(bx,by,18,stopped||burst?'#e8e9ed':charging?blue:ink);
-      if(stopped||burst) glyph(send,bx,by,21,gray);
-      else box(bx-6,by-6,12,12,2,W);
-      line(228,624.5,1280,624.5,'#f2f3f6');
-      label('内容由 AI 生成，请仔细甄别',752,644,12,'#999ca6');
-    }
-    return {
-      init(g){
-        g.accent=blue;g.e.hp=g.e.max=22;
-        Object.assign(g.e,{x:913,y:516,on:'composer'});
-        g.p.x=284;
-      },
-      build(g){
-        const {w,bridge}=stream();
-        g.platform('composer',340,516,824);
-        g.platform('answer-1',388,139,513);
-        g.platform('stream',388,289,w);
-        g.platform('code-bridge',388,348,bridge);
-        g.platform('history',12,324,204);
-        asks.forEach(([x,y,width],i)=>g.platform('ask-'+i,x,y,width));
-        if(!stopped && !burst) g.button('stop',1104,563,50,50,stop);
-        if(stream().charging) g.button('stop-text',982,572,84,32,stop);
-      },
-      tick(g,dt){
-        miss=Math.max(0,miss-dt);
-        if(stopped>0){stopped-=dt;if(stopped<=0) restart();return;}
-        if(burst>0){burst-=dt;if(burst<=0) restart();return;}
-        elapsed+=dt;
-        if(elapsed<chargeAt)return;
-        const e=g.e;
-        e.lock=Math.max(e.lock,.06);
-        if(elapsed<fireAt)return;
-        const aim=Math.atan2(g.p.y-e.y,g.p.x-e.x);
-        for(let i=-6;i<=6;i++){
-          const a=aim+i*Math.PI*2/13;
-          g.shot('e',e.x,e.y-30,315*Math.cos(a),315*Math.sin(a),2,blue);
-        }
-        g.fx(e.x,e.y-30,blue,30);g.sound(132);g.shake=.18;
-        burst=1.65;casts++;
-      },
-      draw(g){
-        const {words,chars,w,bridge,charging}=stream();
-        doubaoChrome(g);
-        for(const [x,y,width,text] of asks) {
-          box(x,y,width,44,18,'#edf3ff');
-          label(text,x+width/2,y+23,16,ink,'center',400,sans,width-24);
-        }
-        avatar(g,357,160,34);avatar(g,357,310,34);
-        box(388,139,513,44,18,'#f7f8fa');
-        txt('这两次请求的时间戳不同。你还记得第二次点击的位置吗？',404,162,16);
-        replyTools(404,204);
-        box(388,289,w,44,18,'#f7f8fa');txt(words,404,312,16);
-        if(!stopped && elapsed<2.15) dot(388+w-16,311,4,blue);
-        box(388,348,bridge,90,13,'#f7f8fa','#ebecf0');
-        const end=388+bridge;
-        txt('JavaScript',404,367,13,'#646876',550);
-        glyph(copy,end-61,367,15,gray); txt('复制',end-48,368,13,'#656872');
-        line(389,385,end-1,385,'#e7e9ed');
-        const cx=404+code(chars.slice(0,5),404,411,14,'#8d46b3',500);
-        const pos=cx+code(chars.slice(5),cx,411,14,'#22518b');
-        if(!charging && !stopped && !burst) box(pos+2,402,2,17,1,blue);
-        compose(g,charging);
-        const ratio=clamp((elapsed-chargeAt)/(fireAt-chargeAt),0,1);
-        const state=stopped?'已停止生成':burst?'已完成思考':charging?'深度思考中':'正在生成';
-        glyph(loop,399,469,20,charging?blue:gray);
-        txt(state,417,470,14,charging?blue:gray,500);
-        if(charging){
-          txt(Math.floor(elapsed-chargeAt)+' 秒',500,470,13,'#7096ed');
-          box(388,489,bridge,3,2,'#e7efff');
-          box(388,489,bridge*ratio,3,2,blue);
-          const x=g.e.x,y=g.e.y-32,r=43+ratio*17;
-          glow(x,y,94,'#408aff42');
-          arc(x,y,r,1,'#6ca4ff55',3); arc(x,y,r,ratio,blue,3);
-          for(let i=0;i<10;i++){
-            const a=i*Math.PI/5+elapsed*2;
-            const d=r+24*(1-(elapsed*1.6+i*.23)%1);
-            dot(x+Math.cos(a)*d,y+Math.sin(a)*d,2,'#609aff');
-          }
-        }else if(!stopped && !burst){
-          for(let i=0;i<3;i++)dot(486+7*i,470+1.8*Math.sin(g.t*6-i),1.65,gray);
-        }
-      },
-      status(){
-        const s=stream();
-        return {charging:s.charging,stopped:stopped>0,charge:clamp((elapsed-chargeAt)/4,0,1),
-          streamWidth:s.w,codeWidth:s.bridge,interrupts,casts};
-      }
+routeStage(3,()=>{
+  const prompts=[
+    {title:'搭一座桥',text:'把两次点击之间的路径搭成桥。',answer:'已把重复请求写成代码桥。沿着正在生成的蓝线接近回声。'},
+    {title:'挡住弹幕',text:'帮我挡住回声的弹幕。',answer:'已分出三段缓存。站在绿色屏障后面，弹幕会被吸收。'},
+    {title:'追踪原视频',text:'能找到第二次点击的原视频吗？',answer:'找到了移动的时间片。站上去，它会载你靠近原视频。'}
+  ];
+  const s={time:0,phase:1,route:-1,age:0,printing:false,platforms:[],traced:false,
+    question:'我只点了一次，怎么有两条请求？',intro:'豆包工作',width:438,
+    answer:'有个回声在模仿你的落点。选一个追问，我来铺路。',
+    tint:'#4e62d8',stageLabel:'01  复写落点',caption:'',target:null,
+    remaining:0,opened:0,charging:false,interrupts:0,casts:0,won:false};
+  let ui,links,fire=1,warning='',until=0,flash=false;
+  const linked=()=>links.filter(l=>l.linked);
+  const nearStop=p=>Math.hypot(p.x-1145,p.y-605)<=123;
+  function note(g,text,duration=1.35){
+    warning=text;until=g.t+duration;
+  }
+  function ask(g,text,i){
+    if(g.phase==='won'||g.phase==='lost')return;
+    g.begin();
+    if(i==null)i=/掩护|防|保护|屏障|盾|挡|弹幕|躲|安全/.test(text)?1:
+      /桥|台阶|代码|跳/.test(text)?0:/找|追踪|视频|真相|来源|录像|线索|时间|移动/.test(text)?2:0;
+    s.route=i;s.question=text;s.age=0;s.printing=true;s.width=48;s.answer='';
+    s.platforms=[];until=0;g.sound(535);
+  }
+  function stream(){
+    if(s.route===-1)return;
+    const t=s.age,full=prompts[s.route].answer;
+    const n=Math.min(full.length,Math.ceil(t*18));
+    s.answer=full.slice(0,n);s.printing=n<full.length;
+    s.width=48+n*15;
+    const platforms=[];
+    const add=(i,kind,x,y,w,text,start,duration)=>{
+      const width=Math.floor(w*clamp((t-start)/duration,0,1));
+      if(width>=30)platforms.push({id:kind+'-'+i,kind,x,y,w:width,h:34,text,cover:kind==='block'});
     };
-  });
-
-
-})();
+    switch(s.route){
+      case 0:
+        add(0,'code',338,336,565,'01    const  bridge  =  trace(firstClick, echo)   →',.16,1.9);
+        add(1,'code',525,418,200,'02    await bridge()',.3,.7);break;
+      case 1:
+        add(0,'block',333,408,194,'✓　过滤重复请求',.12,.49);
+        add(1,'block',508,345,196,'✓　吸收弹幕',.39,.5);
+        add(2,'block',694,284,206,'✓　隔离异常回复',.67,.54);break;
+      case 2:
+        add(0,'seek',Math.round(594-217*Math.cos(t*1.48)),Math.round(355+42*Math.cos(t*1.48)),192,'▷　江畔剧场　00:17',.1,.45);break;
+    }
+    s.platforms=platforms;
+  }
+  function phase(g,next){
+    s.phase=next;s.target=null;fire=1.65;flash=true;until=0;
+    g.sound(810);
+    if(next===2){
+      // Restore a corrupted copy if all of a category was cleared in advance.
+      for(const kind of ['task','history']){
+        const group=links.filter(l=>l.kind===kind);
+        const l=group.find((v,i)=>i>0&&!v.broken)||group.find(v=>!v.broken)||group[0];
+        l.broken=false;l.linked=true;
+      }
+      s.intro='豆包工作 · 检测到两条强制引用';
+      s.tint='#db492c';s.stageLabel='02  强制引用';
+    }else{
+      charge();
+    }
+  }
+  function charge(){
+    s.intro='豆包工作 · 回声接管了生成按钮';
+    s.stageLabel='03  深度思考';s.tint='#db344e';
+    s.charging=true;s.remaining=4;s.opened=0;
+  }
+  function stop(g,source){
+    if(!s.charging||source==='wave')return;
+    if(!nearStop(g.p)){
+      note(g,'离得太远了，先移动到右下角的红色方块附近。');return;
+    }
+    s.charging=false;s.remaining=0;s.opened=4.5;s.interrupts++;
+    s.stageLabel='03  生成中断';s.tint='#078875';s.intro='豆包工作 · 已停止生成';
+    until=0;g.clearShots();g.fx(1145,590,s.tint,18);g.sound(988);
+  }
+  function breakLink(g,l,source){
+    if(l.broken)return;
+    if(source==='click'){
+      // A click aims a real shot. It can hit a nearer entry on its way.
+      g.act('wave',true,{x:l.x+l.w-5,y:l.y+17});
+      g.act('wave',false);return;
+    }
+    const active=l.linked;
+    l.broken=true;l.linked=false;
+    g.fx(l.x+l.w-16,l.y+15,active?'#fb6940':'#4e7aff',20);
+    g.sound(active?727:411);
+    if(!active)return;
+    g.heal(g.p,1);s.target=null;fire=1.65;flash=true;
+    if(!linked().length){
+      s.intro='豆包工作 · 引用已解除';s.tint='#7861cc';s.stageLabel='02  护盾解除';
+      note(g,'两条引用都已断开，继续攻击回声。');
+    }
+  }
+  function fan(g,x,y,angle,count,speed,spread){
+    for(let i=0;i<count;i++){
+      const a=angle+spread*(i-(count-1)/2);
+      g.shot('e',x,y,Math.cos(a)*speed,Math.sin(a)*speed,1,'#ef4b5a');
+    }
+    g.sound(210);
+  }
+  function tick(g,dt){
+    s.time+=dt;s.age+=dt;
+    if(flash){g.clearShots();flash=false}
+    const {e,p}=g;
+    const dx=s.opened?956:1000+Math.sin(g.t*1.22)*64;
+    const dy=s.opened?455:324+Math.sin(g.t*1.76)*40;
+    e.x+=(dx-e.x)*dt*6;e.y+=(dy-e.y)*dt*6;
+    if(s.route===-1)return;
+    if(!s.traced&&s.platforms.some(b=>b.id===p.on)){
+      s.traced=true;g.fx(p.x,p.y,'#148b9e');g.sound(755);
+      note(g,'已定位回声。按 K 发波，或靠近后按 J 攻击。',2);
+    }
+    if(s.phase===3){
+      if(s.charging){
+        s.remaining=Math.max(0,s.remaining-dt);
+        if(s.remaining<=0){
+          s.casts++;fan(g,e.x,e.y-30,0,16,324,Math.PI/8);
+          fan(g,e.x,e.y-30,Math.atan2(p.y-32-(e.y-30),p.x-e.x),3,405,.12);
+          charge();
+        }
+      }else if((s.opened=Math.max(0,s.opened-dt))===0)charge();
+      return;
+    }
+    if(s.target){
+      const a=s.target;
+      a.delay-=dt;
+      if(a.delay<=0){
+        const angle=Math.atan2(a.y-e.y+30,a.x-e.x);
+        fan(g,e.x,e.y-30,angle,s.phase===1?3:5,s.phase===1?345:394,.15);
+        for(const l of linked())fan(g,l.x+l.w,l.y+17,Math.atan2(a.y-l.y-17,a.x-l.x-l.w),1,285,0);
+        s.target=null;fire=s.phase===1?1.55:1.17;
+      }
+    }else if((fire-=dt)<=0){
+      s.target={x:p.x,y:p.y-32,delay:.78};
+    }
+  }
+  function caption(g){
+    if(s.won)return '点击现场录像或按 Enter 前往抖音';
+    if(until>g.t)return warning;
+    if(s.route===-1)return '选一个追问，或在输入框里告诉豆包你想怎么过去';
+    if(!s.traced)return '踩上生成的平台来定位回声　按 S 向下穿过搜索栏，空格跳跃';
+    if(s.charging)return nearStop(g.p)?'点击红色方块或按 E 停止生成':'移动到输入框右下角，按 S 落下，再点 ■ 停止生成';
+    if(s.opened)return '护盾消失了，立刻攻击！';
+    if(linked().length)return '点击左边标红的任务与历史记录，或靠近后按 J 斩断引用';
+    return 'A / D 移动　空格跳跃　S 下落　J 近战　K 剑波　Q 换路线';
+  }
+  return {
+    workspace:true,
+    init(g){
+      Object.assign(g.e,{x:1000,y:324,radius:42,on:null});
+      ui=g.echo=mountEchoWorkspace(g,{state:s,prompts,ask:(text,i)=>ask(g,text,i),next:()=>{if(s.won)g.nextStation=4}});
+      links=ui.links;
+    },
+    leave(){ui.destroy()},
+    build(g){
+      stream();
+      g.platform('start-search',475,70,330);
+      g.platform('question',856,103,324,41);
+      g.platform('reply',337,200,s.width,46);
+      g.platform('input',330,516,850,8);
+      for(const b of s.platforms)g.platform(b.id,b.x,b.y,b.w,b.h,{cover:b.cover});
+      for(const l of links)if(!l.broken){
+        g.platform(l.id,l.x,l.y,l.w,6);
+        g.button(l.id,l.x,l.y,l.w,l.h,(_,src)=>breakLink(g,l,src));
+      }
+      if(s.charging)g.button('stop',983,562,192,56,stop);
+      else g.button('ask',1120,563,53,53,(_,src)=>{if(src==='click')ui.focus()});
+    },
+    idle(dt){s.time+=dt},
+    command(g,key){
+      if(s.won){if(key==='use')g.nextStation=4;return true}
+      if(g.phase==='lost')return true;
+      if(key==='switch'){
+        const i=(s.route+1)%3;ask(g,prompts[i].text,i);return true;
+      }
+      if(key==='use'){
+        if(s.charging)stop(g,'use');else ui.focus();
+        return true;
+      }
+      return false;
+    },
+    aim(g,key){
+      if(key!=='wave'||!g.held('left'))return;
+      const l=linked()[0];
+      if(l)return {x:l.x+l.w-6,y:l.y+17};
+    },
+    melee(g){
+      if(s.charging&&nearStop(g.p))return g.buttons.find(b=>b.id==='stop');
+      const {x,y}=g.p;
+      return g.buttons.filter(b=>b.x<230&&x<b.x+b.w+79&&Math.abs(y-29-b.y-17)<42)
+        .sort((a,b)=>Math.abs(y-a.y-46)-Math.abs(y-b.y-46))[0];
+    },
+    damage(g,n){
+      if(!s.traced||linked().length||s.charging)return 0;
+      const left=g.e.hp-(3-s.phase)*12;
+      const hit=Math.min(left,s.opened?n*2:n);
+      if(hit===left&&s.phase<3)phase(g,s.phase+1);
+      return hit;
+    },
+    tick,
+    finish(g,result){
+      s.won=result==='won';s.target=null;
+      if(s.won){s.stageLabel='已清除';s.tint='#078875';s.opened=0;g.bullets=[]}
+    },
+    draw(g){
+      s.caption=caption(g);ui.render(s);drawEcho(g,s,links);
+    },
+    status(){
+      return {...s,links:linked().map(l=>l.id),broken:links.filter(l=>l.broken).map(l=>l.id),editing:ui.editing()};
+    }
+  };
+});

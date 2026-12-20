@@ -16,7 +16,7 @@ const lessonRun=(()=>{
    if(lessonHost.active||siteUI.active)return;
    releaseAll();
    newsLevel.hideSearch();
-   lessonHost.active=true;
+   lessonHost.active=true;canvas.style.cursor='';
    canvas.focus({preventScroll:true});
    carry=last=0;
    configure();reset();

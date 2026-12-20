@@ -252,7 +252,7 @@ function newspaper(card,t){
  c.translate(x+(1-t)*(i%2?-1:1)*(w*.74+60),y+(1-t)*24);
  if(f&&!read&&!ready&&f.event&&i===f.cleared+2){
    const right=card.x>f.platforms[i-1].x;
-   if(f.event.key==='signal'){c.restore();return}
+   if(['signal','relay','express','duelist','pulse'].includes(f.event.key)){c.restore();return}
    const fixed=['landing','catch'].includes(f.event.key);
    const anchor=fixed?f.platforms[i-1].x+(f.event.target<0?.26:-.26)*w:player.x;
    const room=right?x+w-anchor:anchor-x;
@@ -304,7 +304,12 @@ function newspaper(card,t){
   const indent=compact?(layout.touch&&layout.short&&x<96?Math.min(96-x,textW*.45):0):41;
   const comments=[128,347,68,205,79,34,86,153][(i-1)%8];
   const detail=compact?'':'    '+source+(textW>218?'   '+comments+' 评论':'');
-  label(String(i).padStart(2,'0')+'  ·  '+tag+detail,pad+indent,by,compact?10.5:12.5,ready?redNews:read?okInk:meta,'left',500,sans,textW-indent);
+  const badge=String(i).padStart(2,'0'),atX=pad+indent;
+  const color=ready?redNews:read?okInk:'#737f91';
+  const bw=compact?33:39,bh=compact?15:18;
+  box(atX,by-bh/2,bw,bh,4,ready||read?color:'#e9edf3');
+  label((read?'✓':ready?'▶':'·')+' '+badge,atX+bw/2,by,compact?10:11,read||ready?WHITE:color,'center',700,mono);
+  label(tag+detail,atX+bw+6,by,compact?10.5:12,color,'left',520,sans,Math.max(26,textW-indent-bw-6));
  }
  if(!ready&&!read)box(0,2,w,h-2,8,'#f8fafe1a');
  if(ready&&f&&!f.event&&player.on){
@@ -413,13 +418,17 @@ function drawFeedEvent(){
  }else if(e.key==='relay'){
   for(let i=0;i<3;i++){
    const px=card.x+(i-1)*.32*w,lit=e.lane===i;
-   box(px-w*.145,y-7,w*.29,7,2,lit?okInk:'#bbc3d0');
-   if(lit){
-    const py=y-20+Math.sin(clock*.14)*2;
-    dot(px,py,10,okInk);label(String(i+1),px,py,13,WHITE,'center',700);
-   }
+   const tone=['#1265cc','#7844bb','#b54c09'][i];
+   const py=y-21+(lit?Math.sin(clock*.13)*2:0);
+   box(px-w*.14,y-6,w*.28,6,2,lit?tone:'#c3cdd8');
+   if(lit)dot(px,py,15,tone+'20');
+   c.save();c.translate(px,py);
+   if(i===1)c.rotate(Math.PI/4);
+   box(-10,-10,20,20,i===0?10:3,lit?tone:WHITE,tone,1.3);
+   c.restore();
+   label('ABC'[i],px,py,13,lit?WHITE:tone,'center',750,mono)
   }
-  hover(e.warning?'移到绿色编号再挥剑':'击中编号 '+tally);
+  hover((e.warning?'移到亮点再挥剑':'击中 '+'ABC'[e.lane])+'   '+tally);
  }else if(e.key==='pulse'){
   const top=Math.max(feedHead()+8-f.scroll,y-78*k-21);
   const l=x+8,span=w-16;
@@ -505,7 +514,7 @@ function drawFeed(){
    const x=card.x-card.w/2;
    if(available>9)box(x,card.y,card.w,available,6,'#fff');
    line(x+5,card.y,x+card.w-5,card.y,done?okInk:feedRed,2);
-   if(available>27)label((done?'已修复  ':'')+feedStories[card.index-1].title,card.x,card.y+15,12,'#697785','center',500,sans,card.w-22);
+   if(available>27)label((done?'✓ ':'▶ ')+String(card.index).padStart(2,'0')+'  '+feedStories[card.index-1].title,card.x,card.y+15,12,'#697785','center',500,sans,card.w-22);
   }else newspaper(card,t);
   c.restore();
  }

@@ -1,6 +1,6 @@
 'use strict';
 // Level 1: 今日头条 (toutiao.com)
-// Single core mechanic: NewsCard dynamic interaction (slash "展开全文" to bridge, slash "×" to clear rumor wall).
+// Descend through the feed, then break into the Hot Rank arena at its bottom.
 // Zero unlocked skills at start (single jump + 4-way slash + Pogo + F5 cache heal).
 // Defeating Top 1 "[爆]" core unlocks Double Jump, letting the player leap to the pinned car link -> 懂车帝.
 function createToutiao(image) {
@@ -8,9 +8,9 @@ function createToutiao(image) {
   const STORAGE_DJ = '200ok.plugin.double-jump.v1';
   const keys = new Set();
 
-  // Player starts above the centered search bar (unified spawn rule) with NO skills (single jump only).
+  // The feed sets the initial spawn and owns each ten-floor checkpoint.
   const p = {
-    id: 1, x: 640, y: 66, px: 640, py: 66, vx: 0, vy: 0, on: 'start-search', face: -1,
+    id: 1, vx: 0, vy: 0, face: 1,
     hp: 6, max: 6, guard: 0, inv: 0, dive: false, evade: 0, burst: 0,
     attackAge: 1, slash: 0, slashDur: .22, slashStyle: 'slash1', castPose: 0,
     hurt: 0, land: 0, brake: 0, stun: 0, lock: 0, recoil: 0,
@@ -55,7 +55,7 @@ function createToutiao(image) {
   const exitCard = { x: 256, y: 150, w: 466, h: 42 };
 
   const g = {
-    number: 1, t: 0, phase: 'live', speed: 1, dark: false, resultTime: 0,
+    number: 1, t: 0, dashCD: .68, phase: 'live', speed: 1, dark: false, resultTime: 0,
     cache: 22, doubleJump: false, shake: 0, nextStation: 0,
     p, e: null, platforms: [], buttons: [], bullets: [], banners: [], particles: [], trails: [],
     impacts: [], rings: [], ghosts: [],
@@ -65,16 +65,37 @@ function createToutiao(image) {
     platform(id, x, y, w, h = 8, opts = {}) { if (w > 0) g.platforms.push({ id, x, y, w, h, ...opts }); },
     button(id, x, y, w, h, handler) { g.buttons.push({ id, x, y, w, h, handler }); },
     leave() { keys.clear(); },
-    release() { keys.clear(); jumpQueue = 0; },
+    release() { keys.clear(); jumpQueue = 0; lastTap = null; },
     status() {
       return {
-        phase: g.phase, bridge1: bridgeCard.expanded, bridge2: bridge2Card.expanded,
+        phase: g.phase, descent: descent.status(), bridge1: bridgeCard.expanded, bridge2: bridge2Card.expanded,
         rumorAlive: rumorWall.alive, coreHp: core.hp, doubleJump: g.doubleJump,
         mobs: mobs.length, cache: Math.round(g.cache),
       };
     },
     act, point, update, draw,
   };
+
+  let lastTap = null;
+  const descent = createHeadlineDescent(g, {
+    reset() {
+      g.bullets = []; g.ghosts = []; g.impacts = []; g.rings = []; g.particles = [];
+      g.bladeEffects?.clear();
+      cooldown = waveCD = hitstop = jumpQueue = 0;
+    },
+    bounce: pogoBounce,
+    strike(x, y) {
+      hitCrunch(); spawnImpact(x, y, BLUE); fx(x, y, '#007e96', 18);
+      gainCache(12); hitstop = .045; g.shake = .07;
+    },
+    finish() {
+      g.release();
+      Object.assign(p, { x: 86, y: 560, px: 86, py: 560, on: 'left-step', face: 1,
+        vx: 0, vy: 0, jumps: 1, slash: 0, castPose: 0, burst: 0, evade: 0, dive: false });
+      arenaRig.init(p); arenaRig.step(p, g.t);
+      initLevel(); build();
+    },
+  });
 
   function initLevel() {
     mobs.length = 0;
@@ -148,10 +169,7 @@ function createToutiao(image) {
   function build() {
     g.platforms = [];
     g.buttons = [];
-    // Starting search bar platform (stays briefly or while player stands on it)
-    if (g.t < 4.5 || p.on === 'start-search') {
-      g.platform('start-search', 455, 66, 370, 8);
-    }
+    if (descent.active) return descent.build();
     // Safe floor
     g.platform('floor', 0, 624, 1280, 36);
 
@@ -337,7 +355,7 @@ function createToutiao(image) {
     p.castPose = .22;
     spawnGhost(.14);
     const tx = aim ? aim.x : p.x + p.face * 360;
-    const ty = aim ? aim.y : p.y - 30 + (keys.has('up') ? -240 : keys.has('down') ? 180 : 0);
+    const ty = aim ? aim.y + g.cameraY : p.y - 30 + (keys.has('up') ? -240 : keys.has('down') ? 180 : 0);
     const ang = Math.atan2(ty - (p.y - 30), tx - p.x);
     p.face = Math.cos(ang) >= 0 ? 1 : -1;
     p.vx -= p.face * 110; p.recoil = 6;
@@ -364,9 +382,21 @@ function createToutiao(image) {
 
   function act(key, on = true, aim) {
     if (!on) { keys.delete(key); return; }
-    if (['left', 'right', 'up', 'down'].includes(key)) keys.add(key);
+    if (descent.frozen && descent.active) return;
+    const horizontal = key === 'left' || key === 'right';
+    if (horizontal && !keys.has(key)) {
+      if (lastTap?.key === key && g.t - lastTap.at < .24) {
+        if (!p.evade && !p.stun) {
+          p.face = key === 'left' ? -1 : 1;
+          p.burst = .12; p.evade = g.dashCD;
+          spawnGhost(); tone(540, 200, .08);
+        }
+        lastTap = null;
+      } else lastTap = { key, at: g.t };
+    }
+    if (horizontal || key === 'up' || key === 'down') keys.add(key);
     if (key === 'jump') {
-      if (keys.has('down') && p.on && p.on !== 'floor') {
+      if (!descent.active && keys.has('down') && p.on && p.on !== 'floor') {
         p.on = null; p.drop = .18; p.vy = 180;
       } else {
         jumpQueue = .12;
@@ -400,6 +430,11 @@ function createToutiao(image) {
 
     const overlaps = (bx, by, bw, bh) =>
       hx + rx >= bx && hx - rx <= bx + bw && hy + ry >= by && hy - ry <= by + bh;
+
+    if (descent.active) {
+      descent.attack(overlaps, slashDir.y > 0);
+      return;
+    }
 
     // 1. Expandable buttons
     if (!bridgeCard.expanded && !hitThisSwing.has('b1') &&
@@ -484,7 +519,7 @@ function createToutiao(image) {
 
   function pogoBounce() {
     spawnGhost(.16);
-    p.vy = -700;
+    p.vy = descent.active ? -530 : -700;
     p.on = null;
     p.dive = false;
     p.jumps = Math.max(p.jumps, p.maxJumps - 1);
@@ -561,13 +596,17 @@ function createToutiao(image) {
       return;
     }
 
+    if (descent.active && !descent.before(dt)) {
+      for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 490 * dt; b.life -= dt; }
+      return;
+    }
     // Smooth card expansions
     if (bridgeCard.expanded) bridgeCard.open = Math.min(1, bridgeCard.open + dt * 4.4);
     if (bridge2Card.expanded) bridge2Card.open = Math.min(1, bridge2Card.open + dt * 4.4);
     rumorWall.flash = Math.max(0, rumorWall.flash - dt);
 
     // Rumor wall spits slow rumor bubbles
-    if (rumorWall.alive) {
+    if (!descent.active && rumorWall.alive) {
       rumorWall.shotCD -= dt;
       if (rumorWall.shotCD <= 0) {
         rumorWall.shotCD = 3.5;
@@ -582,7 +621,7 @@ function createToutiao(image) {
     cooldown = Math.max(0, cooldown - dt);
     waveCD = Math.max(0, waveCD - dt);
     comboTimer = Math.max(0, comboTimer - dt);
-    for (const k of ['inv', 'hurt', 'stun', 'slash', 'castPose', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
+    for (const k of ['inv', 'hurt', 'stun', 'burst', 'evade', 'slash', 'castPose', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
     p.recoil = Math.max(0, p.recoil - dt * 50);
     p.attackAge += dt;
     p.brake = Math.max(0, p.brake - dt * 60);
@@ -596,12 +635,15 @@ function createToutiao(image) {
       const dir = +keys.has('right') - keys.has('left');
       const targetVx = dir * 340;
       const accel = (p.on ? 3800 : 2500) * dt;
-      p.vx += clamp(targetVx - p.vx, -accel, accel);
-      if (dir && p.slash <= 0) p.face = dir;
+      if (p.burst > 0) {
+        p.vx = p.face * 680;
+        if (Math.floor(g.t * 60) % 2 === 0) spawnGhost(.1);
+      } else p.vx += clamp(targetVx - p.vx, -accel, accel);
+      if (dir && p.slash <= 0 && !p.burst) p.face = dir;
 
       if (jumpQueue > 0) {
         if (p.on !== null || p.coyote > 0) {
-          p.vy = -745; p.on = null; p.coyote = 0; p.jumps = p.maxJumps - 1; p.dive = false; jumpQueue = 0;
+          p.vy = descent.active ? -536 : -745; p.on = null; p.coyote = 0; p.jumps = p.maxJumps - 1; p.dive = false; jumpQueue = 0;
           fx(p.x, p.y, '#007e96', 6); tone(370, 620, .08);
         } else if (p.jumps > 0) {
           // Double Jump (only unlocked after defeating Top 1 core!)
@@ -617,7 +659,7 @@ function createToutiao(image) {
     // Integrate player + collisions
     const x0 = p.x, y0 = p.y;
     p.vy = Math.min(1150, p.vy + 1980 * dt);
-    p.x = clamp(p.x + p.vx * dt, 24, 1256);
+    p.x = clamp(p.x + p.vx * dt, descent.active ? descent.L + 10 : 24, descent.active ? descent.R - 10 : 1256);
 
     // Solid rumor wall horizontal block (no contact damage!)
     for (const b of g.platforms) {
@@ -644,7 +686,7 @@ function createToutiao(image) {
       if (p.on === null && p.vy > 220) { p.land = 7; fx(p.x, landed.y, '#007e96', 5); }
       p.on = landed.id; p.y = landed.y; p.vy = 0; p.dive = false; p.jumps = p.maxJumps; p.coyote = 0;
     } else {
-      if (p.on !== null) p.coyote = .09;
+      if (p.on !== null) { p.coyote = .09; p.jumps = p.maxJumps - 1; }
       p.on = null;
     }
 
@@ -671,7 +713,7 @@ function createToutiao(image) {
     }
 
     // Update Top 1 Core & Banners
-    updateCore(dt);
+    if (!descent.active) updateCore(dt);
     g.banners = g.banners.filter(b => {
       b.x += b.vx * dt;
       if (b.x + b.w < 130) return false;
@@ -684,7 +726,11 @@ function createToutiao(image) {
     // Update projectiles
     g.bullets = g.bullets.filter(b => {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      if (b.x < 0 || b.x > 1280 || b.y < 0 || b.y > 650 || b.life <= 0) return false;
+      if (b.x < 0 || b.x > 1280 || b.y < g.cameraY || b.y > g.cameraY + 650 || b.life <= 0) return false;
+      if (descent.active) {
+        if (b.x < descent.L || b.x > descent.R || b.y < g.cameraY + 86) return false;
+        return !descent.attack((x,y,w,h) => b.x >= x-b.r && b.x <= x+w+b.r && b.y >= y-b.r && b.y <= y+h+b.r);
+      }
       if (b.owner === 'p') {
         if (!bridgeCard.expanded && b.x >= bridgeCard.x + bridgeCard.baseW - 102 && b.x <= bridgeCard.x + bridgeCard.baseW + 8 && b.y >= bridgeCard.y && b.y <= bridgeCard.y + bridgeCard.h) {
           expandCard(bridgeCard); return false;
@@ -715,6 +761,8 @@ function createToutiao(image) {
       }
       return true;
     });
+
+    if (descent.active) descent.after(dt, landed);
 
     // Particles & Impact Juice
     for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 490 * dt; b.life -= dt; }
@@ -757,12 +805,22 @@ function createToutiao(image) {
     line(0, 86, 1280, 86, '#e8eaed', 1.5);
     box(24, 21, 136, 44, 8, RED);
     label('今日头条', 92, 43.5, 22, WHITE, 'center', 800);
-    // Centered Search Bar (spawn platform!)
+    // Search stays fixed as the feed scrolls.
     box(455, 22, 370, 42, 21, '#f4f5f7', '#e0e3e8', 1.2);
     icon('search', 478, 43, 18, GREY);
     label('搜索你感兴趣的内容...', 498, 43.5, 13.5, GREY, 'left');
     box(755, 26, 66, 34, 17, RED);
     label('搜索', 788, 43.5, 13, WHITE, 'center', 700);
+    // While descending, a hit restarts the section. Hearts only apply in the arena.
+    if (descent.active) {
+      label('冲刺',924,43,14,INK,'left',650);
+      box(966,39,82,8,4,'#e1e6ef');
+      box(966,39,82*(1-p.evade/g.dashCD),8,4,'#007e96');
+      label('缓存 '+Math.round(g.cache),1080,43,14,INK,'left',650);
+      for(let i=0;i<5;i++)box(1150+i*20,37,16,12,3,g.cache>=18*(i+1)?'#007e96':'#e1e6ef');
+      descent.draw();
+      return;
+    }
     // Right top-bar HUD: HP hearts + Cache + Double Jump badge
     for (let i = 0; i < p.max; i++) {
       label('♥', 918 + i * 22, 43, 18, i < p.hp ? RED : '#d6dae0', 'center', 700);
@@ -805,7 +863,7 @@ function createToutiao(image) {
     );
     if (nearExit) {
       box(exitCard.x + exitCard.w / 2 - 92, exitCard.y - 68, 184, 24, 12, BLUE);
-      label('👆 按 E / F 或点击前往懂车帝', exitCard.x + exitCard.w / 2, exitCard.y - 55.5, 11.5, WHITE, 'center', 700);
+      label('按 E / F 或点击前往懂车帝', exitCard.x + exitCard.w / 2, exitCard.y - 55.5, 11.5, WHITE, 'center', 700);
     }
 
     // 4. Main Feed News Cards (Walkable one-way platforms)
@@ -917,7 +975,6 @@ function createToutiao(image) {
     }
   }
 
-  initLevel();
   build();
   arenaRig.init(p);
   arenaRig.step(p, 0);

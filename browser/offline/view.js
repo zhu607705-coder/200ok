@@ -622,10 +622,6 @@ const desertView=(()=>{
           label(j%4===0?(q.face>0?'>':'<'):'.',px,Y(q.h+36),12,col,'center',800,mono);
         }
       }
-      for(let i=0;i<14;i++){
-        const f=(i*.621+a.t*2)%1,u=i*2.4,r=(1-f)*30*s;
-        label('+*.;'[i%4],X(q.x)+q.face*58*s+Math.cos(u)*r,Y(q.h+36)+Math.sin(u)*r,11,col,'center',700,mono);
-      }
     }
     if(q.on===null&&q.h>30&&!q.dive&&q.cast<=0&&q.recover<=0){
       const targets=[...a.hazards.map(t=>({x:t.x,h:t.h+t.height})),...valley.cacti.map(([x,h])=>({x,h}))];
@@ -634,11 +630,9 @@ const desertView=(()=>{
         label('v',X(q.x),Y(q.h-12),15,teal,'center',900,mono);
       }
     }
-    at(X(q.x)+10*q.face*s,Y(q.h+33),s,()=>{
-      c.scale(q.face,1);
-      const sweep=clamp((t-.18)/.38,0,1);
-      c.rotate(q.dive?Math.PI*.5:holding?0:q.recover>0?.6:q.cast>0?-1.05+1.9*sweep:-.49+.06*Math.sin(a.t*4));
-      asciiSword(q.dive?46:q.cast>0?77:55,a.t,{hot:ready||q.heavy&&q.cast>0,attack:q.cast>0||q.dive,night});
+    drawCursorWeapon(c,player,s,a.t,{
+      style:q.dive?'slashDown':q.cast>0?player.slashStyle:'idle',progress:q.dive?.4:t,
+      hot:ready||q.heavy&&q.cast>0,night,charge:holding?a.charge:null,rest:q.recover>0?.6:undefined
     });
   }
   function footer(){
@@ -660,7 +654,10 @@ const desertView=(()=>{
       label('点空白跳跃 · 点目标挥剑 · 下滑下劈',x,H-20,11,muted,'center',500,sans,W-122);
     }else{
       const y=H-(layout.short?10:21);
-      if(!layout.short)label('A D  移动     Space  跳跃     S  下劈',22,y,12,muted,'left',500,mono);
+      if(!layout.short){
+        const controls='A D 移动  Space 跳跃  S 下劈  J 挥剑  K '+(valley.isBattle()||a.stage==='feishu'?'剑波':'重击');
+        label(controls,16,y,12,muted,'left',500,mono,W*.28);
+      }
       label(tip,W/2+(layout.short?0:Math.min(86,W*.11)),y,layout.short?11:13,ink,'center',500,sans,W*(layout.short?.9:.56));
     }
   }
