@@ -103,6 +103,19 @@ async function check(browser){
     await k.press('p');s=await step(12);assert(!s.player.buffered&&!s.player.slash,'stale press on unpause');
   }
 
+  // Station 2's first attack is the escort's telegraphed dash.
+  s=await open('level2');
+  assert.equal(s.player.on,'floor');
+  for(let i=0;i<75&&!(s.scene.mode==='wind'&&s.scene.timer<=.06);i++)s=await step(1);
+  assert.equal(s.scene.mode,'wind');
+  const hpBefore=s.enemy.hp;
+  await k.press('j');
+  for(let i=0;i<18&&!s.scene.parries;i++)s=await step(1);
+  assert.equal(s.scene.parries,1);assert.equal(s.scene.mode,'stunned');
+  assert.equal(s.player.hp,12);assert.equal(s.enemy.hp,hpBefore-2);
+  assert(contact(s,'parry')&&s.player.hitstop>0);await shot('duel');
+  assert.equal((await step(2)).clock,s.clock);
+
   await open('track');await k.press('j');s=await step(136);
   assert.equal(s.scene.marshal.state,'tell');
   const hp=s.enemy.hp;

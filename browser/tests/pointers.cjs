@@ -33,6 +33,10 @@ const root=process.env.GAME_URL||file('prologue');
       assert.equal(await move(96,65),link,url);
     }
     await open(root+'#level2');
+    assert.equal(await move(555,255),arrow);
+    await p.mouse.down();assert.equal(await cursor('body > canvas'),arrow);
+    await p.mouse.up();
+    await open(root+'#marshal');
     assert.equal(await move(555,255),'grab');
     await p.mouse.down();assert.equal(await cursor('body > canvas'),'grabbing');
     await p.mouse.up();

@@ -208,7 +208,10 @@ const routePlay=(()=>{
     hud.hidden=false;$('.run-modal').hidden=true;
     paused=help=ended=false;carry=0;
     const retry=game?.number===2&&game.trial?.checkpoint===2&&!game.drive;
-    const road={preview:!!drivePreview&&drivePreview!=='s800',
+    // Only explicit trial entries opt into the two-stage marshal. Keep
+    // the selected encounter when restarting or navigating back to this tab.
+    const marshal=n===2&&(!!drivePreview||!!course||['#marshal','#track','#s800'].includes(location.hash));
+    const road={marshal,preview:!!drivePreview&&drivePreview!=='s800',
       checkpoint:course==='s800'||drivePreview==='s800'||retry?2:1,track:course==='track'};
     game=n===1?createToutiao(media.image):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image,road);
     game.bladeEffects=createRouteEffects(game);
@@ -266,18 +269,18 @@ const routePlay=(()=>{
     $('.run-modal').hidden=false;
     $('.run-modal small').textContent=String(id).padStart(2,'0')+'   ·     '+routeDomains[id-1];
     $('.run-modal h2').textContent=ended?(won?names[id-1]+' · 连接成功':'连接中断'):help?'操作方式':'已暂停';
-    $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${descriptions[id-1]}</p>
+    $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${game.escort?'挥刀切车、拼刀并反推参数条。下砸三次制动踏板，在 404 节点打断删片。下砸发布卡把原片发回车友圈，再向右进入试驾过场。':descriptions[id-1]}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>横斩或空中斩，迎击时可弹反</dd>
       <dt>W + J</dt><dd>向上挑斩</dd>
-      ${id===2?'<dt>L · E</dt><dd>格挡或精准反击 · 贴身处决</dd>':''}
+      ${game.trial?'<dt>L · E</dt><dd>格挡或精准反击 · 贴身处决</dd>':''}
       <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===3?'<dt>Q · E</dt><dd>换一种提问 · 输入问题、停止生成或打开视频</dd>':''}${id===1||id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互进入链接</dd>':''}${id===4?'<dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
       <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
     if(isTouch()&&!ended){
       if(id===1)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
       $('.run-copy dl').innerHTML='<dt>左侧摇杆</dt><dd>左右移动，向上推配合挥剑上挑</dd><dt>右侧大剑</dt><dd>挥剑攻击</dd><dt>上箭头 / 倒剑</dt><dd>跳跃 / 下劈</dd><dt>双箭头 / 弧光</dt><dd>冲刺 / 发射剑波</dd>'+([1,4].includes(id)?'<dt>十字</dt><dd>消耗缓存回血</dd>':'');
     }
-    if(id===2&&isTouch()){
+    if(game.trial&&isTouch()){
       $('.run-copy p').textContent=descriptions[1].replace('按 L','点盾牌').replace('按 E 或再按一次 J','点大剑或「处决」');
     }
     $('[data-run=continue]').textContent=ended?(won?'下一站':game.trial?.checkpoint===2?'从尊界继续':'重新挑战'):'继续';
@@ -310,7 +313,8 @@ const routePlay=(()=>{
     c.save();g.draw();c.restore();
     if(g.arrival)g.arrival.reveal();
     tabs(g);
-    if(g.number===2||(g.number===3&&(!g.echo||g.phase!=='won'&&!g.echo.home))){
+    if(g.escort)drawCarFighters(g);
+    else if(g.number===2||(g.number===3&&(!g.echo||g.phase!=='won'&&!g.echo.home))){
       c.save();g.trial?.focus();drawFighters(g);c.restore();
     }
     g.trial?.hud();
@@ -474,7 +478,7 @@ const routePlay=(()=>{
     else if(key==='s800drive')start(2,false,false,'s800');
     else if(key==='todoubao')start(2,false,false,'short');
     else if(key==='level2')start(2);
-    else if(key==='s800'||key==='track')start(2,false,false,false,key);
+    else if(key==='marshal'||key==='s800'||key==='track')start(2,false,false,false,key);
     else if(key==='level3')start(3);
     else if(key==='level4')start(4);
     else if(key==='liveboss')start(4,true);

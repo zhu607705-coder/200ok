@@ -118,7 +118,7 @@ if(require.main===module)(async()=>{
       await p.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
       return p;
     };
-    const p=await page();await p.goto(root+'#level2');
+    const p=await page();await p.goto(root+'#marshal');
     await runMarshal(p,{miss:true});
     assert.equal((await step(p,376)).station,3);
     const q=await page(true);await q.goto(root+'#s800');

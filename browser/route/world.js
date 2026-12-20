@@ -6,7 +6,8 @@ const routeDomains=['toutiao.com','dongchedi.com','doubao.com','douyin.com'];
 const playerColor='#007e96',rivalColor='#d23a32';
 
 function createFight(number, image, options={}){
-  const stage=routeScenes.get(number)();
+  const marshal=number===2&&options.marshal;
+  const stage=routeScenes.get(marshal?'marshal':number)();
   const keys=new Set();
   const particles=[],trails=[];
 
@@ -296,7 +297,7 @@ function createFight(number, image, options={}){
   }
   stage.init?.(g);
   Object.assign(p,stage.spawn||{x:640,y:number===1?60:70,on:'start-search'});
-  if(number===2&&!options.preview)g.trial=createRoadMarshal(g,options);
+  if(marshal&&!options.preview)g.trial=createRoadMarshal(g,options);
   if(number===3)e.max=e.hp=36;
   build();
   for(const a of [p,e]){a.px=a.x;a.py=a.y;arenaRig.init(a);arenaRig.step(a,0)}

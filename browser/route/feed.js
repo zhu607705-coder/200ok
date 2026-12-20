@@ -193,7 +193,7 @@
     ['#fff9f5','#ffd7c6','#ff7947','#e8412b','#ac241a','#6b1714'],
     ['#fcfeff','#f3f6fc','#c6cdda','#959fab','#717d8e','#3c495b']
   ];
-  routeStage(2, () => {
+  routeStage('marshal', () => {
     const amber='#ffbe00', blue='#3c7eff';
     const models=[
       {name:'后驱版',values:[299,5.28,21.59],paint:0},

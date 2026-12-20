@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 const climb=require('./waterfall.cjs');
 const runHotRank=require('./hotrank.cjs');
+const runCars=require('./dongchedi.cjs');
 const runEcho=require('./echo.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -26,6 +27,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     assert.equal(s.page,name);
     assert.equal(s.station,i+1);
     if(i===0)assert.equal(s.player.on,'left-step');
+    else if(i===1)assert.equal(s.player.on,'floor');
     else if(i===2)assert.equal(s.player.on,'reply');
     else assert.match(s.player.on,/search/);
     assert.equal(await p.locator('.run-tab').count(),i+1);
@@ -37,7 +39,14 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     if(i===0){await runHotRank(p);continue}
     if(i===2){await runEcho(p);continue}
     if(i===3)break;
-    if(i===1){
+    if(i===1)await runCars(p);
+  }
+  // The alternate showroom still has the original orbit and S800 handoff.
+  {
+    await p.goto(url+'#marshal');
+    let s=await step(1);
+    assert.equal(s.station,2);assert(s.scene.marshal);
+    {
       const click=async id=>{
         const b=s.buttons.find(k=>k.id===id);
         assert(b,id);

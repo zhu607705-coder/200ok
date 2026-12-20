@@ -57,7 +57,11 @@
 
 主线从 `#story` 开始依次经过今日头条、懂车帝、豆包、抖音，无数字选关。抖音关底胜利后打开飞书消息，进入断网幕间。`#level4` 保留第四关的直接调试入口。主线与抖音单关的独立文件由同一打包脚本输出。
 
-懂车帝展台使用[汽车之家 2024 款小米 SU7 全景](https://pano.autohome.com.cn/car/ext/65768)的 30 个水平视角及海湾蓝、熔岩橙、雅灰三个正面斜视样本，转码为本地 WebP。视角 0 使用相应颜色样本，其余角度由原始洋红色全景帧在 Canvas 中映射到对应色调，配置共用同一外观。可横拖查看，或点击 360° 自动转动。各帧按车身透明轮廓采样 12 段承托面。参数与价格为 2024 款示例，可参考[车型上市资料](https://www.autohome.com.cn/news/202403/1294860.html)。试驾车使用同组侧视图。
+懂车帝第二关的车体使用汽车之家[小米 SU7 全景](https://pano.autohome.com.cn/car/ext/65768)和[尊界 V800 全景](https://pano.autohome.com.cn/car/ext/77785?src=share)的本地 WebP。SU7 采用海湾蓝样本及全景帧换色，尊X 采用星耀黑全景。在车型列表左侧挥刀轮换配置。站到展台下方的全景按钮或色块上挥刀，可切换旋转状态或车漆。车顶与引擎盖按每帧轮廓分为 12 段单向平台。
+
+关卡角色、战斗、断踏板及实测报告均为游戏戏仿。运行 `node browser/tests/dongchedi.cjs` 检查键盘、触控、拼刀、切车、参数条、缓冲环、制动、时间轴和通往豆包的出口。
+
+独立入口 `#marshal` 的懂车帝展台使用[汽车之家 2024 款小米 SU7 全景](https://pano.autohome.com.cn/car/ext/65768)的 30 个水平视角及海湾蓝、熔岩橙、雅灰三个正面斜视样本，转码为本地 WebP。视角 0 使用相应颜色样本，其余角度由原始洋红色全景帧在 Canvas 中映射到对应色调，配置共用同一外观。可横拖查看，或点击 360° 自动转动。各帧按车身透明轮廓采样 12 段承托面。参数与价格为 2024 款示例，可参考[车型上市资料](https://www.autohome.com.cn/news/202403/1294860.html)。试驾车使用同组侧视图。
 
 第二阶段的尊界 S800 车型图取自[鸿蒙智行的尊界 S800 产品展示](https://hima.auto/zunjie/s800/)。[金黑车身](https://hima.auto/dam/hima-site/cn/zunjie/s800-new/images/exterior/zunjie-s800-gold-black.webp)用于星夜雪山，[银紫车身](https://hima.auto/dam/hima-site/cn/zunjie/s800-new/images/exterior/zunjie-s800-sliver-purple.webp)用于破晓冰原，[车身配色图](https://hima.auto/dam/hima-site/cn/zunjie/s800-new/images/design/zunjie-s800-car-paint.webp)用于横穿赛道的车辆和通关后的试驾交接。三张 WebP 随游戏离线打包。雨雪、光轨、平台、试车官和处决镜头由游戏实时绘制。
 
