@@ -15,12 +15,16 @@ const networkControls=(()=>{
     return valley.active&&!siteUI.active;
   }
   function route(){
-    const key=location.hash.slice(1)||document.body.dataset.story||'';
+    const key=location.hash.slice(1)||(document.body.dataset.story==='inbox'?'feishu':document.body.dataset.story)||'';
     if(['offline','feishu','offline-boss','offline-rage'].includes(key)&&!siteUI.active)enter(key);
     else if(valley.active){clear();valley.leave();}
   }
   function keydown(e){
     if(!active()||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(messenger.active()){
+      if(messenger.key(e)){e.stopImmediatePropagation();e.preventDefault();return}
+      if(messenger.editing()||e.isComposing||(!messenger.playing&&e.code!=='Escape'))return;
+    }
     e.stopImmediatePropagation();
     const name=actions[e.code];
     if(!name&&e.code!=='Escape'&&e.code!=='KeyR')return;
@@ -35,7 +39,7 @@ const networkControls=(()=>{
     else valley.act(name);
   }
   function up(e){
-    if(!active())return;
+    if(!active()||messenger.active()&&!messenger.playing)return;
     const name=actions[e.code];
     if(e.code==='KeyJ'&&iaido.release(valley.data.hero,tone))valley.act('attack');
     pressed.delete(name);
@@ -127,5 +131,5 @@ const networkControls=(()=>{
   canvas.addEventListener('pointermove',move,true);
   for(const e of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(e,release,true);
   window.addEventListener('hashchange',route);
-  return {active,enter,route,charge,stick};
+  return {active,enter,route,charge,stick,clear};
 })();

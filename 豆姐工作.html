@@ -5186,6 +5186,190 @@ body>canvas.echo-ink{position:fixed;inset:0;z-index:9;pointer-events:none}
 #run-hud.live-stack .sr-top > button {height:25px;min-width:25px;padding:0 4px}
 
 </style>
+<style>
+/* Local inbox underneath the game's transparent playfield. */
+#fs-desk,#fs-roam {
+  --line:#e7e9ed;--blue:#1456f0;--dim:#747b89;--faint:#f2f4f7;
+  position:fixed;z-index:7;color:#1f2329;background:white;box-sizing:border-box;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+#fs-desk button,#fs-roam {
+  display:flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0;
+  color:#525967;background:transparent;font:inherit;cursor:pointer;user-select:none;
+  border:0;border-radius:7px;padding:6px;transition:background-color .13s;
+}
+#fs-desk button:hover {background:#17274a0e}
+#fs-desk button[aria-pressed=true],#fs-roam {background:#e1ecff;color:var(--blue)}
+#fs-desk button:focus-visible,#fs-roam:focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+#fs-desk svg,#fs-roam svg {width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#fs-roam {right:17px;z-index:12;font-size:13px;font-weight:500;height:32px;padding:0 11px;transform:translateY(-50%)}
+#fs-roam:hover {background:#cfdeff}
+#fs-desk {
+  inset:auto 0 0;display:flex;overflow:hidden;border-top:1px solid var(--line);
+  * {box-sizing:border-box}
+  [hidden] {display:none!important}
+  small,time {font-size:12px;color:var(--dim)}
+  b,strong {font-weight:550}
+  .fs-avatar {
+    display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;
+    font-size:16px;color:#fff;background:var(--avatar);user-select:none;
+    svg {width:56%;height:56%}
+    canvas {width:63%;height:auto;image-rendering:pixelated}
+  }
+  .fs-rail,.fs-groups,.fs-inbox,.fs-chat,.fs-nav {display:flex;flex-direction:column}
+  .fs-rail,.fs-groups,.fs-inbox {flex:none;border-right:1px solid var(--line)}
+  .fs-rail,.fs-groups,.fs-list,.fs-stream {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cbd2de99 transparent}
+  .fs-rail {
+    width:76px;align-items:center;padding:18px 0 14px;background:linear-gradient(#e4edfe,#eef3fb 54%,#e8f0ff);
+    button {flex-direction:column;width:56px;min-height:55px;gap:3px;font-size:12px}
+    button svg {width:21px;height:21px}
+    button[aria-pressed=true] {background:#cfdeff;font-weight:550}
+  }
+  .fs-self {position:relative;margin-bottom:22px}
+  .fs-count:not(:empty) {position:absolute;top:-4px;right:-6px;border-radius:20px;background:#f54a45;color:white;font:600 11px/17px Arial;min-width:17px;text-align:center}
+  .fs-nav {gap:7px;margin-bottom:auto}
+  .fs-groups {
+    width:clamp(124px,10vw,154px);padding:21px 9px;background:#f6f8fc;
+    strong {padding-left:11px;margin-bottom:20px;font-size:15px}
+    button {justify-content:flex-start;gap:10px;padding:9px 10px;margin-bottom:3px}
+    small {margin-left:auto}
+  }
+  .fs-inbox {width:clamp(258px,22vw,336px)}
+  .fs-search {margin:15px 14px 6px;background:var(--faint);border-radius:7px;display:flex;align-items:center;gap:7px;padding:6px 10px;color:var(--dim)}
+  input,textarea {font:inherit;color:inherit;background:transparent;outline:0;border:0;min-width:0;width:100%;resize:none;padding:0;margin:0}
+  :is(input,textarea)::placeholder {color:#949aa6}
+  .fs-list-head {padding:4px 12px 6px 18px;display:flex;align-items:center;justify-content:space-between}
+  .fs-list-head strong {font-size:16px}
+  .fs-list {
+    padding:0 7px 12px;
+    button {width:100%;justify-content:flex-start;gap:11px;text-align:left;padding:12px 10px;border-radius:8px;color:#1f2329}
+    .fs-avatar {width:41px;height:41px}
+    i {width:8px;height:8px;border-radius:100%;background:#f54a45;flex:none}
+    p {text-align:center;color:var(--dim);margin-top:35px}
+  }
+  .fs-row {
+    flex:1;min-width:0;
+    >span {display:flex;align-items:center;gap:4px}
+    svg {width:13px;height:13px;color:var(--dim)}
+    time {margin-left:auto;white-space:nowrap;font-size:11px}
+    small {margin-top:2px;font-size:13px}
+  }
+  .fs-row small,.fs-row b,.fs-person b {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .resources svg {color:var(--blue)}
+  .fs-chat {min-width:0;flex:1}
+  .fs-head {display:flex;align-items:center;gap:7px;height:64px;flex:none;border-bottom:1px solid var(--line);padding:0 115px 0 22px}
+  .fs-head [data-fs=back] {display:none}
+  .fs-person {
+    display:flex;align-items:center;gap:11px;flex:1;min-width:0;
+    >span:last-child {min-width:0}
+    b {font-size:16px}
+    small {display:block}
+    small:before {content:"";display:inline-block;background:#24b872;width:7px;height:7px;margin-right:5px;border-radius:50%}
+  }
+  .fs-stream {min-height:0;flex:1;padding:0 24px 15px;overflow-wrap:anywhere}
+  @media (min-width:351px) and (min-height:681px) {
+    .fs-replied {padding-bottom:76px}
+  }
+  .fs-date {color:var(--dim);font-size:12px;text-align:center;margin:19px auto 22px}
+  .fs-msg {display:flex;align-items:flex-start;gap:10px;margin:10px 0}
+  .fs-spacer {flex:none;width:38px}
+  .fs-bubble {white-space:pre-wrap;max-width:min(76%,620px);background:#f2f3f5;border-radius:4px 10px 10px 10px;padding:10px 14px;line-height:1.6}
+  .mine {flex-direction:row-reverse;margin:20px 0}
+  .mine .fs-bubble {background:#deebff;border-radius:10px 4px 10px 10px}
+  .fs-card {display:block;text-align:left;padding:0;overflow:hidden;color:inherit;border:1px solid #dde2ea;width:min(364px,100% - 48px);border-radius:10px}
+  .fs-landscape {width:100%;height:auto;image-rendering:pixelated;pointer-events:none}
+  .fs-file {
+    display:flex;gap:12px;align-items:center;padding:13px;
+    i {display:grid;place-items:center;width:35px;height:39px;flex:none;color:white;background:#3477ed;border-radius:7px;font:19px Arial}
+    svg {width:23px;height:23px}
+    small {display:block;margin-top:2px}
+  }
+  .heart i {background:#e54d63}
+  .fs-open {color:var(--dim);font:23px Arial;margin-left:auto}
+  .fs-quick {
+    display:flex;gap:8px;margin:8px 22px 11px;
+    button {font-size:13px;border:1px solid #ccdcfa;border-radius:20px;color:var(--blue);padding:5px 13px}
+    button:hover {background:#edf4ff}
+  }
+  .fs-compose {position:relative;border:1px solid #d6dae1;border-radius:12px;margin:0 20px 19px;padding:11px 10px 8px;box-shadow:0 2px 5px #1c3e7109}
+  .fs-pair {position:absolute;bottom:100%;right:16px;width:152px;height:auto;pointer-events:none}
+  :is(.fs-compose,.fs-search):focus-within {box-shadow:0 0 0 1px #4389ff;border-color:#4389ff}
+  .fs-write {display:block;padding:0 5px;height:clamp(44px,7vh,100px)}
+  .fs-actions {display:flex;align-items:center;gap:4px;margin-top:5px}
+  .fs-send {margin-left:auto;color:white;background:var(--blue);padding:7px 16px}
+  .fs-send:hover {background:#1543c2}
+  .fs-send:disabled {background:#e9edf3;color:#9ca5b4;cursor:default}
+  .fs-detail {
+    padding:0;width:min(430px,94vw);border:none;color:inherit;border-radius:14px;box-shadow:0 22px 72px #1a2a5140;
+    &::backdrop {background:#16243e47}
+    :is(p,h2) {margin:18px 20px}
+    h2 {color:#d74955;font-size:18px}
+  }
+  .fs-detail-head,.fs-detail-foot {display:flex;padding:14px 18px;align-items:center;gap:9px}
+  .fs-detail-head b {margin-right:auto;font-size:16px}
+  .fs-detail-head>svg {color:var(--blue)}
+  .fs-detail-head button[aria-pressed=true] svg {fill:currentColor}
+  .fs-request {display:flex;align-items:center;gap:16px;padding:12px;margin:4px 20px;background:var(--faint);border-radius:6px;font-size:13px}
+  .fs-request b {font-family:monospace}
+  .fs-request small {margin-left:auto}
+  .fs-request.alert {background:#fff2ee;color:#ac3d28}
+  .fs-detail-foot button {margin-left:auto;padding:7px 17px;background:var(--blue);color:white}
+  &.playing [data-ledge] {box-shadow:inset 0 2px #4187ff80}
+  &.playing .fs-head {box-shadow:inset 0 -2px #4187ff80}
+  &.playing :is(.fs-quick,.fs-head button,.fs-write,.fs-actions) {visibility:hidden}
+  &.playing .fs-pair {display:none}
+  @media (max-width:1179px) {
+    .fs-groups {display:none}
+    .fs-rail {width:65px}
+  }
+  @media (max-width:900px) {
+    .fs-head {padding-left:10px;gap:3px}
+    .fs-inbox {width:235px}
+    .fs-stream {padding-inline:12px}
+    .fs-compose {margin:0 12px 12px}
+    .fs-quick {margin-inline:12px}
+    .fs-pair {width:111px;right:5px}
+  }
+  @media (max-width:740px) {
+    &:not(.list-open) :is(.fs-rail,.fs-inbox),&.list-open .fs-chat,&.list-open+#fs-roam {display:none}
+    .fs-head [data-fs=back] {display:flex}
+    .fs-inbox {flex:1;min-width:0}
+    .fs-head {padding:0 92px 0 4px}
+    .fs-person {gap:6px}
+    .fs-person b {font-size:14px}
+    .fs-write {font-size:16px}
+    .fs-compose {margin-bottom:max(10px,env(safe-area-inset-bottom))}
+  }
+  @media (max-width:470px) {
+    .fs-head [data-fs=files] {display:none}
+    .fs-bubble {max-width:calc(100% - 48px)}
+  }
+  @media (max-width:380px) {
+    .fs-head [data-fs=pin] {display:none}
+    .fs-request {gap:8px;margin:4px 9px}
+  }
+  @media (max-width:350px),(max-height:680px) {
+    .fs-pair {display:none}
+  }
+  @media (max-height:680px) {
+    .fs-date {margin:8px 0}
+    .fs-write {height:29px}
+    .fs-quick {margin-block:5px}
+    .fs-compose {padding:6px 8px;margin-bottom:6px}
+    .fs-actions {margin-top:0}
+    .fs-msg {margin-block:6px}
+  }
+  @media (max-height:510px) {
+    .fs-quick {display:none}
+    .fs-compose {display:flex}
+    .fs-actions {flex:none}
+  }
+}
+@media (max-width:740px) {#fs-roam {right:8px}}
+body:has(#fs-desk:not(.playing)) #weapon-switch {display:none!important}
+body>canvas.fs-playing {position:fixed;inset:0;z-index:10;background:transparent}
+
+</style>
 <script>
 'use strict';
 const canvas = document.querySelector('canvas');
@@ -5793,6 +5977,90 @@ const iaido=(()=>{
  }
  return {begin,cancel,tick,release,bonus,draw,shown,bind,mount,sheath,get single(){return single},get weapon(){return single?'iaido':'dual'}}
 })();
+
+</script>
+<script>
+'use strict';
+
+// Positions belong to the caller's playfield. A hit never moves the camera or collider.
+function makeBladeContact(){
+  let hit=null,total=0,stop=0;
+  function strike(x,y,side,kind,power=0,back=false,audible=true){
+    const light=kind==='wall'||kind==='badge';
+    const frames=light?0:kind==='wave'?1:power===1?5:3;
+    hit={x,y,side,kind,power,back,light,age:0};
+    total++;
+    stop=combatMotion.matches?0:frames;
+    if(audible){
+      // The attack already has a whoosh. Add only the edge and body of the impact.
+      tone(light?1420:2070,light?490:320,.044);
+      tone(light?228:power===1?156:198,light?110:48,light?.062:power===1?.17:.114,.006);
+      if(!light)tone(power===1?1180:870,620,.088,.029);
+    }
+  }
+  function tick(){
+    if(hit&&++hit.age>22)hit=null;
+    if(!stop)return false;
+    stop--;return true;
+  }
+  function draw(g,scale=1){
+    if(!hit)return;
+    const {x,y,side,kind,power,back,light,age}=hit;
+    const quiet=combatMotion.matches;
+    const t=age/(light?13:22);
+    if(t>=1)return;
+    const gold=power===1||back,blue=kind==='wave'||kind==='message';
+    const edge=blue?'#1464ce':gold?'#c34410':'#d51b35';
+    const core=blue?'#5df4ff':gold?'#ffcc36':'#ff7440';
+    const angle=power||kind==='wave'?-.115:back?-.87:.75;
+    g.save();g.translate(x,y);g.scale(scale*side,scale);
+    if(quiet){
+      g.globalAlpha=1-t;g.fillStyle=edge;g.rotate(angle);g.fillRect(-8,-1,16,2);g.restore();return;
+    }
+    const f=1-(1-t)**3;
+    // Two pieces retain the square QR border as they separate along the cut.
+    if(kind==='fragment'){
+      for(const d of [-1,1]){
+        g.save();g.globalAlpha=1-t*t;
+        g.translate(10*f-d*Math.sin(angle)*f*18,d*Math.cos(angle)*f*19-12*f+26*t*t);
+        g.rotate(d*f*1.4);g.rotate(angle);
+        g.beginPath();g.rect(-16,d>0?0:-16,32,16);g.clip();g.rotate(-angle);
+        for(const [r,c] of [[9,'#201b22'],[7.5,'#ffb331'],[5,'#302031']]){
+          g.fillStyle=c;g.fillRect(-r,-r,r*2,r*2);
+        }
+        g.rotate(angle);g.fillStyle='#fff8b0';g.fillRect(-11,-1,22,2);g.restore();
+      }
+    }
+    if(light)g.scale(.62,.62);
+    else if(power===1)g.scale(1.24,1.24);
+    // Narrow, directional splinters with deterministic arcs and gravity.
+    const n=light?6:power===1?13:10;
+    for(let i=0;i<n;i++){
+      const a=(light?Math.PI:angle)+(i%2?-1:1)*(.22+(i*7%11)*.118);
+      const r=6+f*(15+i*17%27),len=(i%3===0?15:8)*(1-t);
+      g.save();g.globalAlpha=1-t*t;g.translate(Math.cos(a)*r,Math.sin(a)*r+18*t*t);
+      g.rotate(a+t*.66);g.fillStyle=i%3===0?'#241935':i%3===1?edge:core;
+      g.beginPath();g.moveTo(-len,-1.1);g.lineTo(1,0);g.lineTo(-len,1.1);g.fill();
+      if(i%3===1){g.fillStyle=core;g.fillRect(2,-1,2.8,2.8)}
+      g.restore();
+    }
+    const flash=Math.max(0,1-age/(light?6:9));
+    if(flash){
+      g.rotate(angle);g.scale(.55+f*.64,.66+flash*.30);
+      const star=(r,w,h,color)=>{
+        g.fillStyle=color;g.beginPath();g.moveTo(-r*.56,0);
+        for(const [u,v] of [[-w,-w],[0,-h],[w,-w],[r,0],[w,w],[0,h],[-w,w]])g.lineTo(u,v);
+        g.closePath();g.fill();
+      };
+      g.globalAlpha=flash;
+      star(35,3.7,16,'#28152a');star(33,3,15,edge);star(29,2.4,13,core);star(25,1.5,11,'#fffdea');
+    }
+    g.restore();
+  }
+  return {strike,tick,draw,get hit(){return hit},get paused(){return stop>0},
+    reset(){hit=null;stop=total=0},
+    state:()=>({total,stop,kind:hit?.kind??null,age:hit?.age,power:hit?.power,side:hit?.side,x:hit?.x,y:hit?.y})};
+}
 
 </script>
 <script>
@@ -7778,6 +8046,7 @@ function createBladeFx(overlay=null){
   // The original palette is for a night sky. Preserve separate hot cores and
   // dark strokes against white without recolouring the rest of the page.
   const ink={
+    '#401529':'#401529','#f51a32':'#f51a32','#f09915':'#f09915',
     '#528aa7':'#063d66','#72d7ee':'#008bb8','#c6eef5':'#05529c',
     '#fffefa':'#005b7b','#ffe6ab':'#ee6c27','#e5412b':'#b3310f',
     '#ff9e38':'#ed6d18','#ffeeb2':'#b3450c','#7ad5ff':'#0078b7',
@@ -7785,12 +8054,19 @@ function createBladeFx(overlay=null){
     '#fffade':'#ae3200','#ffba7b':'#e76300','#ff7649':'#db4a21','#e16850':'#91360a',
     '#e3f1fc':'#284f70','#90b7cf':'#2684ae','#779cb9':'#344b5c','#a8d4db':'#137e91'
   };
+  // Canvas filters composite each glyph separately. Resolve the night colours once.
+  const nightInk=Object.create(null);
+  for(const [source,hex] of Object.entries(ink)){
+    nightInk[source]='#'+(0xffffff-parseInt(hex.slice(1),16)).toString(16).padStart(6,'0');
+  }
+  let palette=ink;
   function font(g,n){
     g.font='bold '+Math.max(7,n)+'px Menlo,Consolas,monospace';
     g.textAlign='center';g.textBaseline='middle';
   }
   function label(g,str,x,y,color){
-    g.fillStyle=ink[color]||color;
+    if(str===' ')return;
+    g.fillStyle=palette[color]||color;
     g.fillText(str,x,y);
   }
   'use strict';
@@ -8225,10 +8501,14 @@ function drawFx(g){
     if(!windingUp)full=false;
     else if(power()===1)chargePeak();
   }
-  function draw(g){
+  function draw(g,night=false){
     g.save();
-    g.scale(scale(),scale());
+    palette=night?nightInk:ink;
+    const z=scale();
+    g.scale(z,z);
     drawTraces(g,1);drawFx(g);
+    // Only the occasional solid impact shapes still need inversion.
+    if(night&&(impacts.length||arcs.some(a=>a.kind==='clash')))g.filter='invert(1)';
     drawImpacts(g);
     for(const a of arcs)if(a.kind==='clash'){
       drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:'#088fac'});
@@ -10406,6 +10686,374 @@ const siteBridge = (() => {
 </script>
 <script>
 'use strict';
+
+// Local epilogue. All content stays in this game session, including drafts.
+const messenger=(()=>{
+ let root,roamButton,dialog,session;
+ const impact=makeBladeContact();
+ let targets=[],moving=null;
+ function settle(){
+   if(!moving)return;
+   moving.style.translate=moving.style.rotate=moving.style.filter='';
+   moving=null;
+ }
+ function tick(){
+   const stop=impact.tick(),hit=impact.hit;
+   if(moving){
+     if(!hit||hit.age>=16)settle();
+     else if(!combatMotion.matches){
+       const t=hit.age/16;
+       const k=hit.side*Math.sin(t*2*Math.PI)*(1-t)**2;
+       const badge=moving.tagName==='I';
+       moving.style.translate=(k*(badge?45:14))+'px '+(-Math.sin(t*Math.PI)*(badge?26:4))+'px';
+       moving.style.rotate=(k*3)+'deg';
+       if(hit.age>=5)moving.style.filter='';
+     }
+   }
+   return stop;
+ }
+ // A swept segment tests the same visible bounds as the platform layer.
+ function strike(x,y,dx,dy,power=0,back=false,wave=false){
+   let best=null,dist=Infinity;
+   const pad=(wave?8:13)*valley.scale();
+   for(const target of targets){
+     const {left,right,top,bottom}=target;
+     if(Math.max(x,x+dx)<left||Math.min(x,x+dx)>right||
+        Math.max(y,y+dy)<top-pad||Math.min(y,y+dy)>bottom+pad)continue;
+     const hx=clamp(x+dx*.5,left,right),hy=clamp(y+dy*.5,top,bottom);
+     const d=Math.hypot(hx-x,hy-y);
+     if(d<dist){best={target,hx,hy};dist=d}
+   }
+   if(!best)return false;
+   const {target,hx,hy}=best;
+   settle();
+   moving=target.node;
+   if(moving)moving.style.filter='brightness(1.06) drop-shadow(0 0 5px #398affab)';
+   impact.strike(hx,hy,Math.sign(dx)||valley.data.hero.face,wave?'wave':target.kind,power,back,valley.sound);
+   return true;
+ }
+ const svg={
+  message:'M4 4h16v13H10l-5 4v-4H3V4z M7 9h10 M7 13h6',
+  doc:'M5 2h9l5 5v15H5z M14 2v6h5M8 12h8M8 16h6',
+  calendar:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',
+  people:'M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a7 6 0 0 1 14 0v2M17 4q5 4 0 8M19 14q3 1 3 6',
+  search:'M16 16l5 5M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 1 1 15 0',
+  star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
+  inbox:'M3 12l3-8h12l3 8v8H3zM3 12h6q3 6 6 0h6',
+  close:'M5 5l14 14M5 19L19 5',back:'M15 4l-8 8 8 8',
+  game:'M7 6h10q3 0 4 5l1 7q-1 5-7-1H9q-6 6-7 1l1-7q1-5 4-5M6 12h5M8.5 9.5v5M16 13h.1M18 10h.1',
+  send:'M2 3l20 9-20 9 4-9ZM6 12h16',smile:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 9h.1M16 9h.1M8 14q4 6 8 0',
+  plus:'M4 12h16M12 4v16',pin:'M14 3l7 7-2 2-2-1-5 6-5-5 6-5-1-2zM9 15l-6 6',
+  bot:'M3 8h18v12H3zM12 8V4M10 3h4M8 12v3M16 12v3',
+  play:'M6 4v16l14-8Z',folder:'M2 5h8l2 3h10v12H2z',
+  file:'M5 2h10l5 5v15H5zM15 2v6h5M9 13l-2 2 2 2M15 13l2 2-2 2',
+  flag:'M5 22V4q3-3 7 0t8 0v11q-3 3-8 0t-7 0'
+ };
+ const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+svg[n]+'"/></svg>';
+ const button=(id,name,body)=>'<button type="button" data-fs="'+id+'" aria-label="'+name+'" title="'+name+'">'+body+'</button>';
+ const text=s=>String(s).replace(/[&<>"]/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[k]));
+ const $=q=>root.querySelector(q);
+ function avatar(id){
+   const a=id==='me'?['你','#2367e9']:session.threads[id];
+   return '<span class="fs-avatar" style="--avatar:'+a[1]+'">'+(id==='rex'?'<canvas width="80" height="86" aria-hidden="true"></canvas>':a[2]?icon(a[2]):text(a[0][0]))+'</span>';
+ }
+ function pictures(){
+   for(const img of root.querySelectorAll('.fs-avatar canvas')){
+     const pen=img.getContext('2d');pen.clearRect(0,0,80,86);pen.drawImage(dinoMask,0,0);
+   }
+ }
+ function chatData(){
+   return {
+    rex:['离线守门人','#ddecff',null,'刚刚',['信号回来了。我在离线缓存里找到了这个。','@log','喂，下一次断网，还一起跑吗？']],
+    team:['第二次点击调查组','#3574ed','people','刚刚',['最后一台设备上线了。','大家都收到了两条请求，时间只差了 83 毫秒。','@log']],
+    bot:['飞输助手','#7161dd','bot','1 分钟前',['网络连接已恢复，离线消息同步完成。','@heart']],
+    radio:['夜航电台','#252a47','play','3 分钟前',['刚才直播间忽然安静了。','你定住的最后一条弹幕，落在了唱片上。']],
+    echo:['回声','#467de5','message','7 分钟前',['输入框里落下的字，还能铺成一座桥。','我还留着那几个字。']],
+    car:['试驾记录','#e47a30','doc','12 分钟前',['原片已保存。','试驾结束时检测到两次点击，第二个光标晚了 5 帧。','@log']],
+    feed:['热榜速递','#e94558','flag','18 分钟前',['12 条新闻已修复。','置顶解除，热榜终于安静了。']],
+    file:['文件助手','#16998a','folder','昨天',['你可以在这里查看旅途中留下的文件。','@log','@heart']]
+   };
+ }
+ const title=k=>k==='log'?'第二次点击.log':'离线内核';
+ function attachment(k){
+   const info=k==='log'?'2 条请求 · 83 ms':'移速 +15%　弹跳 +15%　弱网免疫';
+   return '<button type="button" data-fs="'+k+'" data-ledge class="fs-card '+k+'">'+
+     (k==='log'?'<canvas width="760" height="176" class="fs-landscape" aria-hidden="true"></canvas>':'')+
+     '<span class="fs-file"><i>'+(k==='log'?icon('file'):'♥')+'</i><span><b>'+title(k)+'</b><small>'+info+'</small></span><span class="fs-open">›</span></span></button>';
+ }
+ function landscapes(){
+   for(const node of root.querySelectorAll('.fs-landscape')){
+     const g=node.getContext('2d'),w=760,h=176;
+     g.imageSmoothingEnabled=false;
+     const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#b8d6ff');bg.addColorStop(1,'#ecf6ff');
+     g.fillStyle=bg;g.fillRect(0,0,w,h);
+     g.fillStyle='#fff5c8';g.beginPath();g.arc(584,67,40,0,Math.PI*2);g.fill();
+     for(const [x,y,l] of [[72,44,96],[312,68,78],[642,33,46],[220,19,54]]){
+       g.fillStyle='#ffffffba';g.fillRect(x,y,l,6);g.fillRect(x+12,y-6,l*.56,6);g.fillRect(x+29,y-12,17,6);
+     }
+     for(let j=0;j<2;j++)for(let x=0;x<w;x+=8){
+       const y=8*Math.round((119+j*22+14*Math.sin(x*.026+j)+15*Math.sin(x*.013+2*j))/8);
+       g.fillStyle=j?'#93bbed':'#b0cff4';g.fillRect(x,y,8,h-y);
+     }
+     g.fillStyle='#6699ce';g.fillRect(0,148,w,4);
+     for(let i=0;i<45;i++)g.fillRect((i*173)%w,157+(i%3)*6,8+i%4*3,3);
+     g.drawImage(dinoMask,126,62,80,86);
+     g.font='bold 22px monospace';g.fillStyle='#285582';g.fillText('200 OK',612,138);
+     g.setLineDash([6,8]);g.lineWidth=3;g.strokeStyle='#4076c9';g.beginPath();g.moveTo(213,101);g.quadraticCurveTo(322,30,448,74);g.stroke();
+     for(const [x,y,col] of [[477,52,'#f25554'],[455,64,'#1c3e71']]){
+       g.save();g.translate(x,y);g.fillStyle=col;g.fill(new Path2D('M0 0L2 42L13 31L22 49L30 45L21 27H38Z'));g.restore();
+     }
+   }
+ }
+ // A miniature of the actual player waits with the dinosaur on the composer.
+ function companions(){
+   if(!session||session.play)return;
+   const node=$('.fs-pair'),g=node.getContext('2d');
+   g.clearRect(0,0,node.width,node.height);
+   g.save();g.scale(2,2);
+   g.save();g.translate(40-player.x,75-player.y);tabCursor.render(g,.86);g.restore();
+   g.imageSmoothingEnabled=false;
+   g.translate(116,75);g.scale(-1,1);g.drawImage(dinoMask,-24,-52,48,52);
+   if(session.replied){
+     g.fillStyle='#f05a65';
+     ['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,y)=>{
+       for(let i=0;i<row.length;i++)if(row[i]==='1')g.fillRect(31+i*2,y*2-62,2,2);
+     });
+   }
+   g.restore();
+ }
+ function active(){return !!root}
+ function editing(){return !!root&&(dialog.open||root.contains(document.activeElement)&&document.activeElement.matches('input,textarea,[contenteditable]'))}
+ function roam(on){
+   if(!root)return;
+   if(dialog.open)dialog.close();
+   networkControls.clear();
+   settle();impact.reset();
+   session.play=on;
+   root.classList.toggle('playing',on);
+   if(on)root.classList.remove('list-open');
+   root.inert=on;
+   canvas.classList.toggle('fs-playing',on);
+   roamButton.innerHTML=icon(on?'message':'game')+(on?'回到消息':'漫游');
+   if(on)canvas.focus({preventScroll:true});else roamButton.blur();
+   measure();
+ }
+ function mode(id){
+   session.mode=id;session.query='';session.group='all';
+   root.classList.add('list-open');
+   list();
+ }
+ function list(){
+   const {threads,mode,group,query,unread,pins}=session;
+   const nav=[['message','消息'],['doc','云文档'],['calendar','日历'],['people','通讯录']];
+   $('.fs-nav').innerHTML=nav.map(([key,word])=>button('nav-'+key,word,icon(key)+'<span>'+word+'</span>')).join('');
+   $('[data-fs=nav-'+mode+']').setAttribute('aria-pressed','true');
+   const groups=[['all','inbox','全部'],['unread','message','未读'],['pinned','pin','置顶'],['people','people','单聊'],['group','people','群组'],['star','star','收藏']];
+   $('.fs-groups').innerHTML='<strong>消息分组</strong>'+groups.map(([key,i,name])=>button('group-'+key,name,icon(i)+name+(key==='unread'&&unread.size?'<small>'+unread.size+'</small>':''))).join('');
+   $('[data-fs=group-'+group+']').setAttribute('aria-pressed','true');
+   $('.fs-groups').hidden=mode!=='message';
+   $('[data-fs=unread]').setAttribute('aria-pressed',group==='unread');
+   $('.fs-list-title').textContent=mode==='message'?(groups.find(x=>x[0]===group)[2]+'消息'):nav.find(x=>x[0]===mode)[1];
+   const matches=s=>s.toLowerCase().includes(query.toLowerCase().trim());
+   let ids=Object.keys(threads).filter(id=>{
+     if(mode==='people'&&id==='team')return false;
+     if(mode==='message'&&group==='unread'&&!unread.has(id))return false;
+     if(mode==='message'&&group==='pinned'&&!pins.has(id))return false;
+     if(mode==='message'&&group==='group'&&id!=='team')return false;
+     if(mode==='message'&&group==='people'&&id==='team')return false;
+     return matches([threads[id][0],...threads[id][4].map(v=>typeof v==='string'?(v.startsWith('@')?title(v.slice(1)):v):v.body)].join(' '));
+   });
+   ids.sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)));
+   const resources=mode==='doc'||group==='star';
+   let content;
+   if(resources){
+     content=['log','heart'].filter(key=>matches(title(key))&&(group!=='star'||session.stars.has(key))).map(key=>
+       button(key,title(key),icon(key==='log'?'file':'star')+'<span>'+title(key)+'</span>')).join('');
+   }else if(mode==='calendar'){
+     content=[['feed','09:00','热榜修复'],['car','09:12','试驾复盘'],['echo','09:17','核对点击记录'],['radio','09:21','夜航直播'],['rex','09:24','恢复网络']].filter(r=>matches(r.join(' '))).map(([id,t,x])=>button('chat-'+id,x,'<time>'+t+'</time>'+x)).join('');
+   }else{
+     content=ids.map(id=>{
+       const [name,,,when,msg]=threads[id],v=msg.at(-1),last=typeof v==='string'?(v.startsWith('@')?'[文件] '+title(v.slice(1)):v):v.body;
+       return button('chat-'+id,name,avatar(id)+'<span class="fs-row"><span><b>'+name+'</b>'+(pins.has(id)?icon('pin'):'')+'<time>'+when+'</time></span><small>'+text(last)+'</small></span>'+(unread.has(id)?'<i></i>':''));
+     }).join('');
+   }
+   $('.fs-list').innerHTML=content||'<p>'+(group==='star'?'还没有收藏文件':'没有匹配的内容')+'</p>';
+   $('.fs-list').classList.toggle('resources',resources||mode==='calendar');
+   $('.fs-list [data-fs=chat-'+session.id+']')?.setAttribute('aria-pressed','true');
+   $('.fs-search input').value=query;$('.fs-count').textContent=unread.size||'';
+   pictures();
+ }
+ function chat(){
+   const id=session.id,[name,,,,messages]=session.threads[id];
+   $('.fs-person').innerHTML=avatar(id)+'<span><b>'+name+'</b><small>'+(id==='team'?'群聊 · 6 位成员':'在线')+'</small></span>';
+   $('[data-fs=pin]').setAttribute('aria-pressed',session.pins.has(id));
+   $('.fs-stream').innerHTML='<div class="fs-date">'+(id==='rex'?'网络已恢复　·　刚刚':'今天')+'</div>'+
+     messages.map((m,i)=>{
+       const own=typeof m!=='string';
+       const body=own?m.body:m;
+       const asset=!own&&body.startsWith('@');
+       const first=i===0||typeof messages[i-1]!==typeof m;
+       return '<div class="fs-msg '+(own?'mine':'')+'">'+(first?avatar(own?'me':id):'<span class="fs-spacer"></span>')+
+         (asset?attachment(body.slice(1)):'<div data-ledge class="fs-bubble">'+text(body)+'</div>')+'</div>';
+     }).join('');
+   const input=$('.fs-write');
+   input.placeholder='发送给 '+name;input.value=session.drafts[id]||'';
+   $('.fs-quick').hidden=id!=='rex'||session.replied;
+   $('.fs-pair').hidden=id!=='rex';
+   $('.fs-stream').classList.toggle('fs-replied',id==='rex'&&session.replied);
+   $('.fs-send').disabled=!input.value.trim();
+   $('.fs-stream').scrollTop=$('.fs-stream').scrollHeight;
+   pictures();landscapes();measure();companions();
+ }
+ function send(value){
+   const v=value.trim();if(!v)return;
+   const t=session.threads[session.id];t[4].push({body:v});t[3]='刚刚';
+   session.drafts[session.id]='';
+   if(session.id==='rex'&&!session.replied){
+     session.replied=true;
+     const agreed=v==='一起跑！'||v==='下次换我等你';
+     t[4].push(agreed?'那就说好了。下次见！':'收到啦。这回，只响了一声。');
+   }
+   if(valley.sound)tone(612,930,.10);
+   list();chat();
+ }
+ function details(key){
+   session.detail=key;
+   const isLog=key==='log';
+   dialog.innerHTML='<div class="fs-detail-head">'+icon(isLog?'file':'star')+'<b>'+title(key)+'</b>'+button('save','收藏文件',icon('star'))+button('close','关闭',icon('close'))+'</div>'+
+     (isLog?'<canvas width="760" height="176" class="fs-landscape" aria-hidden="true"></canvas><p>离线缓存已恢复</p><div class="fs-request"><span>第 1 次点击</span><b>+ 0 ms</b><small>打开今日头疼</small></div><div class="fs-request alert"><span>第 2 次点击</span><b>+ 83 ms</b><small>404 请求访问其他标签页</small></div><p>你只点了一次。83 毫秒后，404 模仿你的动作，试图访问其余标签页。</p>':
+      '<h2>♥　离线内核已装备</h2><p>移动速度 +15%　下劈弹跳 +15%　弱网免疫</p>')+
+      '<div class="fs-detail-foot">'+button('close','返回会话','返回会话')+'</div>';
+   dialog.querySelector('[data-fs=save]').setAttribute('aria-pressed',session.stars.has(key));
+   dialog.showModal();landscapes();
+ }
+ function measure(){
+   if(!root)return;
+   root.style.top=layout.shell+'px';
+   roamButton.style.top=(layout.shell+32)+'px';
+   settle();targets=[];session.edges=[];
+   if(!session.play)return;
+   const area=$('.fs-stream').getBoundingClientRect();
+   const listBox=$('.fs-list').getBoundingClientRect();
+   for(const dot of root.querySelectorAll('.fs-list i')){
+     const r=dot.getBoundingClientRect();
+     if(r.width&&r.top>=listBox.top&&r.bottom<=listBox.bottom)
+       targets.push({node:dot,kind:'badge',left:r.left,right:r.right,top:r.top,bottom:r.bottom});
+   }
+   const cx=valley.X(623),s=valley.scale();
+   targets.push({kind:'wall',left:cx-13*s,right:cx+13*s,top:valley.Y(48),bottom:valley.Y(0)});
+
+   for(const [i,node] of Array.from(root.querySelectorAll('[data-ledge]')).entries()){
+     const r=node.getBoundingClientRect();
+     if(r.width<16||r.top<layout.shell)continue;
+     if(node.closest('.fs-stream')&&(r.top<area.top||r.top>=area.bottom))continue;
+     const y=node.classList.contains('fs-head')?r.bottom:r.top;
+     if(y>=valley.ground())continue;
+     session.edges.push(['fs-'+i,r.left,y,r.width]);
+     if(node.matches('.fs-card,.fs-bubble'))
+       targets.push({node,kind:'message',left:r.left,right:r.right,top:r.top,bottom:Math.min(area.bottom,r.bottom)});
+   }
+   // A double jump gains about 196 world units. Fill larger gaps with typing bubbles.
+   const step=valley.scale()*155;
+   const rows=session.edges.slice().sort((a,b)=>b[2]-a[2]);
+   const center=r=>r[1]+r[3]/2;
+   for(let i=1;i<rows.length;i++){
+     const lower=rows[i-1],upper=rows[i],gap=lower[2]-upper[2];
+     const count=Math.ceil(gap/step);
+     const w=clamp(104*valley.ux(),52,116);
+     for(let j=1;j<count;j++){
+       const x=clamp(center(upper)+(j%2?1:-1)*valley.ux()*85,w,W-w);
+       const top=lower[2]-gap*j/count;
+       session.edges.push(['typing-'+i+'-'+j,x-w/2,top,w]);
+       targets.push({kind:'message',left:x-w/2,right:x+w/2,top,bottom:top+clamp(22*s,16,27)});
+     }
+   }
+ }
+ function key(e){
+   if(!root||e.isComposing)return false;
+   if(e.code==='Escape'){
+     if(dialog.open)dialog.close();
+     else if(editing())document.activeElement.blur();
+     else if(session.play)roam(false);
+     else if(W<=740&&root.classList.contains('list-open'))root.classList.remove('list-open');
+     else return false;
+     return true;
+   }
+   if(editing()||e.metaKey||e.ctrlKey||e.altKey)return false;
+   if(!session.play&&!e.repeat&&['KeyA','KeyD','KeyJ','KeyK','KeyW','KeyS','Space','ArrowUp','ArrowLeft','ArrowRight','ArrowDown'].includes(e.code)){
+     if(e.code==='Space'&&e.target.matches?.('button'))return false;
+     roam(true);
+   }
+   return false;
+ }
+ function open(){
+   if(root)close();
+   session={threads:chatData(),id:'rex',mode:'message',group:'all',query:'',drafts:{},unread:new Set(['team','bot']),pins:new Set(['rex']),stars:new Set(),edges:[],play:false,replied:false};
+   root=document.createElement('div');root.id='fs-desk';
+   root.innerHTML='<aside class="fs-rail"><div class="fs-self">'+avatar('me')+'<span class="fs-count"></span></div><nav class="fs-nav"></nav>'+button('saved','收藏',icon('star')+'收藏')+'</aside>'+
+     '<div class="fs-groups"></div><aside class="fs-inbox"><div class="fs-search">'+icon('search')+'<input type="search" placeholder="搜索" aria-label="搜索会话或消息" maxlength="64"></div><div class="fs-list-head"><strong class="fs-list-title"></strong>'+button('unread','筛选未读',icon('inbox'))+'</div><div class="fs-list"></div></aside>'+
+     '<section class="fs-chat"><div class="fs-head" data-ledge>'+button('back','会话列表',icon('back'))+'<div class="fs-person"></div>'+button('pin','置顶会话',icon('pin'))+button('find','搜索消息',icon('search'))+button('files','会话文件',icon('folder'))+'</div>'+
+     '<div class="fs-stream"></div><div class="fs-quick">'+button('yes','一起跑！','一起跑！')+button('later','下次换我等你','下次换我等你')+'</div>'+
+     '<div class="fs-compose" data-ledge><canvas class="fs-pair" width="304" height="150" aria-hidden="true"></canvas><textarea rows="2" maxlength="600" class="fs-write" placeholder="发送消息" aria-label="输入游戏消息"></textarea><div class="fs-actions">'+button('smile','添加表情',icon('smile'))+button('attach','查看附件',icon('plus'))+'<button type="button" class="fs-send" data-fs="send" aria-label="发送">'+icon('send')+'</button></div></div></section><dialog class="fs-detail"></dialog>';
+   dialog=$('dialog');document.body.append(root);
+   dialog.addEventListener('close',()=>{if(session)session.detail=null});
+   roamButton=document.createElement('button');roamButton.type='button';roamButton.id='fs-roam';
+   roamButton.onclick=()=>roam(!session.play);
+   document.body.append(roamButton);
+   const write=$('.fs-write');
+   root.addEventListener('input',e=>{
+     if(e.target===write){session.drafts[session.id]=write.value;$('.fs-send').disabled=!write.value.trim()}
+     else if(e.target.matches('input')){session.query=e.target.value;list()}
+   });
+   write.addEventListener('keydown',e=>{
+     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
+       e.preventDefault();if(!e.repeat)send(write.value);
+     }
+   });
+   root.addEventListener('click',e=>{
+     const b=e.target.closest('button[data-fs]');if(!b)return;
+     const [action,k]=b.dataset.fs.split('-');
+     switch(action){
+       case 'nav':mode(k);break;
+       case 'group':session.group=k;session.query='';session.mode='message';list();break;
+       case 'chat':session.id=k;session.unread.delete(k);root.classList.remove('list-open');list();chat();break;
+       case 'saved':mode('message');session.group='star';list();break;
+       case 'pin':if(session.pins.has(session.id))session.pins.delete(session.id);else session.pins.add(session.id);list();chat();break;
+       case 'unread':session.group=session.group==='unread'?'all':'unread';session.mode='message';list();break;
+       case 'find':mode('message');$('.fs-search input').focus();break;
+       case 'back':root.classList.add('list-open');break;
+       case 'files':case 'attach':details(session.id==='bot'?'heart':'log');break;
+       case 'log':case 'heart':details(action);break;
+       case 'save':{
+         const item=session.detail;
+         if(session.stars.has(item))session.stars.delete(item);else session.stars.add(item);
+         b.setAttribute('aria-pressed',session.stars.has(item));list();break;
+       }
+       case 'close':dialog.close();break;
+       case 'smile':if(write.value.length-(write.selectionEnd-write.selectionStart)>write.maxLength-2)break;write.setRangeText('😊',write.selectionStart,write.selectionEnd,'end');write.dispatchEvent(new Event('input',{bubbles:true}));write.focus();break;
+       case 'yes':case 'later':send(b.textContent);break;
+       case 'send':send(write.value);write.focus();break;
+     }
+   });
+   session.resize=new ResizeObserver(measure);session.resize.observe(root);
+   session.resize.observe($('.fs-stream'));
+   $('.fs-stream').addEventListener('scroll',measure);
+   measure();list();chat();roam(false);
+   offlineSource.decode().then(()=>{if(root){pictures();landscapes();companions()}}).catch(()=>{});
+ }
+ function close(){
+   if(!root)return;
+   settle();targets=[];impact.reset();
+   session.resize.disconnect();dialog.close();root.remove();roamButton.remove();
+   canvas.classList.remove('fs-playing');root=roamButton=dialog=session=null;
+ }
+ return {open,close,active,editing,key,measure,tick,strike,drawHit:impact.draw,get playing(){return !!session?.play},
+   edges:()=>session?.edges||[],status:()=>session&&({thread:session.id,impact:impact.state(),playing:session.play,reply:session.replied,log:session.detail})};
+})();
+
+</script>
+<script>
+'use strict';
 // Fifth stop. Positions use a 1100-unit track; altitude is positive upwards.
 // The same coordinates drive rendering, contact, touch aiming and replay tests.
 const valley=(()=>{
@@ -10439,7 +11087,9 @@ const valley=(()=>{
     const q=state.hero;
     Object.assign(q,{x,h,on,vx:0,v:0,airJump:1,airHangs:2,dive:false,airSlash:false,crouch:false,cast:0,grace:0,recover:0,diveLeft:0});
   }
+  const preview=document.body.dataset.story==='inbox';
   function start(name='intro'){
+    messenger.close();
     clearBuffer();
     if(!state)saved=snapshot();
     releaseAll();
@@ -10450,7 +11100,7 @@ const valley=(()=>{
       revealAt:-9,lagFreeze:0,lagWarn:0,lagSnap:null,lagTrail:null,nextLag:9,hitstop:0};
     place(180);
     player={x:X(180),y:ground(),vy:0,vx:0,face:1,on:'floor',cast:0,diving:false};
-    if(name==='feishu'&&owned)enterFeishu();
+    if(name==='feishu'&&(owned||preview))enterFeishu();
     else if(name==='offline-boss'||name==='boss'){state.signal=3;beginFight(false);}
     else if(name==='offline-rage'||name==='rage'){state.signal=3;beginFight(true);}
     bladeFx.clear();tabCursor.init();
@@ -10458,6 +11108,7 @@ const valley=(()=>{
   }
   function leave(){
     if(!state)return;
+    messenger.close();
     state=null;lastBeat=-1;
     restore(saved);saved=null;
     // A navigation may have already selected a different station.
@@ -10540,7 +11191,6 @@ const valley=(()=>{
       if(state.signal>=2)list.push({id:'diagnostic',x:978,h:352,w:154});
       if(gateOpen())bridge.forEach(([x,h],i)=>list.push({id:'ip'+i,x,h,w:137}));
     }
-    if(state.stage==='feishu')list.push({id:'message',x:834,h:124,w:282});
     return list.concat(trackEdges.lines());
   }
   function restoreSignal(n){
@@ -10592,7 +11242,7 @@ const valley=(()=>{
     state.impacts.push({x,h,age:0,max:heavy?.20:.13,ang:(Math.random()-.5)*.9,len:heavy?56:38,color});
   }
   function perks(){
-    const equipped=owned&&state.stage==='feishu';
+    const equipped=(owned||preview)&&state.stage==='feishu';
     return {speed:equipped?1.15:1,pogo:equipped?1.15:1,immune:equipped};
   }
   function attack(strong=false,aim,up=false){
@@ -10643,6 +11293,12 @@ const valley=(()=>{
       ? ((x-q.x)*q.facing>=-32 && Math.abs(x-q.x)<=range+14 && h<=q.h+58 && h>=q.h-88)
       : ((x-q.x)*q.facing>=-14 && Math.abs(x-q.x)<=range+(strong?22:0) && Math.abs(q.h+36-h)<58);
 
+    if(a.stage==='feishu'){
+      const power=iaido.bonus(q),s=scale();
+      a.swingHit=messenger.strike(X(q.x),Y(q.h+36),q.upper?0:q.facing*(86+62*power)*s,
+        q.upper?-82*s:0,power,q.backhand);
+      return;
+    }
     if(airDown&&['wifi','dns','diagnose','feishu'].includes(a.stage)){
       for(const [cx,ch] of a.stage==='feishu'?[[623,48]]:cacti){
         if((cx-q.x)*q.facing>=-28&&Math.abs(q.x-cx)<=68&&q.h>=ch-12&&q.h<=ch+88){
@@ -11138,6 +11794,9 @@ const valley=(()=>{
   function wavesStep(){
     const a=state;
     a.wave=a.wave.filter(w=>{
+      if(a.stage==='feishu'&&messenger.strike(w.x,w.y,w.vx*dt,0,0,false,true)){
+        bladeFx.end(w);return false;
+      }
       w.x+=w.vx*dt;w.y+=(w.vy||0)*dt;
       if(isBattle()&&Math.abs(w.x-X(a.dino.x))<68*ux()&&Math.abs(w.y-Y(a.dino.h+46))<64*scale()){
         bladeFx.end(w);stagger(1,'wave');return false;
@@ -11207,11 +11866,14 @@ const valley=(()=>{
   }
   function enterFeishu(){
     stage('feishu');place(128);state.life=7;state.signal=3;state.wave=[];
-    bladeFx.clear();chime();
+    state.particles=[];state.hazards=[];state.inv=0;
+    bladeFx.clear();chime();sync();
+    tabCursor.init();tabCursor.step();messenger.open();
     canvas.dispatchEvent(new CustomEvent('station-enter',{detail:{station:6,name:'飞输'}}));
   }
   function step(){
     const a=state,q=a.hero;
+    if(a.stage==='feishu'&&(!messenger.playing||messenger.tick()))return;
     if(a.hitstop>0){
       a.hitstop--;
       for(const list of [a.rings,a.impacts,a.slashes,a.popups])if(list){for(const o of list)o.age+=dt*.5;}
@@ -11256,7 +11918,7 @@ const valley=(()=>{
       player:state.hero,test:state.test,charging:state.charge??0,shots:state.wave.length,activeBlade:bladeActive(),signal:state.signal,locks:state.locks,night:isNight(),key:state.key,
       points:[0,1,2].map(lockAt),bridge:state.bridge,platforms:floors(),dino:state.dino,hazards:state.hazards,
       stagger:state.stagger,hp:state.life,score:state.score,pat:state.pat,
-      music:soundOn&&state.stage==='rage',reward:owned,perks:perks(),hint:state.tip};
+      music:soundOn&&state.stage==='rage',reward:owned,inbox:messenger.status(),perks:perks(),hint:state.tip};
   }
   return {get active(){return Boolean(state)},get data(){return state},get owned(){return owned},
     get sound(){return soundOn},toggleSound(){soundOn=!soundOn;},start,step,leave,act,info,
@@ -11319,11 +11981,6 @@ const trackEdges=(()=>{
     const x=((W+120)*3+W*(.16+i*.30)-a.t*5-a.road*.026)%(W+120)-40;
     return {x,y:valley.Y(altitude),size:.59*s};
   }
-  function feishu(){
-    const bar=W<700?52:72,start=bar+(W<700?0:Math.min(250,W*.22));
-    const tx=start+(W<700?13:26);
-    return {bar,start,tx,bw:Math.min(348,W-tx-65),y:layout.shell+98};
-  }
   function lines(){
     const list=[],a=valley.data,k=valley.scale();
     const add=(id,x,y,w,carry=false)=>{
@@ -11358,12 +12015,7 @@ const trackEdges=(()=>{
       }
     }
     if(a.stage==='feishu'){
-      const f=feishu();
-      add('chat-title',f.start,layout.shell+58,W-f.start);
-      if(!layout.short){
-        add('chat',f.tx+46,f.y+9,f.bw);
-        add('plugin',f.tx+46,f.y+56,f.bw);
-      }
+      for(const edge of messenger.edges())add(...edge);
       add('weak',valley.X(396),valley.Y(54),304*valley.ux());
     }
     if(!['feishu','farewell','story','reconnect','defeat'].includes(a.stage)){
@@ -11374,7 +12026,7 @@ const trackEdges=(()=>{
     }
     return list;
   }
-  return {lines,diagnostic,drift,cable,meter,hud,feishu};
+  return {lines,diagnostic,drift,cable,meter,hud};
 })();
 
 </script>
@@ -12193,57 +12845,21 @@ const desertView=(()=>{
     c.restore();
   }
   function feishu(){
-    const top=layout.shell,{bar,start,tx,bw,y}=trackEdges.feishu(),side=start-bar;
-    box(0,top,W,H-top,0,WHITE);
-    box(0,top,bar,H-top,0,'#eff3fb');
-    brand(5,bar/2,top+32,25);
-    const labels=['消息','日历','云文档','会议'];
-    for(let j=0;j<labels.length;j++){
-      const y=top+85+j*57,col=j?'#4b5465':'#2468e8';
-      if(j===0)box(6,y-22,bar-12,50,9,'#d9e8ff');
-
-      at(bar/2,y-4,.85,()=>{
-        if(!j)path('M-11-8H11V6H0L-6 11V6H-11ZM-6-2H6',null,col);
-        if(j===1)path('M-10-8H10V10H-10ZM-5-11V-6M5-11V-6M-10-3H10',null,col);
-        if(j===2)path('M-8-11H4L9-6V11H-8ZM-3-3H4M-3 3H4',null,col);
-        if(j===3)path('M-11-6H4V6H-11ZM4-1L11-6V6L4 1Z',null,col);
-      });
-      label(labels[j],bar/2,y+14,11,col);
-    }
-    if(side){
-      box(bar,top,side,H-top,0,'#f8f9fb');
-      box(bar+15,top+15,side-30,30,6,'#e9edf2');
-      icon('search',bar+30,top+30,15);label('搜索',bar+45,top+30,13,MUTED,'left');
-      label('消息',bar+20,top+75,18,INK,'left',600);
-      ['离线守门人','飞输助手','收藏'].forEach((name,i)=>{
-        const y=top+126+65*i;
-        if(!i)box(bar+9,y-29,side-18,58,7,'#dfebff');
-        dot(bar+36,y,16,['#8a9fbc','#2a77ed','#f0ae36'][i]);
-        label(['R','F','★'][i],bar+36,y,14,WHITE,'center',600);
-        label(name,bar+61,y,14,INK,'left',500);
-      });
-    }
-    label('离线守门人',tx,top+30,17,INK,'left',600);
-    label('第 6 站 · 飞输',W-18,top+30,12,'#2963cb','right',500);
-    line(start,top+58,W,top+58,'#e1e6ed');
-    if(!layout.short){
-      dot(tx+18,y,18,'#eff3f8');
-      dinoSprite(tx+17,y+13,.31,1,'idle',a.t);
-      label('T-Rex',tx+46,y-8,13,MUTED,'left');
-      box(tx+46,y+9,bw,37,8,'#f1f4f8');
-      label('喂，下一次断网，还一起跑吗？',tx+58,y+27,14,INK,'left',400,sans,bw-21);
-      box(tx+46,y+56,bw,67,9,'#f1f7ff','#d5e4fa');
-      pixelGrid(heart,tx+67,y+79,3,'#ed4a57');
-      label('离线内核 · 已装备',tx+88,y+77,14,'#1c4ca4','left',600,sans,bw-52);
-      label('移速 +15%   弹跳 +15%   弱网免疫',tx+58,y+102,12,'#4c6180','left',400,sans,bw-20);
-    }
+    // The actual messages are under the transparent playfield.
+    c.clearRect(0,layout.shell,W,H-layout.shell);
+    if(!messenger.playing)return;
     const base=Y(0);
-    box(X(396),base-54*s,304*ux(),54*s,0,'#fff3de');
+    for(const [id,x,y,w] of messenger.edges()){
+      if(!id.startsWith('typing-'))continue;
+      const h=clamp(22*s,16,27);
+      box(x,y,w,h,h/2,'#e6f0ff','#91b9f8');
+      for(let i=-1;i<=1;i++)dot(x+w/2+i*h*.4,y+h*.5-Math.sin(a.t*6-i)*2,h*.105,'#447dd9');
+    }
+    box(0,base,W,H-base,0,'#eef5ffbb');
+    box(X(396),base-54*s,304*ux(),54*s,4,'#fff3deec');
     label('404  ·  免疫',X(491),base-30*s,11,'#935717','center',600,mono,155*ux());
     cactus(X(623),base,s*48,'#de8138');
-    box(X(693),Y(124),282*ux(),34*s,7,'#dceaff');
-    label('网络已恢复  ✓',X(834),Y(107),12,'#2459b9','center',500,sans,260*ux());
-    line(0,base,W,base,'#d6dfed');
+    line(0,base,W,base,'#afc5e9');
   }
   function hero(){
     const q=a.hero;
@@ -12275,7 +12891,7 @@ const desertView=(()=>{
     if(a.stage==='farewell'||a.stage==='story')return;
     const holding=a.charge!=null,ready=a.charge===1;
     const beam=valley.isBattle()||a.stage==='feishu';
-    if(holding){
+    if(holding&&a.stage!=='feishu'){
       const hx=clamp(X(q.x),80,W-80),hy=clamp(Y(q.h+124),layout.shell+28,ground()-31);
       const col=teal;
       const msg=ready?(beam?'松开发波':'松开重击'):(beam?'按住蓄力 · 松开发波':'轻按挥剑 · 按住重击');
@@ -12298,7 +12914,7 @@ const desertView=(()=>{
       }
     }
     if(q.on===null&&q.h>30&&!q.dive&&q.cast<=0&&q.recover<=0){
-      const targets=a.stage==='intro'?[{x:valley.flyCrossAt().x,h:valley.flyCrossAt().h+18}]
+      const targets=a.stage==='feishu'?[{x:623,h:48}]:a.stage==='intro'?[{x:valley.flyCrossAt().x,h:valley.flyCrossAt().h+18}]
         :a.stage==='cable'?[]
         :[...a.hazards.map(t=>({x:t.x,h:t.h+t.height})),...valley.cacti.map(([x,h])=>({x,h})),
           ...(a.stage==='wifi'?[0,1,2].filter(i=>!a.locks[i]).map(i=>{const pt=valley.lockAt(i);return {x:pt.x,h:pt.h+16};}):[])];
@@ -12326,7 +12942,6 @@ const desertView=(()=>{
       story:'轻按继续',run:'W/空格二段跳 · 空中左键/J 从上往下斩反冲滞空 · S 地面下蹲/空中下劈 · K 自动剑波',
       rage:'空中左键/J 从上往下连斩滞空 · S 地面下蹲躲低鸟/空中下劈踩头 · 留意霸体',
       defeat:'轻按重试',farewell:a.pat>=1?'跳起敲响 ↻ 重新加载':'',
-      feishu:'移动穿过 404 区域，试试下劈弹跳和蓄力剑波'
     }[a.stage]||'';
     if(valley.touchMode()){
       networkControls.stick.draw(c,night);
@@ -12415,8 +13030,15 @@ const desertView=(()=>{
       }
     }
     c.globalAlpha=1;
-    bladeFx.draw(c);
+    bladeFx.draw(c,night);
     c.restore();
+    if(a.stage==='feishu'){
+      if(messenger.playing){
+        hero();messenger.drawHit(c,1.5*s);
+        if(valley.touchMode())networkControls.stick.draw(c,false);
+      }
+      return;
+    }
     hero();
     if(a.stage==='reconnect')flood();
     else footer();
@@ -14917,7 +15539,7 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
     x:col(x)*cell+(col(12)===12?21:-21),y:y*cell-17,id,
   }));
   const found=new Set();
-  let route=[],origin=null,hasSave=false,guide=false,map=false,burst=null,savePulse=-1,now=0,best=0;
+  let route=[],origin=null,hasSave=false,guide=false,map=false,savePulse=-1,now=0,best=0;
   const teal='#008b78',warm='#ffb134',ink='#121b29';
   function updateRoute(saved){
     let nearest=null,dist=Infinity;
@@ -14931,22 +15553,22 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
     route=[];
     for(let u=nearest;u;u=toward.get(u))route.push(u);
   }
-  function tick(time,saved,hand){
+  function tick(time,saved,hand,reach){
     now=time;
     if(saved&&!hasSave)savePulse=time;
     updateRoute(saved);
     best=Math.max(best,Math.min(100,Math.floor((n*cell-p.y)*100/((n-1)*cell))));
-    if(burst&&time-burst.at>.8)burst=null;
     // Only the active part of the cut can collect a fragment. Never cut through a wall.
-    if(!hand||p.slash<=.07||p.slash>.265)return;
+    if(!hand)return;
     for(const token of tokens){
       if(found.has(token.id))continue;
       const dx=token.x-p.x,dy=token.y-(p.y-14);
-      if(dx*hand < -9||Math.abs(dx)>39||Math.abs(dy)>24||
+      if(dx*hand < -9||Math.abs(dx)>reach||Math.abs(dy)>24||
         !clear(Math.floor((p.x+dx*.5)/cell),Math.floor((p.y-14+dy*.5)/cell)))continue;
-      found.add(token.id);burst={...token,at:time};
-      tone(580,980,.09);tone(840,1380,.13,.07);
+      found.add(token.id);
+      tone(840,1380,.13,.076);
       if(found.size===3)tone(1020,1540,.19,.16);
+      return token;
     }
   }
   function poly(points,stroke,lw){
@@ -14991,17 +15613,6 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
         const k=now*4+t.id;
         word('+',x+Math.cos(k)*14,y+Math.sin(k)*14,'#bc690a',8);
       }
-    }
-    if(burst&&!reduce.matches){
-      const u=clamp((now-burst.at)/.5,0,1);
-      ctx.globalAlpha=1-u;
-      for(let i=0;i<9;i++){
-        const a=i*2.4,r=(15+i%4*7)*Math.sqrt(u);
-        const x=burst.x+Math.cos(a)*r,y=burst.y+Math.sin(a)*r+u*u*22;
-        if(i%3===0)word('01+'[i/3],x,y,'#a14d00',6);
-        else capsule(x-1,y-1,2.6,2.6,.2,i%2?'#ffaf1b':'#d34026');
-      }
-      ctx.globalAlpha=1;
     }
     if(savePulse>=0&&now-savePulse<.7&&!reduce.matches){
       const u=(now-savePulse)/.7;
@@ -15057,7 +15668,7 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
     }
   }
   function reset(){
-    burst=null;savePulse=-1;map=false;updateRoute(hasSave);
+    savePulse=-1;map=false;updateRoute(hasSave);
   }
   updateRoute(false);
   return {tick,world,overview,reset,
@@ -15133,7 +15744,7 @@ function createScanMaze(canvas,variant='classic'){
   let safe=null;
   function canRescue(){return !!safe&&p.y-safe.y>cell*2.5&&!done}
   function reset(near=false){
-    release();blades.clear();wall=lastWall=lock=0;airJump=1;
+    release();blades.clear();impact.reset();struck=false;wall=lastWall=lock=0;airJump=1;
     const useSafe=near&&canRescue();
     const x=useSafe?safe.x:saved?saveX:start.x,y=useSafe?safe.y:saved?21*cell:start.y;
     if(!useSafe)safe=null;
@@ -15145,7 +15756,8 @@ function createScanMaze(canvas,variant='classic'){
   const keys=new Set();
   const p={id:1,scale:.8,...start,px:start.x,py:start.y,vx:0,vy:0,face:1,on:'floor',
     burst:0,hurt:0,land:0,brake:0,stun:0,slash:0,castPose:0};
-  const blades=makeScanBlades(p);
+  const blades=makeScanBlades(p),impact=makeBladeContact();
+  let struck=false;
   const explorer=scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear});
   let grace=0,queuedJump=0;
   let wall=0,lastWall=0,lock=0,airJump=1,done=false,time=0,viewX=start.x,viewY=start.y-65;
@@ -15203,7 +15815,7 @@ function createScanMaze(canvas,variant='classic'){
   function act(action,active=true){
     if(done)return;
     if(action==='rescue'&&active&&canRescue()&&!explorer.map){reset(true);tone(370,850,.13);return}
-    if(action==='map'&&active){release();explorer.toggleMap();return}
+    if(action==='map'&&active){release(true);explorer.toggleMap();return}
     if(action==='guide'&&active){explorer.toggleGuide();return}
     if(explorer.map)return;
     if(action==='down'&&active&&p.on&&platforms.some(b=>b.y===p.y&&p.x-radius>=b.x&&p.x+radius<=b.x+b.w)){
@@ -15214,13 +15826,18 @@ function createScanMaze(canvas,variant='classic'){
     if(action!=='left'&&action!=='right')return;
     if(active)keys.add(action);else keys.delete(action);
   }
-  function release(){keys.clear();queuedJump=0;blades.release()}
+  function release(keepCut=false){keys.clear();queuedJump=0;blades.release(keepCut)}
   function tick(dt){
     if(done||explorer.map)return;
+    if(impact.tick()){
+      oldX=viewX;oldY=viewY;p.px=p.x;p.py=p.y;
+      return;
+    }
     if(queuedJump>0&&(p.on||(wall&&wall!==lastWall))){queuedJump=0;jump()}
     grace=Math.max(0,grace-dt);queuedJump=Math.max(0,queuedJump-dt);
     p.px=p.x;p.py=p.y;
     time+=dt;blades.step(dt);
+    if(blades.started)struck=false;
     while(effects.length&&time-effects[0].born>.48)effects.shift();
     if(p.land>0)p.land--;
     const axis=Number(keys.has('right'))-Number(keys.has('left'));
@@ -15275,7 +15892,23 @@ function createScanMaze(canvas,variant='classic'){
       if(!safe||safe.y>21*cell)safe={x:saveX,y:21*cell};
       saved=true;tone(530,810,.15);
     }
-    explorer.tick(time,saved,blades.hand);
+    // Resolve the noise first. A nearby wall must not swallow the same strike.
+    const power=iaido.bonus(p),back=p.slashStyle==='slash2';
+    const hand=!struck&&p.slash>.07&&p.slash<=(power?.265:back?.24:.22)?blades.hand:0;
+    const reach=power?(85+63*power)*.49:39;
+    const fragment=explorer.tick(time,saved,hand,reach);
+    if(fragment){
+      impact.strike(fragment.x,fragment.y,hand,'fragment',power,back);
+      struck=true;
+    }else if(hand){
+      const ty=p.y-16;
+      const edge=blocks.find(b=>ty>=b.y&&ty<b.y+b.h&&
+        (hand>0?b.x-p.x:p.x-b.x-b.w)>=0&&(hand>0?b.x-p.x:p.x-b.x-b.w)<=reach);
+      if(edge){
+        impact.strike(hand>0?edge.x:edge.x+edge.w,ty,hand,'wall',power,back);
+        struck=true;
+      }
+    }
     if(p.y<=cell&&Math.abs(p.x-goalX)<cell){
       done=true;release();blades.clear();tone(525,985,.24);
     }
@@ -15414,6 +16047,7 @@ function createScanMaze(canvas,variant='classic'){
     }
     const close=Math.min(w/338,h/335),wide=Math.min(w,h)/(width+90);
     const scale=wide+(close-wide)*reveal;
+    if(impact.paused)alpha=1;
     const blend=(a,b)=>a+(b-a)*alpha;
     const px=blend(p.px,p.x),py=blend(p.py,p.y);
     const halfW=Math.min(width/2,w*.5/close),halfH=Math.min(height/2,h*.5/close);
@@ -15473,6 +16107,12 @@ function createScanMaze(canvas,variant='classic'){
     const elapsed=impulse?time-impulse.born:1;
     const pulse=elapsed<.16&&!reduce.matches?Math.sin(elapsed*Math.PI/.16):0;
     const stretch=impulse?.kind==='land'?-.10:impulse?.kind==='hit'?-.045:.065;
+    ctx.save();
+    const cut=impact.hit;
+    if(cut&&!reduce.matches&&cut.age<9){
+      const recoil=(cut.light?1.2:cut.power===1?3:2)*Math.sin(Math.PI*(cut.age+1)/10);
+      ctx.translate(px,py);ctx.transform(1,0,cut.side*recoil/34,1,0,0);ctx.translate(-px,-py);
+    }
     ctx.translate(px,py);ctx.scale(size,size);ctx.translate(-px,-py);
     ctx.save();
     ctx.translate(px,py);
@@ -15487,6 +16127,8 @@ function createScanMaze(canvas,variant='classic'){
       ctx.translate(px-p.x,py-p.y);
       blades.draw(ctx,time);
     }
+    ctx.restore();
+    impact.draw(ctx);
     ctx.restore();
     if(reveal>.98&&!done)minimap(w,h);
     if(done&&reveal<.4){
@@ -15503,7 +16145,7 @@ function createScanMaze(canvas,variant='classic'){
     arrival.restore();
   }
   return {act,reset,explorer,canRescue,get saved(){return saved},release,tick,draw,preview,drawArrival,get done(){return done},
-    status(){return {rescue:canRescue(),safe,exploration:explorer.status(),blades:blades.state(),variant,impacts,bounces,saved,visited:trail.size,x:p.x,y:p.y,vx:p.vx,vy:p.vy,ground:!!p.on,wall,lastWall,airJump,doubleJumps,wallJumps,branches:[...branches],done}}
+    status(){return {rescue:canRescue(),safe,exploration:explorer.status(),blades:blades.state(),impact:impact.state(),variant,impacts,bounces,saved,visited:trail.size,x:p.x,y:p.y,vx:p.vx,vy:p.vy,ground:!!p.on,wall,lastWall,airJump,doubleJumps,wallJumps,branches:[...branches],done}}
   };
 }
 
@@ -15559,7 +16201,10 @@ function makeScanBlades(p){
     drawCursorWeapon(g,{x:p.x,y:p.y,on:p.on,iai:p.iai,face:p.slash?side:p.face},1,time,
       {style:pose,progress:age/duration})
   }
-  return {press,step,draw,clear,get hand(){return p.slash?side:0},release(){held=queued=false;iaido.cancel(p)},
+  return {press,step,draw,clear,get started(){return age<=1/60+1e-6},get hand(){return p.slash?side:0},release(keepCut){
+      held=queued=false;
+      if(!keepCut||p.iai?.phase!=='cut')iaido.cancel(p);
+    },
     state:()=>({weapon:iaido.weapon,iai:p.iai,hand:p.slash?side:0,style:p.slash?p.slashStyle:null,queued})}
 }
 
@@ -25656,12 +26301,16 @@ const networkControls=(()=>{
     return valley.active&&!siteUI.active;
   }
   function route(){
-    const key=location.hash.slice(1)||document.body.dataset.story||'';
+    const key=location.hash.slice(1)||(document.body.dataset.story==='inbox'?'feishu':document.body.dataset.story)||'';
     if(['offline','feishu','offline-boss','offline-rage'].includes(key)&&!siteUI.active)enter(key);
     else if(valley.active){clear();valley.leave();}
   }
   function keydown(e){
     if(!active()||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(messenger.active()){
+      if(messenger.key(e)){e.stopImmediatePropagation();e.preventDefault();return}
+      if(messenger.editing()||e.isComposing||(!messenger.playing&&e.code!=='Escape'))return;
+    }
     e.stopImmediatePropagation();
     const name=actions[e.code];
     if(!name&&e.code!=='Escape'&&e.code!=='KeyR')return;
@@ -25676,7 +26325,7 @@ const networkControls=(()=>{
     else valley.act(name);
   }
   function up(e){
-    if(!active())return;
+    if(!active()||messenger.active()&&!messenger.playing)return;
     const name=actions[e.code];
     if(e.code==='KeyJ'&&iaido.release(valley.data.hero,tone))valley.act('attack');
     pressed.delete(name);
@@ -25768,7 +26417,7 @@ const networkControls=(()=>{
   canvas.addEventListener('pointermove',move,true);
   for(const e of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(e,release,true);
   window.addEventListener('hashchange',route);
-  return {active,enter,route,charge,stick};
+  return {active,enter,route,charge,stick,clear};
 })();
 
 </script>

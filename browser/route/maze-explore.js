@@ -31,7 +31,7 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
     x:col(x)*cell+(col(12)===12?21:-21),y:y*cell-17,id,
   }));
   const found=new Set();
-  let route=[],origin=null,hasSave=false,guide=false,map=false,burst=null,savePulse=-1,now=0,best=0;
+  let route=[],origin=null,hasSave=false,guide=false,map=false,savePulse=-1,now=0,best=0;
   const teal='#008b78',warm='#ffb134',ink='#121b29';
   function updateRoute(saved){
     let nearest=null,dist=Infinity;
@@ -45,22 +45,22 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
     route=[];
     for(let u=nearest;u;u=toward.get(u))route.push(u);
   }
-  function tick(time,saved,hand){
+  function tick(time,saved,hand,reach){
     now=time;
     if(saved&&!hasSave)savePulse=time;
     updateRoute(saved);
     best=Math.max(best,Math.min(100,Math.floor((n*cell-p.y)*100/((n-1)*cell))));
-    if(burst&&time-burst.at>.8)burst=null;
     // Only the active part of the cut can collect a fragment. Never cut through a wall.
-    if(!hand||p.slash<=.07||p.slash>.265)return;
+    if(!hand)return;
     for(const token of tokens){
       if(found.has(token.id))continue;
       const dx=token.x-p.x,dy=token.y-(p.y-14);
-      if(dx*hand < -9||Math.abs(dx)>39||Math.abs(dy)>24||
+      if(dx*hand < -9||Math.abs(dx)>reach||Math.abs(dy)>24||
         !clear(Math.floor((p.x+dx*.5)/cell),Math.floor((p.y-14+dy*.5)/cell)))continue;
-      found.add(token.id);burst={...token,at:time};
-      tone(580,980,.09);tone(840,1380,.13,.07);
+      found.add(token.id);
+      tone(840,1380,.13,.076);
       if(found.size===3)tone(1020,1540,.19,.16);
+      return token;
     }
   }
   function poly(points,stroke,lw){
@@ -105,17 +105,6 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
         const k=now*4+t.id;
         word('+',x+Math.cos(k)*14,y+Math.sin(k)*14,'#bc690a',8);
       }
-    }
-    if(burst&&!reduce.matches){
-      const u=clamp((now-burst.at)/.5,0,1);
-      ctx.globalAlpha=1-u;
-      for(let i=0;i<9;i++){
-        const a=i*2.4,r=(15+i%4*7)*Math.sqrt(u);
-        const x=burst.x+Math.cos(a)*r,y=burst.y+Math.sin(a)*r+u*u*22;
-        if(i%3===0)word('01+'[i/3],x,y,'#a14d00',6);
-        else capsule(x-1,y-1,2.6,2.6,.2,i%2?'#ffaf1b':'#d34026');
-      }
-      ctx.globalAlpha=1;
     }
     if(savePulse>=0&&now-savePulse<.7&&!reduce.matches){
       const u=(now-savePulse)/.7;
@@ -171,7 +160,7 @@ function scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear}){
     }
   }
   function reset(){
-    burst=null;savePulse=-1;map=false;updateRoute(hasSave);
+    savePulse=-1;map=false;updateRoute(hasSave);
   }
   updateRoute(false);
   return {tick,world,overview,reset,

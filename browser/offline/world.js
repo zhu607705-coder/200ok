@@ -32,7 +32,9 @@ const valley=(()=>{
     const q=state.hero;
     Object.assign(q,{x,h,on,vx:0,v:0,airJump:1,airHangs:2,dive:false,airSlash:false,crouch:false,cast:0,grace:0,recover:0,diveLeft:0});
   }
+  const preview=document.body.dataset.story==='inbox';
   function start(name='intro'){
+    messenger.close();
     clearBuffer();
     if(!state)saved=snapshot();
     releaseAll();
@@ -43,7 +45,7 @@ const valley=(()=>{
       revealAt:-9,lagFreeze:0,lagWarn:0,lagSnap:null,lagTrail:null,nextLag:9,hitstop:0};
     place(180);
     player={x:X(180),y:ground(),vy:0,vx:0,face:1,on:'floor',cast:0,diving:false};
-    if(name==='feishu'&&owned)enterFeishu();
+    if(name==='feishu'&&(owned||preview))enterFeishu();
     else if(name==='offline-boss'||name==='boss'){state.signal=3;beginFight(false);}
     else if(name==='offline-rage'||name==='rage'){state.signal=3;beginFight(true);}
     bladeFx.clear();tabCursor.init();
@@ -51,6 +53,7 @@ const valley=(()=>{
   }
   function leave(){
     if(!state)return;
+    messenger.close();
     state=null;lastBeat=-1;
     restore(saved);saved=null;
     // A navigation may have already selected a different station.
@@ -133,7 +136,6 @@ const valley=(()=>{
       if(state.signal>=2)list.push({id:'diagnostic',x:978,h:352,w:154});
       if(gateOpen())bridge.forEach(([x,h],i)=>list.push({id:'ip'+i,x,h,w:137}));
     }
-    if(state.stage==='feishu')list.push({id:'message',x:834,h:124,w:282});
     return list.concat(trackEdges.lines());
   }
   function restoreSignal(n){
@@ -185,7 +187,7 @@ const valley=(()=>{
     state.impacts.push({x,h,age:0,max:heavy?.20:.13,ang:(Math.random()-.5)*.9,len:heavy?56:38,color});
   }
   function perks(){
-    const equipped=owned&&state.stage==='feishu';
+    const equipped=(owned||preview)&&state.stage==='feishu';
     return {speed:equipped?1.15:1,pogo:equipped?1.15:1,immune:equipped};
   }
   function attack(strong=false,aim,up=false){
@@ -236,6 +238,12 @@ const valley=(()=>{
       ? ((x-q.x)*q.facing>=-32 && Math.abs(x-q.x)<=range+14 && h<=q.h+58 && h>=q.h-88)
       : ((x-q.x)*q.facing>=-14 && Math.abs(x-q.x)<=range+(strong?22:0) && Math.abs(q.h+36-h)<58);
 
+    if(a.stage==='feishu'){
+      const power=iaido.bonus(q),s=scale();
+      a.swingHit=messenger.strike(X(q.x),Y(q.h+36),q.upper?0:q.facing*(86+62*power)*s,
+        q.upper?-82*s:0,power,q.backhand);
+      return;
+    }
     if(airDown&&['wifi','dns','diagnose','feishu'].includes(a.stage)){
       for(const [cx,ch] of a.stage==='feishu'?[[623,48]]:cacti){
         if((cx-q.x)*q.facing>=-28&&Math.abs(q.x-cx)<=68&&q.h>=ch-12&&q.h<=ch+88){
@@ -731,6 +739,9 @@ const valley=(()=>{
   function wavesStep(){
     const a=state;
     a.wave=a.wave.filter(w=>{
+      if(a.stage==='feishu'&&messenger.strike(w.x,w.y,w.vx*dt,0,0,false,true)){
+        bladeFx.end(w);return false;
+      }
       w.x+=w.vx*dt;w.y+=(w.vy||0)*dt;
       if(isBattle()&&Math.abs(w.x-X(a.dino.x))<68*ux()&&Math.abs(w.y-Y(a.dino.h+46))<64*scale()){
         bladeFx.end(w);stagger(1,'wave');return false;
@@ -800,11 +811,14 @@ const valley=(()=>{
   }
   function enterFeishu(){
     stage('feishu');place(128);state.life=7;state.signal=3;state.wave=[];
-    bladeFx.clear();chime();
+    state.particles=[];state.hazards=[];state.inv=0;
+    bladeFx.clear();chime();sync();
+    tabCursor.init();tabCursor.step();messenger.open();
     canvas.dispatchEvent(new CustomEvent('station-enter',{detail:{station:6,name:'飞输'}}));
   }
   function step(){
     const a=state,q=a.hero;
+    if(a.stage==='feishu'&&(!messenger.playing||messenger.tick()))return;
     if(a.hitstop>0){
       a.hitstop--;
       for(const list of [a.rings,a.impacts,a.slashes,a.popups])if(list){for(const o of list)o.age+=dt*.5;}
@@ -849,7 +863,7 @@ const valley=(()=>{
       player:state.hero,test:state.test,charging:state.charge??0,shots:state.wave.length,activeBlade:bladeActive(),signal:state.signal,locks:state.locks,night:isNight(),key:state.key,
       points:[0,1,2].map(lockAt),bridge:state.bridge,platforms:floors(),dino:state.dino,hazards:state.hazards,
       stagger:state.stagger,hp:state.life,score:state.score,pat:state.pat,
-      music:soundOn&&state.stage==='rage',reward:owned,perks:perks(),hint:state.tip};
+      music:soundOn&&state.stage==='rage',reward:owned,inbox:messenger.status(),perks:perks(),hint:state.tip};
   }
   return {get active(){return Boolean(state)},get data(){return state},get owned(){return owned},
     get sound(){return soundOn},toggleSound(){soundOn=!soundOn;},start,step,leave,act,info,

@@ -61,7 +61,7 @@ function createScanMaze(canvas,variant='classic'){
   let safe=null;
   function canRescue(){return !!safe&&p.y-safe.y>cell*2.5&&!done}
   function reset(near=false){
-    release();blades.clear();wall=lastWall=lock=0;airJump=1;
+    release();blades.clear();impact.reset();struck=false;wall=lastWall=lock=0;airJump=1;
     const useSafe=near&&canRescue();
     const x=useSafe?safe.x:saved?saveX:start.x,y=useSafe?safe.y:saved?21*cell:start.y;
     if(!useSafe)safe=null;
@@ -73,7 +73,8 @@ function createScanMaze(canvas,variant='classic'){
   const keys=new Set();
   const p={id:1,scale:.8,...start,px:start.x,py:start.y,vx:0,vy:0,face:1,on:'floor',
     burst:0,hurt:0,land:0,brake:0,stun:0,slash:0,castPose:0};
-  const blades=makeScanBlades(p);
+  const blades=makeScanBlades(p),impact=makeBladeContact();
+  let struck=false;
   const explorer=scanExplorer({ctx,cell,n,col,paths,p,reduce,seen,trail,clear});
   let grace=0,queuedJump=0;
   let wall=0,lastWall=0,lock=0,airJump=1,done=false,time=0,viewX=start.x,viewY=start.y-65;
@@ -131,7 +132,7 @@ function createScanMaze(canvas,variant='classic'){
   function act(action,active=true){
     if(done)return;
     if(action==='rescue'&&active&&canRescue()&&!explorer.map){reset(true);tone(370,850,.13);return}
-    if(action==='map'&&active){release();explorer.toggleMap();return}
+    if(action==='map'&&active){release(true);explorer.toggleMap();return}
     if(action==='guide'&&active){explorer.toggleGuide();return}
     if(explorer.map)return;
     if(action==='down'&&active&&p.on&&platforms.some(b=>b.y===p.y&&p.x-radius>=b.x&&p.x+radius<=b.x+b.w)){
@@ -142,13 +143,18 @@ function createScanMaze(canvas,variant='classic'){
     if(action!=='left'&&action!=='right')return;
     if(active)keys.add(action);else keys.delete(action);
   }
-  function release(){keys.clear();queuedJump=0;blades.release()}
+  function release(keepCut=false){keys.clear();queuedJump=0;blades.release(keepCut)}
   function tick(dt){
     if(done||explorer.map)return;
+    if(impact.tick()){
+      oldX=viewX;oldY=viewY;p.px=p.x;p.py=p.y;
+      return;
+    }
     if(queuedJump>0&&(p.on||(wall&&wall!==lastWall))){queuedJump=0;jump()}
     grace=Math.max(0,grace-dt);queuedJump=Math.max(0,queuedJump-dt);
     p.px=p.x;p.py=p.y;
     time+=dt;blades.step(dt);
+    if(blades.started)struck=false;
     while(effects.length&&time-effects[0].born>.48)effects.shift();
     if(p.land>0)p.land--;
     const axis=Number(keys.has('right'))-Number(keys.has('left'));
@@ -203,7 +209,23 @@ function createScanMaze(canvas,variant='classic'){
       if(!safe||safe.y>21*cell)safe={x:saveX,y:21*cell};
       saved=true;tone(530,810,.15);
     }
-    explorer.tick(time,saved,blades.hand);
+    // Resolve the noise first. A nearby wall must not swallow the same strike.
+    const power=iaido.bonus(p),back=p.slashStyle==='slash2';
+    const hand=!struck&&p.slash>.07&&p.slash<=(power?.265:back?.24:.22)?blades.hand:0;
+    const reach=power?(85+63*power)*.49:39;
+    const fragment=explorer.tick(time,saved,hand,reach);
+    if(fragment){
+      impact.strike(fragment.x,fragment.y,hand,'fragment',power,back);
+      struck=true;
+    }else if(hand){
+      const ty=p.y-16;
+      const edge=blocks.find(b=>ty>=b.y&&ty<b.y+b.h&&
+        (hand>0?b.x-p.x:p.x-b.x-b.w)>=0&&(hand>0?b.x-p.x:p.x-b.x-b.w)<=reach);
+      if(edge){
+        impact.strike(hand>0?edge.x:edge.x+edge.w,ty,hand,'wall',power,back);
+        struck=true;
+      }
+    }
     if(p.y<=cell&&Math.abs(p.x-goalX)<cell){
       done=true;release();blades.clear();tone(525,985,.24);
     }
@@ -342,6 +364,7 @@ function createScanMaze(canvas,variant='classic'){
     }
     const close=Math.min(w/338,h/335),wide=Math.min(w,h)/(width+90);
     const scale=wide+(close-wide)*reveal;
+    if(impact.paused)alpha=1;
     const blend=(a,b)=>a+(b-a)*alpha;
     const px=blend(p.px,p.x),py=blend(p.py,p.y);
     const halfW=Math.min(width/2,w*.5/close),halfH=Math.min(height/2,h*.5/close);
@@ -401,6 +424,12 @@ function createScanMaze(canvas,variant='classic'){
     const elapsed=impulse?time-impulse.born:1;
     const pulse=elapsed<.16&&!reduce.matches?Math.sin(elapsed*Math.PI/.16):0;
     const stretch=impulse?.kind==='land'?-.10:impulse?.kind==='hit'?-.045:.065;
+    ctx.save();
+    const cut=impact.hit;
+    if(cut&&!reduce.matches&&cut.age<9){
+      const recoil=(cut.light?1.2:cut.power===1?3:2)*Math.sin(Math.PI*(cut.age+1)/10);
+      ctx.translate(px,py);ctx.transform(1,0,cut.side*recoil/34,1,0,0);ctx.translate(-px,-py);
+    }
     ctx.translate(px,py);ctx.scale(size,size);ctx.translate(-px,-py);
     ctx.save();
     ctx.translate(px,py);
@@ -415,6 +444,8 @@ function createScanMaze(canvas,variant='classic'){
       ctx.translate(px-p.x,py-p.y);
       blades.draw(ctx,time);
     }
+    ctx.restore();
+    impact.draw(ctx);
     ctx.restore();
     if(reveal>.98&&!done)minimap(w,h);
     if(done&&reveal<.4){
@@ -431,7 +462,7 @@ function createScanMaze(canvas,variant='classic'){
     arrival.restore();
   }
   return {act,reset,explorer,canRescue,get saved(){return saved},release,tick,draw,preview,drawArrival,get done(){return done},
-    status(){return {rescue:canRescue(),safe,exploration:explorer.status(),blades:blades.state(),variant,impacts,bounces,saved,visited:trail.size,x:p.x,y:p.y,vx:p.vx,vy:p.vy,ground:!!p.on,wall,lastWall,airJump,doubleJumps,wallJumps,branches:[...branches],done}}
+    status(){return {rescue:canRescue(),safe,exploration:explorer.status(),blades:blades.state(),impact:impact.state(),variant,impacts,bounces,saved,visited:trail.size,x:p.x,y:p.y,vx:p.vx,vy:p.vy,ground:!!p.on,wall,lastWall,airJump,doubleJumps,wallJumps,branches:[...branches],done}}
   };
 }
 
@@ -487,6 +518,9 @@ function makeScanBlades(p){
     drawCursorWeapon(g,{x:p.x,y:p.y,on:p.on,iai:p.iai,face:p.slash?side:p.face},1,time,
       {style:pose,progress:age/duration})
   }
-  return {press,step,draw,clear,get hand(){return p.slash?side:0},release(){held=queued=false;iaido.cancel(p)},
+  return {press,step,draw,clear,get started(){return age<=1/60+1e-6},get hand(){return p.slash?side:0},release(keepCut){
+      held=queued=false;
+      if(!keepCut||p.iai?.phase!=='cut')iaido.cancel(p);
+    },
     state:()=>({weapon:iaido.weapon,iai:p.iai,hand:p.slash?side:0,style:p.slash?p.slashStyle:null,queued})}
 }

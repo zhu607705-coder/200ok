@@ -52,11 +52,6 @@ const trackEdges=(()=>{
     const x=((W+120)*3+W*(.16+i*.30)-a.t*5-a.road*.026)%(W+120)-40;
     return {x,y:valley.Y(altitude),size:.59*s};
   }
-  function feishu(){
-    const bar=W<700?52:72,start=bar+(W<700?0:Math.min(250,W*.22));
-    const tx=start+(W<700?13:26);
-    return {bar,start,tx,bw:Math.min(348,W-tx-65),y:layout.shell+98};
-  }
   function lines(){
     const list=[],a=valley.data,k=valley.scale();
     const add=(id,x,y,w,carry=false)=>{
@@ -91,12 +86,7 @@ const trackEdges=(()=>{
       }
     }
     if(a.stage==='feishu'){
-      const f=feishu();
-      add('chat-title',f.start,layout.shell+58,W-f.start);
-      if(!layout.short){
-        add('chat',f.tx+46,f.y+9,f.bw);
-        add('plugin',f.tx+46,f.y+56,f.bw);
-      }
+      for(const edge of messenger.edges())add(...edge);
       add('weak',valley.X(396),valley.Y(54),304*valley.ux());
     }
     if(!['feishu','farewell','story','reconnect','defeat'].includes(a.stage)){
@@ -107,5 +97,5 @@ const trackEdges=(()=>{
     }
     return list;
   }
-  return {lines,diagnostic,drift,cable,meter,hud,feishu};
+  return {lines,diagnostic,drift,cable,meter,hud};
 })();

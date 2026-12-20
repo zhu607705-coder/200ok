@@ -812,57 +812,21 @@ const desertView=(()=>{
     c.restore();
   }
   function feishu(){
-    const top=layout.shell,{bar,start,tx,bw,y}=trackEdges.feishu(),side=start-bar;
-    box(0,top,W,H-top,0,WHITE);
-    box(0,top,bar,H-top,0,'#eff3fb');
-    brand(5,bar/2,top+32,25);
-    const labels=['消息','日历','云文档','会议'];
-    for(let j=0;j<labels.length;j++){
-      const y=top+85+j*57,col=j?'#4b5465':'#2468e8';
-      if(j===0)box(6,y-22,bar-12,50,9,'#d9e8ff');
-
-      at(bar/2,y-4,.85,()=>{
-        if(!j)path('M-11-8H11V6H0L-6 11V6H-11ZM-6-2H6',null,col);
-        if(j===1)path('M-10-8H10V10H-10ZM-5-11V-6M5-11V-6M-10-3H10',null,col);
-        if(j===2)path('M-8-11H4L9-6V11H-8ZM-3-3H4M-3 3H4',null,col);
-        if(j===3)path('M-11-6H4V6H-11ZM4-1L11-6V6L4 1Z',null,col);
-      });
-      label(labels[j],bar/2,y+14,11,col);
-    }
-    if(side){
-      box(bar,top,side,H-top,0,'#f8f9fb');
-      box(bar+15,top+15,side-30,30,6,'#e9edf2');
-      icon('search',bar+30,top+30,15);label('搜索',bar+45,top+30,13,MUTED,'left');
-      label('消息',bar+20,top+75,18,INK,'left',600);
-      ['离线守门人','飞输助手','收藏'].forEach((name,i)=>{
-        const y=top+126+65*i;
-        if(!i)box(bar+9,y-29,side-18,58,7,'#dfebff');
-        dot(bar+36,y,16,['#8a9fbc','#2a77ed','#f0ae36'][i]);
-        label(['R','F','★'][i],bar+36,y,14,WHITE,'center',600);
-        label(name,bar+61,y,14,INK,'left',500);
-      });
-    }
-    label('离线守门人',tx,top+30,17,INK,'left',600);
-    label('第 6 站 · 飞输',W-18,top+30,12,'#2963cb','right',500);
-    line(start,top+58,W,top+58,'#e1e6ed');
-    if(!layout.short){
-      dot(tx+18,y,18,'#eff3f8');
-      dinoSprite(tx+17,y+13,.31,1,'idle',a.t);
-      label('T-Rex',tx+46,y-8,13,MUTED,'left');
-      box(tx+46,y+9,bw,37,8,'#f1f4f8');
-      label('喂，下一次断网，还一起跑吗？',tx+58,y+27,14,INK,'left',400,sans,bw-21);
-      box(tx+46,y+56,bw,67,9,'#f1f7ff','#d5e4fa');
-      pixelGrid(heart,tx+67,y+79,3,'#ed4a57');
-      label('离线内核 · 已装备',tx+88,y+77,14,'#1c4ca4','left',600,sans,bw-52);
-      label('移速 +15%   弹跳 +15%   弱网免疫',tx+58,y+102,12,'#4c6180','left',400,sans,bw-20);
-    }
+    // The actual messages are under the transparent playfield.
+    c.clearRect(0,layout.shell,W,H-layout.shell);
+    if(!messenger.playing)return;
     const base=Y(0);
-    box(X(396),base-54*s,304*ux(),54*s,0,'#fff3de');
+    for(const [id,x,y,w] of messenger.edges()){
+      if(!id.startsWith('typing-'))continue;
+      const h=clamp(22*s,16,27);
+      box(x,y,w,h,h/2,'#e6f0ff','#91b9f8');
+      for(let i=-1;i<=1;i++)dot(x+w/2+i*h*.4,y+h*.5-Math.sin(a.t*6-i)*2,h*.105,'#447dd9');
+    }
+    box(0,base,W,H-base,0,'#eef5ffbb');
+    box(X(396),base-54*s,304*ux(),54*s,4,'#fff3deec');
     label('404  ·  免疫',X(491),base-30*s,11,'#935717','center',600,mono,155*ux());
     cactus(X(623),base,s*48,'#de8138');
-    box(X(693),Y(124),282*ux(),34*s,7,'#dceaff');
-    label('网络已恢复  ✓',X(834),Y(107),12,'#2459b9','center',500,sans,260*ux());
-    line(0,base,W,base,'#d6dfed');
+    line(0,base,W,base,'#afc5e9');
   }
   function hero(){
     const q=a.hero;
@@ -894,7 +858,7 @@ const desertView=(()=>{
     if(a.stage==='farewell'||a.stage==='story')return;
     const holding=a.charge!=null,ready=a.charge===1;
     const beam=valley.isBattle()||a.stage==='feishu';
-    if(holding){
+    if(holding&&a.stage!=='feishu'){
       const hx=clamp(X(q.x),80,W-80),hy=clamp(Y(q.h+124),layout.shell+28,ground()-31);
       const col=teal;
       const msg=ready?(beam?'松开发波':'松开重击'):(beam?'按住蓄力 · 松开发波':'轻按挥剑 · 按住重击');
@@ -917,7 +881,7 @@ const desertView=(()=>{
       }
     }
     if(q.on===null&&q.h>30&&!q.dive&&q.cast<=0&&q.recover<=0){
-      const targets=a.stage==='intro'?[{x:valley.flyCrossAt().x,h:valley.flyCrossAt().h+18}]
+      const targets=a.stage==='feishu'?[{x:623,h:48}]:a.stage==='intro'?[{x:valley.flyCrossAt().x,h:valley.flyCrossAt().h+18}]
         :a.stage==='cable'?[]
         :[...a.hazards.map(t=>({x:t.x,h:t.h+t.height})),...valley.cacti.map(([x,h])=>({x,h})),
           ...(a.stage==='wifi'?[0,1,2].filter(i=>!a.locks[i]).map(i=>{const pt=valley.lockAt(i);return {x:pt.x,h:pt.h+16};}):[])];
@@ -945,7 +909,6 @@ const desertView=(()=>{
       story:'轻按继续',run:'W/空格二段跳 · 空中左键/J 从上往下斩反冲滞空 · S 地面下蹲/空中下劈 · K 自动剑波',
       rage:'空中左键/J 从上往下连斩滞空 · S 地面下蹲躲低鸟/空中下劈踩头 · 留意霸体',
       defeat:'轻按重试',farewell:a.pat>=1?'跳起敲响 ↻ 重新加载':'',
-      feishu:'移动穿过 404 区域，试试下劈弹跳和蓄力剑波'
     }[a.stage]||'';
     if(valley.touchMode()){
       networkControls.stick.draw(c,night);
@@ -1034,8 +997,15 @@ const desertView=(()=>{
       }
     }
     c.globalAlpha=1;
-    bladeFx.draw(c);
+    bladeFx.draw(c,night);
     c.restore();
+    if(a.stage==='feishu'){
+      if(messenger.playing){
+        hero();messenger.drawHit(c,1.5*s);
+        if(valley.touchMode())networkControls.stick.draw(c,false);
+      }
+      return;
+    }
     hero();
     if(a.stage==='reconnect')flood();
     else footer();

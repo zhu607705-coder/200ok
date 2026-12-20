@@ -11,6 +11,7 @@ function createBladeFx(overlay=null){
   // The original palette is for a night sky. Preserve separate hot cores and
   // dark strokes against white without recolouring the rest of the page.
   const ink={
+    '#401529':'#401529','#f51a32':'#f51a32','#f09915':'#f09915',
     '#528aa7':'#063d66','#72d7ee':'#008bb8','#c6eef5':'#05529c',
     '#fffefa':'#005b7b','#ffe6ab':'#ee6c27','#e5412b':'#b3310f',
     '#ff9e38':'#ed6d18','#ffeeb2':'#b3450c','#7ad5ff':'#0078b7',
@@ -18,12 +19,19 @@ function createBladeFx(overlay=null){
     '#fffade':'#ae3200','#ffba7b':'#e76300','#ff7649':'#db4a21','#e16850':'#91360a',
     '#e3f1fc':'#284f70','#90b7cf':'#2684ae','#779cb9':'#344b5c','#a8d4db':'#137e91'
   };
+  // Canvas filters composite each glyph separately. Resolve the night colours once.
+  const nightInk=Object.create(null);
+  for(const [source,hex] of Object.entries(ink)){
+    nightInk[source]='#'+(0xffffff-parseInt(hex.slice(1),16)).toString(16).padStart(6,'0');
+  }
+  let palette=ink;
   function font(g,n){
     g.font='bold '+Math.max(7,n)+'px Menlo,Consolas,monospace';
     g.textAlign='center';g.textBaseline='middle';
   }
   function label(g,str,x,y,color){
-    g.fillStyle=ink[color]||color;
+    if(str===' ')return;
+    g.fillStyle=palette[color]||color;
     g.fillText(str,x,y);
   }
   /* @import-wave */
@@ -164,10 +172,14 @@ function createBladeFx(overlay=null){
     if(!windingUp)full=false;
     else if(power()===1)chargePeak();
   }
-  function draw(g){
+  function draw(g,night=false){
     g.save();
-    g.scale(scale(),scale());
+    palette=night?nightInk:ink;
+    const z=scale();
+    g.scale(z,z);
     drawTraces(g,1);drawFx(g);
+    // Only the occasional solid impact shapes still need inversion.
+    if(night&&(impacts.length||arcs.some(a=>a.kind==='clash')))g.filter='invert(1)';
     drawImpacts(g);
     for(const a of arcs)if(a.kind==='clash'){
       drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:'#088fac'});
