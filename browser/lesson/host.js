@@ -57,7 +57,11 @@ const lessonRun=(()=>{
    }
    preview();
  });
- return {start,preview,pests,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
+ function sharedStory(){
+   const story=mainFeedStories[0];
+   return {title:story.title,source:story.source,cover:embeddedReports[story.photo]||story.photo};
+ }
+ return {start,sharedStory,preview,pests,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
 })();
 function restoreHostCanvas(){resize();draw()}
 function hostSound(){enableAudio();return audio}

@@ -9,7 +9,7 @@ async function run(browser,width,height){
   const page=await browser.newPage({viewport:{width,height},offline:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url);
+  await page.goto(url+'#google');
   const step=n=>page.evaluate(frames=>{
     advanceTime(frames*1000/60);
     return JSON.parse(render_game_to_text());
@@ -83,6 +83,16 @@ async function run(browser,width,height){
     if(id===1&&process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,'contact-'+width+'.png')});
   }
   assert(s.searchReached,'search unreachable at '+width+'x'+height);
+  await k.press('e');
+  s=await step(160);
+  assert.equal(s.page,'search-results');
+  assert.equal(s.source,false);
+  s=await step(245);
+  assert.equal(s.source,true);
+  await page.locator('.sr-cite').click();
+  await step(78);
+  s=await step(48);
+  assert.equal(s.feed?.platforms.length,13);
   assert.deepEqual(errors,[]);await page.close();
   console.log(width,height,'solid sides, underside, landing and search OK');
 }

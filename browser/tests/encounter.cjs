@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 
-const url = pathToFileURL(path.resolve(__dirname, '../../prologue.html')).href;
+const url = pathToFileURL(path.resolve(__dirname, '../../prologue.html')).href+'#google';
 async function test(browser, width, height) {
   const page = await browser.newPage({viewport:{width,height},hasTouch:width<1000});
   const errors=[];

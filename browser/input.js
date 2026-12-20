@@ -27,34 +27,6 @@ function tone(start,end,seconds,delay=0){
 const HARD=.67, HOLD=.30;
 const actions={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'up',ArrowUp:'up',Space:'jump',KeyS:'dive',ArrowDown:'dive'};
 let keyCharging=null;
-function openedTabRects(){
-  if(typeof openedLevels==='undefined')return [];
-  const allow=['toutiao','dongchedi','doubao','douyin'];
-  const opened=openedLevels.list().filter(k=>allow.includes(k));
-  if(!opened.length)return [];
-  const {short,narrow}=layout;
-  const th=short?28:narrow?36:41, ty=short?3:6, h=th-ty;
-  const ctrl=narrow?32:46, start=narrow?36:45;
-  const mainW=Math.max(74,Math.min(240,W-start-ctrl*3-78));
-  const labels={toutiao:'今日头疼',dongchedi:'懂车王',doubao:'豆姐',douyin:'抖音'};
-  const colorsMap={toutiao:'#ef3b42',dongchedi:'#ffc929',doubao:'#2563eb',douyin:'#161823'};
-  let x=start+mainW+44;
-  const tabW=narrow?76:104;
-  return opened.map(key=>{
-    const rect={key,label:labels[key]||key,color:colorsMap[key]||'#2563eb',x,y:ty,w:tabW,h};
-    x+=tabW+6;
-    return rect;
-  }).filter(r=>r.x+r.w<W-ctrl*3-26);
-}
-function openedTabAt(x,y){
-  if(tabFrame.off())return null;
-  return openedTabRects().find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)||null;
-}
-function openUnlockedTab(key){
-  if(!openedLevels.has(key))return;
-  const map={toutiao:1,dongchedi:2,doubao:3,douyin:4};
-  if(map[key]){newsLevel.hideSearch();routePlay.start(map[key]);return;}
-}
 window.addEventListener('keydown',e=>{
   if(siteUI.active||lessonRun.active||routePlay.active||valley.active)return;
   if(e.altKey||e.metaKey||e.ctrlKey)return;
@@ -144,8 +116,6 @@ canvas.addEventListener('pointerdown',e=>{
   e.preventDefault();
   const nav=navAt(e.offsetX,e.offsetY);
   if(nav>=0&&e.button===0){navigate(nav);return;}
-  const tab=openedTabAt(e.offsetX,e.offsetY);
-  if(tab&&e.button===0){openUnlockedTab(tab.key);return;}
   if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
 
   if(e.button===2 || (e.button===0&&e.ctrlKey)){
@@ -199,7 +169,7 @@ canvas.addEventListener('pointermove',e=>{
   if(!f){
     const i=navAt(x,y);
     hover=i===2||i===0&&past.length||i===1&&future.length?i:null;
-    const interactive=hover!==null||openedTabAt(x,y)||canCast()&&hit(x,y)!==null||dinoHit(x,y,4);
+    const interactive=hover!==null||canCast()&&hit(x,y)!==null||dinoHit(x,y,4);
     browserPointer.set(canvas,interactive?'link':'arrow');
     if((canCast()||inBattle())&&e.pointerType==='mouse')pointAt(x,y);
     return;
@@ -249,13 +219,15 @@ window.addEventListener('blur',releaseAll);
 document.addEventListener('visibilitychange',releaseAll);
 window.addEventListener('resize',()=>{
   releaseAll();
+  if(searchResults.active){resize();searchResults.resize();return;}
   if(lessonRun.active)return;
   if(routePlay.active){layout=measurePage();routePlay.resizeHud();routePlay.render();return;}
   if(valley.active){layout=measurePage();valley.sync();tabCursor.init();}
   else resize();
+  if(desktopEscape.active){desktopEscape.resizeActor();desktopEscape.update(0);return;}
   draw();
 });
-window.render_game_to_text=()=>lessonRun.active?lessonRun.text():JSON.stringify(routePlay.active?routePlay.info():valley.active?valley.info():{
+window.render_game_to_text=()=>searchResults.active?JSON.stringify(searchResults.info()):desktopEscape.active?JSON.stringify(desktopEscape.info()):lessonRun.active?lessonRun.text():JSON.stringify(routePlay.active?routePlay.info():valley.active?valley.info():{
   news:newsLevel.info(),page:siteUI.active||'google-new-tab',mode:siteUI.active?'site':boss?'boss':'new-tab',effects:bladeFx.state(),sword:bladePose(),character:'cursor-v13',pose:tabCursor.pose(),boss:boss?{...boss,fx:boss.fx.length,trail:boss.trail.length}:null,searchReached,entered,remote:!siteUI.active&&canCast(),undoStack,charging:charging!==null,coords:'CSS px from top left, x right, y down, player at feet, icons at center',
   navigation:{back:past.length,forward:future.length},viewport:[W,H],cell:dropRadius()*2,player,waves,shortcuts:tiles.map(t=>({...t,name:t.name??elementNames[t.id]})),
   surfaces:surfaces(),radius:dropRadius(),playerHalfWidth:bodyHalf()
@@ -263,13 +235,16 @@ window.render_game_to_text=()=>lessonRun.active?lessonRun.text():JSON.stringify(
 
 let last=0, carry=0, manual=false;
 function simulate(elapsed) {
+  if(searchResults.active){searchResults.update(elapsed);return;}
+  updateRelay();
+  if(desktopEscape.active){desktopEscape.update(elapsed);return;}
   if(lessonRun.active){lessonRun.simulate(elapsed*1000);return;}
   if(routePlay.active){routePlay.update(elapsed);return;}
   if(siteUI.active)return;
   carry+=elapsed;
   while(carry>=dt-1e-10) {
     if(valley.active)valley.step();else tick();
-    if(lessonRun.active){carry=0;return;}
+    if(searchResults.active||lessonRun.active){carry=0;return;}
     carry-=dt;
     if(!valley.active&&siteBridge.afterTick()){carry=0;break;}
   }
@@ -289,4 +264,6 @@ lessonRun.preview();
 siteBridge.preview();
 networkControls.route();
 routePlay.preview();
+desktopEscape.enter();
+if(location.hash==="#results")searchResults.open();
 requestAnimationFrame(frame);

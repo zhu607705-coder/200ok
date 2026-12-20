@@ -527,17 +527,16 @@ const newsLevel=(()=>{
     btn.classList.toggle('ready',ready);
     btn.classList.toggle('too-far',!ready);
     const sub=btn.querySelector('small');
-    if(sub)sub.textContent=ready?'按 E / F 或点击进入':'跳回搜索栏后打开';
+    if(sub)sub.textContent=ready?'点击搜索':'跳回搜索栏后打开';
   }
   function tryFollowSearchLink(){
     if(!previewBypass&&!isNearSearchLink()){
-      showGuideToast('距离太远！请先跳到搜索栏附近再按 E / F 或点击进入', 2.2);
+      showGuideToast('距离太远！请先跳到搜索栏附近再点击搜索', 2.2);
       tone(220,160,.09);
       const btn=suggestion?.querySelector('.story-search-link');
       if(btn){btn.classList.remove('nudge-far');void btn.offsetWidth;btn.classList.add('nudge-far');}
       return;
     }
-    if(typeof openedLevels!=='undefined')openedLevels.unlock('toutiao');
     followLink();
   }
   function showSearch(fromHash=false){
@@ -545,20 +544,16 @@ const newsLevel=(()=>{
     if(!fromHash&&!searchReached)return;
     previewBypass=Boolean(fromHash);
     askOpen=true;suggestion=document.createElement('div');suggestion.className='story-search-menu';
-    suggestion.innerHTML=`<button class="story-search-link"><b>↗</b><span>今日头疼　touteng.example</span><small>按 E / F 或点击进入</small></button>
-      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>怎么退出卡死的浏览器？</div>
-      <div class="story-locked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>dongchewang.example / doujie.example / douyin.com …（未解锁）</div>`;
+    suggestion.innerHTML='<button class="story-search-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg><span>被困在浏览器里怎么办</span><small></small></button>';
     Object.assign(suggestion.style,{width:(layout.width-2)+'px',left:((W-layout.width)/2)+'px',top:(layout.searchTop+layout.searchHeight-2)+'px'});
     suggestion.querySelector('button').onclick=e=>{e.preventDefault();e.stopPropagation();tryFollowSearchLink();};
-    suggestion.children[1].onclick=()=>{suggestion.children[1].textContent='别试了，Alt+F4 已经被 404 吃掉了！';};
+
     document.body.append(suggestion);
     syncSearchLinkState();
   }
   function followLink(){
-    if(typeof openedLevels!=='undefined')openedLevels.unlock('toutiao');
     hideSearch();
-    if(location.hash==='#search'){lessonRun.start(true);return;}
-    if(!routePlay.active)lessonRun.start(true,'main');
+    if(!routePlay.active)searchResults.open();
   }
   function enter(){
     if(siteUI.active)return;
