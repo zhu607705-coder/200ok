@@ -285,7 +285,9 @@ siteUI.register(
       messages.hidden = !task;
       $('.db-work header strong').textContent = task?.title || '';
       messages.replaceChildren();
-      if (task && !task.clip) {
+      if (task?.conversation) {
+        messages.append(task.conversation);
+      } else if (task && !task.clip) {
         for (const note of task.notes) {
           const bubble = document.createElement('p');
           bubble.textContent = note;
@@ -525,8 +527,9 @@ siteUI.register(
       const title = (skill ? text.replace(skill[1], '').trim() || skill[0] : text)
         .split('\n')[0]
         .slice(0, 30);
-      const task = current || { title, notes: [], body: '' };
-      if (current && recent.includes(current)) recent.splice(recent.indexOf(current), 1);
+      // Story conversations stay intact when the player starts a writing task.
+      const task = current && !current.conversation ? current : { title, notes: [], body: '' };
+      if (recent.includes(task)) recent.splice(recent.indexOf(task), 1);
       recent.unshift(task);
       task.notes.push(note);
       task.local = true;
@@ -560,6 +563,22 @@ siteUI.register(
     showRecent();
     return {
       newsChat,
+      openConversation(title, conversation) {
+        const previous = current, query = find.value, wasHidden = find.hidden;
+        const task = { title, conversation, notes: [], body: '' };
+        recent.unshift(task);
+        find.value = '';
+        find.hidden = true;
+        selectTask(task);
+        return () => {
+          const index = recent.indexOf(task);
+          if (index >= 0) recent.splice(index, 1);
+          find.value = query;
+          find.hidden = wasHidden;
+          selectTask(previous);
+          drafts.delete(task);
+        };
+      },
       visible(on) {
         menu.hidden = true;
         if (on) resizeInput();

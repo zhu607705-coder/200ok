@@ -74,7 +74,8 @@ function showCouponSelection(hud,{model},ask){
 }
 
 function createCouponDesk(hud,model,next){
-  const {port,page,restore}=siteUI.borrowWorkbench(true);
+  const {port,page,openConversation,restore}=siteUI.borrowWorkbench(true);
+  port.classList.add('coupon-guest');
   const get=sel=>page.querySelector(sel);
   const form=get('.db-compose'),input=form.querySelector('textarea');
   const hero=get('.db-hero'),messages=get('.db-messages'),title=get('.db-work header strong');
@@ -98,11 +99,13 @@ function createCouponDesk(hud,model,next){
       <span>正在思考</span><i></i><i></i><i></i>
     </div>
     <button type="button" data-resume hidden>登录后继续回答</button>
-    <article class="coupon-reply" hidden>
-      <canvas class="coupon-arrival" width="78" height="84" aria-label="角色恢复原来的大小"></canvas>
-      <span class="coupon-tag">游戏内登录成功</span>
-      <div></div>
-      <button type="button" data-next>继续浏览 →</button>
+    <article class="db-reply coupon-reply" hidden>
+      <img src="${avatar}" width="32" height="32" alt="豆包">
+      <div>
+        <canvas class="coupon-arrival" width="78" height="84" aria-label="角色恢复原来的大小"></canvas>
+        <div class="coupon-answer" aria-live="polite"></div>
+        <button type="button" data-next>继续浏览 →</button>
+      </div>
     </article>`;
   conversation.firstElementChild.textContent=model;
   messages.append(conversation);
@@ -153,7 +156,16 @@ function createCouponDesk(hud,model,next){
   const question=conversation.querySelector('.coupon-sent'),reply=conversation.querySelector('.coupon-reply');
   const auth=$('.coupon-auth'),login=$('.coupon-modal'),mazePanel=$('.coupon-maze');
 
-  reply.querySelector('div').textContent='我看到了你选中的 '+model+'。我可以帮你查这款车的优惠活动。';
+  const answer=reply.querySelector('.coupon-answer');
+  const response='你刚才试驾的是'+model+'。我手里没有这款车的优惠券，没法直接发给你。\n\n要不问问试驾门店：「这款车现在有什么优惠？能和置换补贴一起用吗？」让他们把条件和落地价一起写清楚，比较起来更方便。';
+  let closeConversation=null;
+  function endGuest(){
+    events.abort();conversation.remove();guestHistory.replaceWith(history);
+    port.classList.remove('coupon-guest','coupon-side-collapsed');
+    input.value=saved.draft;input.placeholder=saved.placeholder;form.inert=saved.inert;
+    input.setSelectionRange(...saved.selection);input.scrollTop=saved.inputScroll;
+    title.textContent=saved.title;hero.hidden=saved.hero;messages.hidden=saved.messages;form.hidden=saved.form;
+  }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let phase='loading',elapsed=0,maze=createScanMaze($('.coupon-field'));
   let checkpoint=false,reveal=0,scanEdges=null;
@@ -237,8 +249,11 @@ function createCouponDesk(hud,model,next){
       reveal=reduced?0:1-zoom*zoom*(3-2*zoom);
       if(u===1){
         mazePanel.hidden=true;port.inert=false;resume.hidden=true;reply.hidden=false;go('done');
+        endGuest();
+        closeConversation=openConversation(model+' 优惠咨询',conversation);
         maze.drawArrival(reply.querySelector('.coupon-arrival'));
-        reply.querySelector('button').focus();
+        answer.textContent=response;
+        messages.scrollTop=0;
       }
     }
   }
@@ -251,10 +266,9 @@ function createCouponDesk(hud,model,next){
     release(){maze.release()},
     status(){return {phase,model,question:question.textContent||null,reveal,maze:maze.status()}},
     destroy(){
-      events.abort();maze.release();sheet.remove();conversation.remove();guestHistory.replaceWith(history);
-      input.value=saved.draft;input.placeholder=saved.placeholder;form.inert=saved.inert;
-      input.setSelectionRange(...saved.selection);input.scrollTop=saved.inputScroll;
-      title.textContent=saved.title;hero.hidden=saved.hero;messages.hidden=saved.messages;form.hidden=saved.form;
+      maze.release();sheet.remove();
+      if(closeConversation)closeConversation();
+      else endGuest();
       restore();
     }
   };

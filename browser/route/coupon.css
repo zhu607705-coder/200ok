@@ -68,18 +68,18 @@
 .coupon-work-port {position:absolute;inset:88px 0 0;container:site / size}
 .coupon-work-port .site-page.doubao {position:relative;width:100%;height:100%}
 .coupon-work-port.coupon-side-collapsed .db-side {display:none}
-.coupon-work-port .db-skills,
-.coupon-work-port .db-hero .db-followups,
-.coupon-work-port .db-file,
-.coupon-work-port .db-case-entry,
-.coupon-work-port .db-compose [data-tool],
-.coupon-work-port .db-compose [data-action=attach],
-.coupon-work-port .db-messages>:not(.coupon-conversation) {display:none!important}
-.coupon-work-port .db-tools .db-send {margin-left:auto}
+.coupon-work-port.coupon-guest .db-skills,
+.coupon-work-port.coupon-guest .db-hero .db-followups,
+.coupon-work-port.coupon-guest .db-file,
+.coupon-work-port.coupon-guest .db-case-entry,
+.coupon-work-port.coupon-guest .db-compose [data-tool],
+.coupon-work-port.coupon-guest .db-compose [data-action=attach],
+.coupon-work-port.coupon-guest .db-messages>:not(.coupon-conversation) {display:none!important}
+.coupon-work-port.coupon-guest .db-tools .db-send {margin-left:auto}
 .coupon-thread-quote {width:max-content;max-width:100%;padding:5px 10px;border-radius:7px;background:#f0f2fe;color:#38416f;font-size:13px;overflow-wrap:anywhere}
 .coupon-thread-quote {margin-left:auto}
-.coupon-reply {padding:18px;border-top:1px solid #e4e5ee;font-size:16px}
-.coupon-arrival {float:left;margin:0 16px 5px 0;transform-origin:50% 90%;animation:coupon-arrival .38s ease-out}
+.coupon-answer {white-space:pre-line;line-height:1.8;padding:3px 0 10px;overflow-wrap:anywhere}
+.coupon-arrival {width:78px;height:84px;float:right;margin:0 0 5px 8px;transform-origin:50% 90%;animation:coupon-arrival .38s ease-out}
 @keyframes coupon-arrival {from {transform:scale(.36)} to {transform:scale(1)}}
 .coupon-reply button {color:#5059ac;font-weight:700;padding:8px 0}
 .coupon-auth {

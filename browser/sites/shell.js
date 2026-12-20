@@ -340,7 +340,7 @@ const siteUI = (() => {
       root.hidden=false;
       page.hidden=false;
       root.append(port);port.append(page);
-      return {port,page,ico,restore(){
+      return {port,page,ico,openConversation:pages.doubao.view.openConversation,restore(){
         parent.append(page);page.hidden=hidden;port.remove();
         root.classList.remove(mode);root.hidden=true;
         for(const [el,y,x] of scrolls){el.scrollTop=y;el.scrollLeft=x}

@@ -3212,18 +3212,18 @@ body>canvas.echo-ink{position:fixed;inset:0;z-index:9;pointer-events:none}
 .coupon-work-port {position:absolute;inset:88px 0 0;container:site / size}
 .coupon-work-port .site-page.doubao {position:relative;width:100%;height:100%}
 .coupon-work-port.coupon-side-collapsed .db-side {display:none}
-.coupon-work-port .db-skills,
-.coupon-work-port .db-hero .db-followups,
-.coupon-work-port .db-file,
-.coupon-work-port .db-case-entry,
-.coupon-work-port .db-compose [data-tool],
-.coupon-work-port .db-compose [data-action=attach],
-.coupon-work-port .db-messages>:not(.coupon-conversation) {display:none!important}
-.coupon-work-port .db-tools .db-send {margin-left:auto}
+.coupon-work-port.coupon-guest .db-skills,
+.coupon-work-port.coupon-guest .db-hero .db-followups,
+.coupon-work-port.coupon-guest .db-file,
+.coupon-work-port.coupon-guest .db-case-entry,
+.coupon-work-port.coupon-guest .db-compose [data-tool],
+.coupon-work-port.coupon-guest .db-compose [data-action=attach],
+.coupon-work-port.coupon-guest .db-messages>:not(.coupon-conversation) {display:none!important}
+.coupon-work-port.coupon-guest .db-tools .db-send {margin-left:auto}
 .coupon-thread-quote {width:max-content;max-width:100%;padding:5px 10px;border-radius:7px;background:#f0f2fe;color:#38416f;font-size:13px;overflow-wrap:anywhere}
 .coupon-thread-quote {margin-left:auto}
-.coupon-reply {padding:18px;border-top:1px solid #e4e5ee;font-size:16px}
-.coupon-arrival {float:left;margin:0 16px 5px 0;transform-origin:50% 90%;animation:coupon-arrival .38s ease-out}
+.coupon-answer {white-space:pre-line;line-height:1.8;padding:3px 0 10px;overflow-wrap:anywhere}
+.coupon-arrival {width:78px;height:84px;float:right;margin:0 0 5px 8px;transform-origin:50% 90%;animation:coupon-arrival .38s ease-out}
 @keyframes coupon-arrival {from {transform:scale(.36)} to {transform:scale(1)}}
 .coupon-reply button {color:#5059ac;font-weight:700;padding:8px 0}
 .coupon-auth {
@@ -7772,7 +7772,7 @@ const siteUI = (() => {
       root.hidden=false;
       page.hidden=false;
       root.append(port);port.append(page);
-      return {port,page,ico,restore(){
+      return {port,page,ico,openConversation:pages.doubao.view.openConversation,restore(){
         parent.append(page);page.hidden=hidden;port.remove();
         root.classList.remove(mode);root.hidden=true;
         for(const [el,y,x] of scrolls){el.scrollTop=y;el.scrollLeft=x}
@@ -8352,7 +8352,9 @@ siteUI.register(
       messages.hidden = !task;
       $('.db-work header strong').textContent = task?.title || '';
       messages.replaceChildren();
-      if (task && !task.clip) {
+      if (task?.conversation) {
+        messages.append(task.conversation);
+      } else if (task && !task.clip) {
         for (const note of task.notes) {
           const bubble = document.createElement('p');
           bubble.textContent = note;
@@ -8592,8 +8594,9 @@ siteUI.register(
       const title = (skill ? text.replace(skill[1], '').trim() || skill[0] : text)
         .split('\n')[0]
         .slice(0, 30);
-      const task = current || { title, notes: [], body: '' };
-      if (current && recent.includes(current)) recent.splice(recent.indexOf(current), 1);
+      // Story conversations stay intact when the player starts a writing task.
+      const task = current && !current.conversation ? current : { title, notes: [], body: '' };
+      if (recent.includes(task)) recent.splice(recent.indexOf(task), 1);
       recent.unshift(task);
       task.notes.push(note);
       task.local = true;
@@ -8627,6 +8630,22 @@ siteUI.register(
     showRecent();
     return {
       newsChat,
+      openConversation(title, conversation) {
+        const previous = current, query = find.value, wasHidden = find.hidden;
+        const task = { title, conversation, notes: [], body: '' };
+        recent.unshift(task);
+        find.value = '';
+        find.hidden = true;
+        selectTask(task);
+        return () => {
+          const index = recent.indexOf(task);
+          if (index >= 0) recent.splice(index, 1);
+          find.value = query;
+          find.hidden = wasHidden;
+          selectTask(previous);
+          drafts.delete(task);
+        };
+      },
       visible(on) {
         menu.hidden = true;
         if (on) resizeInput();
@@ -12809,7 +12828,8 @@ function showCouponSelection(hud,{model},ask){
 }
 
 function createCouponDesk(hud,model,next){
-  const {port,page,restore}=siteUI.borrowWorkbench(true);
+  const {port,page,openConversation,restore}=siteUI.borrowWorkbench(true);
+  port.classList.add('coupon-guest');
   const get=sel=>page.querySelector(sel);
   const form=get('.db-compose'),input=form.querySelector('textarea');
   const hero=get('.db-hero'),messages=get('.db-messages'),title=get('.db-work header strong');
@@ -12833,11 +12853,13 @@ function createCouponDesk(hud,model,next){
       <span>正在思考</span><i></i><i></i><i></i>
     </div>
     <button type="button" data-resume hidden>登录后继续回答</button>
-    <article class="coupon-reply" hidden>
-      <canvas class="coupon-arrival" width="78" height="84" aria-label="角色恢复原来的大小"></canvas>
-      <span class="coupon-tag">游戏内登录成功</span>
-      <div></div>
-      <button type="button" data-next>继续浏览 →</button>
+    <article class="db-reply coupon-reply" hidden>
+      <img src="${avatar}" width="32" height="32" alt="豆包">
+      <div>
+        <canvas class="coupon-arrival" width="78" height="84" aria-label="角色恢复原来的大小"></canvas>
+        <div class="coupon-answer" aria-live="polite"></div>
+        <button type="button" data-next>继续浏览 →</button>
+      </div>
     </article>`;
   conversation.firstElementChild.textContent=model;
   messages.append(conversation);
@@ -12888,7 +12910,16 @@ function createCouponDesk(hud,model,next){
   const question=conversation.querySelector('.coupon-sent'),reply=conversation.querySelector('.coupon-reply');
   const auth=$('.coupon-auth'),login=$('.coupon-modal'),mazePanel=$('.coupon-maze');
 
-  reply.querySelector('div').textContent='我看到了你选中的 '+model+'。我可以帮你查这款车的优惠活动。';
+  const answer=reply.querySelector('.coupon-answer');
+  const response='你刚才试驾的是'+model+'。我手里没有这款车的优惠券，没法直接发给你。\n\n要不问问试驾门店：「这款车现在有什么优惠？能和置换补贴一起用吗？」让他们把条件和落地价一起写清楚，比较起来更方便。';
+  let closeConversation=null;
+  function endGuest(){
+    events.abort();conversation.remove();guestHistory.replaceWith(history);
+    port.classList.remove('coupon-guest','coupon-side-collapsed');
+    input.value=saved.draft;input.placeholder=saved.placeholder;form.inert=saved.inert;
+    input.setSelectionRange(...saved.selection);input.scrollTop=saved.inputScroll;
+    title.textContent=saved.title;hero.hidden=saved.hero;messages.hidden=saved.messages;form.hidden=saved.form;
+  }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let phase='loading',elapsed=0,maze=createScanMaze($('.coupon-field'));
   let checkpoint=false,reveal=0,scanEdges=null;
@@ -12972,8 +13003,11 @@ function createCouponDesk(hud,model,next){
       reveal=reduced?0:1-zoom*zoom*(3-2*zoom);
       if(u===1){
         mazePanel.hidden=true;port.inert=false;resume.hidden=true;reply.hidden=false;go('done');
+        endGuest();
+        closeConversation=openConversation(model+' 优惠咨询',conversation);
         maze.drawArrival(reply.querySelector('.coupon-arrival'));
-        reply.querySelector('button').focus();
+        answer.textContent=response;
+        messages.scrollTop=0;
       }
     }
   }
@@ -12986,10 +13020,9 @@ function createCouponDesk(hud,model,next){
     release(){maze.release()},
     status(){return {phase,model,question:question.textContent||null,reveal,maze:maze.status()}},
     destroy(){
-      events.abort();maze.release();sheet.remove();conversation.remove();guestHistory.replaceWith(history);
-      input.value=saved.draft;input.placeholder=saved.placeholder;form.inert=saved.inert;
-      input.setSelectionRange(...saved.selection);input.scrollTop=saved.inputScroll;
-      title.textContent=saved.title;hero.hidden=saved.hero;messages.hidden=saved.messages;form.hidden=saved.form;
+      maze.release();sheet.remove();
+      if(closeConversation)closeConversation();
+      else endGuest();
       restore();
     }
   };

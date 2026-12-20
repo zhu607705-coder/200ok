@@ -112,7 +112,20 @@ async function finishCoupon(p,side='left',expectedModel='小米 SU7 后驱版'){
  assert(m.done&&m.doubleJumps&&m.wallJumps&&m.branches.includes(side));
  await steer('');
  assert.equal((await state(85)).coupon.phase,'done');
- assert(await p.getByText('游戏内登录成功').isVisible());
+ const answer=desk.locator('.coupon-answer');
+ assert((await answer.innerText()).includes(expectedModel));
+ assert(await desk.locator('[data-next]').evaluate(b=>{
+  const panel=b.closest('.db-messages').getBoundingClientRect();
+  const rect=b.getBoundingClientRect();
+  return rect.bottom<=panel.bottom&&rect.top>=panel.top;
+ }));
+ assert(await desk.locator('.db-compose [data-tool=model]').isVisible());
+ assert(await desk.locator('.db-recent button').count()>1);
+ if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'coupon-restored.png')});
+ await desk.locator('.db-work [data-action=new]').click();
+ assert(await desk.locator('.db-hero').isVisible());
+ await desk.locator('.db-recent').getByText(expectedModel+' 优惠咨询',{exact:true}).click();
+ assert(await answer.isVisible());
  assert.deepEqual(errors,[]);
 }
 module.exports=finishCoupon;
