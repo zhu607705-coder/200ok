@@ -2152,7 +2152,9 @@ const shots=(()=>{
  }
  function begin(e,touch){
   if(!allowed())return;
-  pointer={id:e.pointerId,x:e.offsetX,y:e.offsetY,pending:touch&&!firm(e),startPressure:e.pressure,age:0};
+  // Remember the direction when the second finger touches the screen. A
+  // short tap may finish after the player has already lifted the stick.
+  pointer={id:e.pointerId,x:e.offsetX,y:e.offsetY,pending:touch&&!firm(e),up:thumb.raised,startPressure:e.pressure,age:0};
   canvas.setPointerCapture(e.pointerId);
   if(!pointer.pending)shoot()
  }
@@ -2165,10 +2167,10 @@ const shots=(()=>{
  }
  function end(e){
   if(pointer?.id!==e.pointerId)return;
-  const tap=pointer.pending&&e.type==='pointerup';
+  const tap=pointer.pending&&e.type==='pointerup',up=pointer.up;
   stop(e.type==='pointerup');
   if(tap){
-   action('hit',Math.abs(e.offsetX-player.x)>6?Math.sign(e.offsetX-player.x):player.face)
+   action('hit',Math.abs(e.offsetX-player.x)>6?Math.sign(e.offsetX-player.x):player.face,up)
   }
  }
  function impact(w,x,y,r){
@@ -3548,7 +3550,7 @@ function confirmLink(skip=false){
  clearInput();level.tipTime=0;setStage('reflow');
  clickSound();clickSound(.112);dispatch('link-enter',{url:goURL});
 }
-function action(key,aimFace){
+function action(key,aimFace,aimUp=false){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
  if(L.finished){retryOrRead();return}
@@ -3564,7 +3566,7 @@ function action(key,aimFace){
  }
  if(key==='hit'||key==='pogo'){
   const down=key==='pogo'||held('down');
-  const up=(held('up')||thumb.raised)&&!down;
+  const up=(held('up')||thumb.raised||aimUp)&&!down;
   const face=aimFace||Number(held('right'))-Number(held('left'))||p.face;
   if(!down&&p.swing>0){
    if(L.feed?.event?.retry&&p.on==='card16'){queued=null;p.swing=0}

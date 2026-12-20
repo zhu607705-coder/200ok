@@ -42,6 +42,14 @@ const file=n=>pathToFileURL(path.resolve(__dirname,'../../'+n+'.html')).href;
  assert.equal(await p.evaluate(()=>shots.state().flying),1);
  await p.evaluate(()=>advanceTime(1300));await p.touchscreen.tap(280,355);
  assert.ok(await p.evaluate(()=>player.swing>0));assert.equal(await p.evaluate(()=>shots.state().flying),0);
- assert.deepEqual(errors,[]);console.log('Touch pressure, hold and tap OK')
+ await p.evaluate(()=>advanceTime(600));
+ const stick={id:1,x:54,y:756,force:.4},blade={id:2,x:290,y:350,force:.4};
+ const send=(type,...touchPoints)=>api.send('Input.dispatchTouchEvent',{type,touchPoints});
+ await send('touchStart',stick);await p.evaluate(()=>advanceTime(140));
+ await send('touchStart',stick,blade);await p.evaluate(()=>advanceTime(32));
+ await send('touchEnd');await p.evaluate(()=>advanceTime(52));
+ const launch=await p.evaluate(()=>JSON.parse(render_game_to_text()));
+ assert.equal(launch.clip.pose,'vault');assert(launch.player.vy<0);
+ assert.deepEqual(errors,[]);console.log('Touch pressure, hold, tap and airborne rising strike OK')
  }finally{await b.close()}
 })()

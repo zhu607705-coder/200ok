@@ -5,6 +5,7 @@
 function createDriveOutro(g,hud,actions,demo=false){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const {paint}=g.status();
+  const avatar=new Image();avatar.src=siteUI.asset('work.png');
   const end=4.52,revealEnd=5.36,land=1.46,tau=2*Math.PI;
   const step=(t,a,b)=>clamp((t-a)/(b-a),0,1);
   const ease=u=>u*u*(3-2*u);
@@ -320,7 +321,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     }
   }
   function report(){
-    const u=fade(time,2.92,3.77);
+    const u=fade(time,2.92,3.77)*(1-fade(time,end+.08,end+.41));
     if(!u)return;
     c.save();c.globalAlpha=u;
     const wash=c.createLinearGradient(0,0,766,0);
@@ -348,9 +349,9 @@ function createDriveOutro(g,hud,actions,demo=false){
       label(i?'重复请求':'原始请求',x+1,y+45,16,col,'center',600);
     }
     label('+'+record.interval+' ms',222,328,16,'#dde6fa','center',550,mono);
-    c.globalAlpha=u*fade(time,3.58,4.02);
-    c.fillStyle='#ffffff';dot(101,526,22,'#fff');
-    g.image('work.png',79,504,44,44,22);
+    c.globalAlpha=u*fade(time,3.58,4.02)*(1-fade(time,end-.1,end+.16));
+    dot(101,526,22,'#fff');
+    if(avatar.naturalWidth)c.drawImage(avatar,79,504,44,44);
     label('正在交给豆包工作',139,526,portrait?26:21,'#fff','left',600);
     const a=step(time,3.63,end);
     line(82,564,407,564,'#f6fbff3d',3);

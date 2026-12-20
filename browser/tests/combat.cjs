@@ -63,6 +63,9 @@ async function check(browser){
   assert.equal(s.player.on,'floor');assert.equal(s.clip.pose,'brace');
   assert(contact(s,'slam'));assert(!contact(s,'bounce'));
   assert.equal(s.player.vy,0,'empty dive should not bounce');
+  await k.press('k');s=await step(18);assert.equal(s.wave.cool,5);
+  await k.press('k');s=await step(6);assert.equal(s.pose,'castWave');
+  assert.equal(s.wave.cool,22,'a brief late wave input should queue exactly one shot');
 
   await claw(59);await k.down('d');await step(22);await k.up('d');await k.press('j');
   s=await step(5);assert.equal(s.feed.bugs[0].hp,3);

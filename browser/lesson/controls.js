@@ -45,7 +45,7 @@ function confirmLink(skip=false){
  clearInput();level.tipTime=0;setStage('reflow');
  clickSound();clickSound(.112);dispatch('link-enter',{url:goURL});
 }
-function action(key,aimFace){
+function action(key,aimFace,aimUp=false){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
  if(L.finished){retryOrRead();return}
@@ -61,7 +61,7 @@ function action(key,aimFace){
  }
  if(key==='hit'||key==='pogo'){
   const down=key==='pogo'||held('down');
-  const up=(held('up')||thumb.raised)&&!down;
+  const up=(held('up')||thumb.raised||aimUp)&&!down;
   const face=aimFace||Number(held('right'))-Number(held('left'))||p.face;
   if(!down&&p.swing>0){
    if(L.feed?.event?.retry&&p.on==='card16'){queued=null;p.swing=0}

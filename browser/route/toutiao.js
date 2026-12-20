@@ -19,7 +19,7 @@ function createToutiao(image) {
   };
 
   let hitstop = 0, jumpQueue = 0, cooldown = 0, waveCD = 0, swingCount = 0, comboHits = 0, comboTimer = 0;
-  const wavePeriod=.36;
+  const wavePeriod=.36, healCost=33;
   let waveAim=null,waveQueue=0,casts=0;
   let slashDir = { x: 1, y: 0 }, hitThisSwing = new Set(), respawn = 0;
 
@@ -410,15 +410,15 @@ function createToutiao(image) {
   }
 
   function doHeal() {
-    if (p.hp >= p.max || g.cache < 33 || p.on === null || respawn > 0) {
-      if (g.cache < 33) g.tip('缓存不足 33，砍怪攒满一格即可按 F5 回血', 1.4);
+    if (p.hp >= p.max || g.cache < healCost || p.on === null || respawn > 0) {
+      if (g.cache < healCost) g.tip('缓存不足，攒满一格可恢复一颗心', 1.4);
       return;
     }
-    g.cache -= 33;
+    g.cache -= healCost;
     p.hp = Math.min(p.max, p.hp + 1);
     fx(p.x, p.y - 28, '#22c55e', 18);
     tone(520, 960, .16);
-    g.tip('F5 局部刷新成功！生命 +1', 1.3);
+    g.tip('消耗 '+healCost+' 缓存，生命 +1', 1.3);
   }
 
   function act(key, on = true, aim) {
@@ -882,6 +882,60 @@ function createToutiao(image) {
     }
   }
 
+  // Each cache segment pays for one heal. Draw the meter below the number
+  // so a partially filled segment never cuts through a glyph.
+  function drawAbilityHud(x){
+    c.save();
+    c.translate(x,0);
+    const teal='#007783';
+    for(let i=0;i<p.max;i++){
+      label('♥',10+i*21,43,19,i<p.hp?RED:'#d6dae0','center',700);
+    }
+
+    box(138,23,144,40,12,'#edf8f7','#bfdedb');
+    at(160,43,1,()=>{
+      path('M-3-9V-11H3V-9',null,teal,2);
+      box(-9,-8,18,18,4,teal);
+      path('M-4 1H4 M0-3V5',null,WHITE,2.6);
+    });
+    label('缓存 '+Math.round(g.cache),179,38.5,14,'#005c67','left',700);
+    if(g.touch){
+      label('回血',260,38.5,11,teal,'center',650);
+    }else{
+      box(248,30,24,16,4,WHITE,'#b2d6d4');
+      label('F5',260,38.5,11,teal,'center',750,mono);
+    }
+    for(let i=0;i<3;i++){
+      const x=180+32*i, fill=clamp(g.cache/healCost-i,0,1);
+      box(x,51,28,4,2,'#cddfe0');
+      if(fill>0)box(x,51,28*fill,4,2,fill===1?teal:'#6ababa');
+    }
+
+    const jumping=g.doubleJump;
+    const left=p.on!==null?p.maxJumps:p.jumps;
+    const empty=jumping?'#b4cae7':'#cddfe0';
+    box(292,23,114,40,12,jumping?'#eef5ff':'#edf8f7',jumping?'#bcd5fc':'#bfdedb');
+    at(313,43,1,()=>{
+      if(jumping){
+        // The upper chevron represents the second, airborne jump.
+        path('M-7-3L0-10 7-3',null,left>0?BLUE:empty,3);
+        path('M-7 5L0-2 7 5',null,left>1?BLUE:empty,3);
+        line(-8,10,8,10,BLUE,2);
+      }else{
+        path('M-8-10Q10 0-8 10Q1 0-8-10Z',teal);
+        path('M1-9Q14 0 1 9',null,teal,2.3);
+      }
+    });
+    label(jumping?'二段跳':waveCD<=1e-6?'剑波就绪':'剑波冷却',363,38.5,14,jumping?'#1559b7':'#005c67','center',700);
+    if(jumping){
+      for(let i=0;i<2;i++)box(334+31*i,51,27,4,2,i<left?BLUE:empty);
+    }else{
+      box(334,51,58,4,2,empty);
+      box(334,51,58*clamp(1-waveCD/wavePeriod,0,1),4,2,teal);
+    }
+    c.restore();
+  }
+
   function draw() {
     // Clean white webpage backdrop
     box(0, 0, 1280, 660, 0, '#f8f9fa');
@@ -892,35 +946,21 @@ function createToutiao(image) {
     box(24, 21, 136, 44, 8, RED);
     label('今日头条', 92, 43.5, 22, WHITE, 'center', 800);
     // Keep the live health readout outside of the jumping and banner lanes.
-    const heat=core.stagger>0?'#d95a10':core.alive?DANGER:'#007e78';
-    label(core.alive?(core.stagger?'核心过热':'热榜核心'):'热榜已净化',192,34,14,heat,'left',750);
-    label(core.alive?core.hp+' / '+core.maxHp:'200 OK',390,34,13,heat,'right',750,mono);
-    for(let j=0;j<core.maxHp;j++)box(192+j*13.35,51,11,5,1.5,j<core.hp||!core.alive?heat:'#e5e9ef');
-    // Search stays fixed as the feed scrolls.
-    box(455, 22, 370, 42, 21, '#f4f5f7', '#e0e3e8', 1.2);
-    icon('search', 478, 43, 18, GREY);
-    label('搜索你感兴趣的内容...', 498, 43.5, 13.5, GREY, 'left');
-    box(755, 26, 66, 34, 17, RED);
-    label('搜索', 788, 43.5, 13, WHITE, 'center', 700);
-    // Right top-bar HUD: HP hearts + Cache + Double Jump badge
-    for (let i = 0; i < p.max; i++) {
-      label('♥', 918 + i * 22, 43, 18, i < p.hp ? RED : '#d6dae0', 'center', 700);
+    const heat=core.stagger>0?'#d95a10':DANGER;
+    if(core.alive){
+      label(core.stagger?'核心过热':'热榜核心',192,34,14,heat,'left',750);
+      label(core.hp+' / '+core.maxHp,390,34,13,heat,'right',750,mono);
+      for(let j=0;j<core.maxHp;j++)box(192+j*13.35,51,11,5,1.5,j<core.hp?heat:'#e5e9ef');
     }
-    box(1062, 31, 92, 24, 12, '#eef2f7', '#d2dae6', 1);
-    box(1064, 33, 88 * (g.cache / 100), 20, 10, '#007e96');
-    const cacheText='缓存 '+Math.round(g.cache);
-    label(cacheText,1108,43.5,12,INK,'center',700);
-    c.save();c.beginPath();c.rect(1064,33,88*g.cache/100,20);c.clip();
-    label(cacheText,1108,43.5,12,WHITE,'center',700);c.restore();
-    if (g.doubleJump) {
-      box(1166, 29, 92, 28, 14, '#e6f0ff', BLUE, 1.4);
-      label('🔵 二段跳', 1212, 43.5, 12, BLUE, 'center', 700);
-    } else {
-      const ready=waveCD<=1e-6;
-      box(1166, 29, 92, 28, 14, '#edf7f9', '#bfdee2', 1);
-      label(ready?'剑波就绪':'剑波连发',1212,41,12,'#00687a','center',700);
-      line(1183,51,1183+58*(1-waveCD/wavePeriod),51,'#00859a',2);
-    }
+    // On victory the jump starts above rank 1. Give the cleared core's space
+    // to the player HUD once, keeping it steady for the entire jump.
+    drawAbilityHud(g.doubleJump?178:850);
+    const searchX=g.doubleJump?886:455;
+    box(searchX,22,370,42,21,'#f4f5f7','#e0e3e8',1.2);
+    icon('search',searchX+23,43,18,GREY);
+    label('搜索你感兴趣的内容...',searchX+43,43.5,13.5,GREY,'left');
+    box(searchX+300,26,66,34,17,RED);
+    label('搜索',searchX+333,43.5,13,WHITE,'center',700);
 
     // Channels, article tops and ranking entries are the traversal route.
     box(16,102,140,506,10,WHITE,'#e3e6eb');
@@ -1039,7 +1079,7 @@ function createToutiao(image) {
     // 9. Safe page footer floor
     box(0, 624, 1280, 36, 0, '#eef1f5');
     line(0, 624, 1280, 624, '#cfd6e0', 2);
-    label(g.touch?'摇杆移动 · 上箭头跳跃 · 空中点倒剑下劈 · 长按弧光拖动瞄准':'今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· 按住右键 瞄准连发 · F5 缓存回血', 24, 642, 12, '#5a6372', 'left', 500);
+    label(g.touch?'摇杆移动 · 上箭头跳跃 · 空中点倒剑下劈 · 长按弧光拖动瞄准':'今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· 按住右键 瞄准连发 · F5 消耗一格缓存回复一颗心', 24, 642, 12, '#5a6372', 'left', 500);
 
     // 10. Player character (shared v13 cloth cursor rig + upgraded crescent slash + impact crosses/rings/ghosts)
     drawFighters(g);
