@@ -4,13 +4,8 @@ const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../prologue.html')).href;
-(async()=>{
- const browser=await chromium.launch({channel:'chrome'});
- try{
-  const page=await browser.newPage({viewport:{width:1280,height:720},offline:base.startsWith('file:')});
-  const k=page.keyboard,errors=[];
-  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
-  await page.goto(base+'#level1');
+async function runDescent(page){
+  const k=page.keyboard;
   let s,p,f,row;
   async function step(n){
     s=await page.evaluate(n=>{advanceTime(n*1000/60);return JSON.parse(render_game_to_text())},n);
@@ -102,6 +97,16 @@ const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../pro
   await k.up('a');await step(42);assert.equal(p.on,'pinned-exit');
   await aim(532,129,'left');await step(2);assert.equal(s.station,2);
   console.log('Plugin and handoff OK');
+}
+module.exports=runDescent;
+if(require.main===module)(async()=>{
+ const browser=await chromium.launch({channel:'chrome'});
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:720},offline:base.startsWith('file:')});
+  const errors=[];
+  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+  await page.goto(base+'#level1');
+  await runDescent(page);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })()

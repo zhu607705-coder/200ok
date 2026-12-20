@@ -2943,6 +2943,7 @@ body>canvas.echo-ink{position:fixed;inset:0;z-index:9;pointer-events:none}
 }
 #sites .ec-prompts button:hover,#sites .ec-prompts button[aria-pressed=true]{color:#2360d5;border-color:#98bcff;background:#edf4ff}
 .ec-caption{top:629px;left:280px;width:950px;line-height:26px;font-size:14px;text-align:center;color:#576786}
+@media(any-pointer:coarse){.ec-caption{font-size:18px}.ec-prompts button{font-size:16px}}
 .ec-warn{color:#ce2944;font-weight:600}
 .ec-stop-label{right:162px;top:575px;color:#d33348;background:#fff1f4;border-radius:8px;padding:6px 11px;font-weight:500;z-index:3;pointer-events:auto;cursor:pointer}
 #sites .echo-port .doubao:has(.db-send[data-kind=stop]) [data-tool=model]{visibility:hidden}
@@ -3792,6 +3793,25 @@ function keyboardNote(text,x,y,w,accent='#536984'){
  label(parts[1],left+k/2,y,fs-1,accent,'center',650,sans,k-8);
  label(parts[2],left+k+11,y,fs,accent,'left',550,sans,l)
 }
+// One set of v13 glyphs for the new tab, workbench, tutorial and arenas.
+// Bright pages need dark lettering. Dark pages keep the native luminous ink.
+const cursorGlyphs=(()=>{
+  const paper=new Map();
+  function font(ctx,size){
+    ctx.font='bold '+(size*1.07)+'px '+mono;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+  }
+  function paint(ctx,mark,x,y,color,night){
+    if(!night&&!paper.has(color)){
+      const channels=color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
+      paper.set(color,'rgb('+channels.map(v=>Math.max(7,(v-139)*1.33)).join(',')+')');
+    }
+    ctx.fillStyle=night?color:paper.get(color);
+    ctx.fillText(mark,x,y);
+  }
+  return {font,paint};
+})();
+
 // The sword is typeset entirely from ASCII, right down to the glint and guard.
 // The origin is the wielder's fist. The last '>' is the gameplay tip.
 function asciiSword(len,time,{hot=false,attack=false,night=false,ctx=c}={}){
@@ -5062,20 +5082,9 @@ const tabCursor=(()=>{
   let frame=0,clock=0,actor;
   const mix=(x,y,t)=>x+(y-x)*t,rand=Math.random;
   const mist=['#355b67','#277877','#6f9c98'], warm=mist;
-  function font(ctx,size){
-    ctx.font='bold '+(size*1.07)+'px Menlo,Consolas,monospace';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-  }
-  // Preserve the cool/warm hues but give each ASCII mark enough ink on white.
-  const paper=new Map();
-  function label(ctx,mark,x,y,color){
-    if(!paper.has(color)){
-      const [r,g,b]=color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
-      paper.set(color,'rgb('+[r,g,b].map(v=>Math.max(7,(v-139)*1.33)).join(',')+')');
-    }
-    ctx.fillStyle=paper.get(color);
-    ctx.fillText(mark,x,y);
-  }
+  const font=cursorGlyphs.font;
+  let lightInk=false;
+  function label(ctx,mark,x,y,color){cursorGlyphs.paint(ctx,mark,x,y,color,lightInk)}
   const motes=[];
   function spray(x,y,vx,vy,life,palette){
     motes.push({x,y,vx,vy,life:Math.round(life*.6),ink:palette[frame%3]});
@@ -5449,13 +5458,15 @@ return {init,step,render,select};
     while(motes.length&&motes[0].life<=0)motes.shift();
     cursorV13.step(a);
   }
-  function render(ctx,scale){
+  function render(ctx,scale,night=false){
+    lightInk=night;
     ctx.save();
+    const opacity=ctx.globalAlpha;
     for(const m of motes){
-      ctx.globalAlpha=clamp(m.life/28,0,.66);
+      ctx.globalAlpha=opacity*clamp(m.life/28,0,.66);
       font(ctx,7*scale);ctx.fillStyle=m.ink;ctx.fillText('·',m.x,m.y);
     }
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=opacity;
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }
@@ -10024,9 +10035,8 @@ const desertView=(()=>{
     }
     if(a.stage==='reconnect'&&a.age>.62)return;
     c.save();
-    if(night)c.filter='invert(1)';
     if(a.inv>0&&Math.floor(a.inv*10)%2)c.globalAlpha=.55;
-    tabCursor.render(c,s);
+    tabCursor.render(c,s,night);
     c.restore();
     if(a.stage==='farewell'||a.stage==='story')return;
     const holding=a.charge!=null,ready=a.charge===1;
@@ -10119,19 +10129,8 @@ const desertView=(()=>{
 const arenaRig=(()=>{
   let frame=0,clock=0,lightInk=false;
   const mix=(a,b,k)=>a+(b-a)*k,rand=Math.random;
-  const mist=[],warm=[],spray=()=>{},cache=new Map();
-  function font(ctx,size){
-    ctx.font='bold '+size*1.07+'px Menlo,Consolas,monospace';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-  }
-  function label(ctx,mark,x,y,color){
-    if(!cache.has(color)){
-      const channels=color.slice(1).match(/../g).map(c=>parseInt(c,16));
-      cache.set(color,'rgb('+channels.map(n=>Math.max(5,(n-139)*1.36)).join(',')+')');
-    }
-    ctx.fillStyle=lightInk?color:cache.get(color);
-    ctx.fillText(mark,x,y);
-  }
+  const mist=[],warm=[],spray=()=>{},font=cursorGlyphs.font;
+  function label(ctx,mark,x,y,color){cursorGlyphs.paint(ctx,mark,x,y,color,lightInk)}
   'use strict';
 const cursorV13=(()=>{
 // Code 200 OK · Cursor v13 · Canvas 2D · No runtime dependencies.
@@ -12959,6 +12958,7 @@ routeStage(3,()=>{
     tint:'#4e62d8',stageLabel:'01  复写落点',caption:'',target:null,
     remaining:0,opened:0,charging:false,interrupts:0,casts:0,won:false};
   let ui,links,fire=1,warning='',until=0,flash=false;
+  const touch=()=>navigator.maxTouchPoints>0||W<650;
   const linked=()=>links.filter(l=>l.linked);
   const nearStop=p=>Math.hypot(p.x-1145,p.y-605)<=123;
   function note(g,text,duration=1.35){
@@ -13061,7 +13061,7 @@ routeStage(3,()=>{
     if(s.route===-1)return;
     if(!s.traced&&s.platforms.some(b=>b.id===p.on)){
       s.traced=true;g.fx(p.x,p.y,'#148b9e');g.sound(755);
-      note(g,'已定位回声。按 K 发波，或靠近后按 J 攻击。',2);
+      note(g,touch()?'已定位回声。点「波」远攻，或靠近后点「斩」。':'已定位回声。按 K 发波，或靠近后按 J 攻击。',2);
     }
     if(s.phase===3){
       if(s.charging){
@@ -13088,9 +13088,15 @@ routeStage(3,()=>{
     }
   }
   function caption(g){
-    if(s.won)return '点击现场录像或按 Enter 前往抖音';
+    if(s.won)return touch()?'点现场录像前往抖音':'点击现场录像或按 Enter 前往抖音';
     if(until>g.t)return warning;
     if(s.route===-1)return '选一个追问，或在输入框里告诉豆包你想怎么过去';
+    if(touch()){
+      if(!s.traced)return '点 ↓ 穿过搜索栏，落在刚生成的平台上';
+      if(s.charging)return nearStop(g.p)?'点红色方块停止生成':'移动到输入框右下角，点红色方块打断回声';
+      if(linked().length)return '点左边标红的任务和历史记录，斩断引用';
+      if(!s.opened)return '点「斩」近战，点「波」远攻。换个追问试试新路线';
+    }
     if(!s.traced)return '踩上生成的平台来定位回声　按 S 向下穿过搜索栏，空格跳跃';
     if(s.charging)return nearStop(g.p)?'点击红色方块或按 E 停止生成':'移动到输入框右下角，按 S 落下，再点 ■ 停止生成';
     if(s.opened)return '护盾消失了，立刻攻击！';
@@ -15896,20 +15902,9 @@ const tabCursor=(()=>{
   let frame=0,clock=0,actor;
   const mix=(x,y,t)=>x+(y-x)*t,rand=Math.random;
   const mist=['#355b67','#277877','#6f9c98'], warm=mist;
-  function font(ctx,size){
-    ctx.font='bold '+(size*1.07)+'px Menlo,Consolas,monospace';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-  }
-  // Preserve the cool/warm hues but give each ASCII mark enough ink on white.
-  const paper=new Map();
-  function label(ctx,mark,x,y,color){
-    if(!paper.has(color)){
-      const [r,g,b]=color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
-      paper.set(color,'rgb('+[r,g,b].map(v=>Math.max(7,(v-139)*1.33)).join(',')+')');
-    }
-    ctx.fillStyle=paper.get(color);
-    ctx.fillText(mark,x,y);
-  }
+  const font=cursorGlyphs.font;
+  let lightInk=false;
+  function label(ctx,mark,x,y,color){cursorGlyphs.paint(ctx,mark,x,y,color,lightInk)}
   const motes=[];
   function spray(x,y,vx,vy,life,palette){
     motes.push({x,y,vx,vy,life:Math.round(life*.6),ink:palette[frame%3]});
@@ -16283,13 +16278,15 @@ return {init,step,render,select};
     while(motes.length&&motes[0].life<=0)motes.shift();
     cursorV13.step(a);
   }
-  function render(ctx,scale){
+  function render(ctx,scale,night=false){
+    lightInk=night;
     ctx.save();
+    const opacity=ctx.globalAlpha;
     for(const m of motes){
-      ctx.globalAlpha=clamp(m.life/28,0,.66);
+      ctx.globalAlpha=opacity*clamp(m.life/28,0,.66);
       font(ctx,7*scale);ctx.fillStyle=m.ink;ctx.fillText('·',m.x,m.y);
     }
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=opacity;
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }

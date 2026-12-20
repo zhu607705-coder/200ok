@@ -122,6 +122,25 @@ function keyboardNote(text,x,y,w,accent='#536984'){
  label(parts[1],left+k/2,y,fs-1,accent,'center',650,sans,k-8);
  label(parts[2],left+k+11,y,fs,accent,'left',550,sans,l)
 }
+// One set of v13 glyphs for the new tab, workbench, tutorial and arenas.
+// Bright pages need dark lettering. Dark pages keep the native luminous ink.
+const cursorGlyphs=(()=>{
+  const paper=new Map();
+  function font(ctx,size){
+    ctx.font='bold '+(size*1.07)+'px '+mono;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+  }
+  function paint(ctx,mark,x,y,color,night){
+    if(!night&&!paper.has(color)){
+      const channels=color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
+      paper.set(color,'rgb('+channels.map(v=>Math.max(7,(v-139)*1.33)).join(',')+')');
+    }
+    ctx.fillStyle=night?color:paper.get(color);
+    ctx.fillText(mark,x,y);
+  }
+  return {font,paint};
+})();
+
 // The sword is typeset entirely from ASCII, right down to the glint and guard.
 // The origin is the wielder's fist. The last '>' is the gameplay tip.
 function asciiSword(len,time,{hot=false,attack=false,night=false,ctx=c}={}){

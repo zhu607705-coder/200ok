@@ -108,6 +108,7 @@ body>canvas.echo-ink{position:fixed;inset:0;z-index:9;pointer-events:none}
 }
 #sites .ec-prompts button:hover,#sites .ec-prompts button[aria-pressed=true]{color:#2360d5;border-color:#98bcff;background:#edf4ff}
 .ec-caption{top:629px;left:280px;width:950px;line-height:26px;font-size:14px;text-align:center;color:#576786}
+@media(any-pointer:coarse){.ec-caption{font-size:18px}.ec-prompts button{font-size:16px}}
 .ec-warn{color:#ce2944;font-weight:600}
 .ec-stop-label{right:162px;top:575px;color:#d33348;background:#fff1f4;border-radius:8px;padding:6px 11px;font-weight:500;z-index:3;pointer-events:auto;cursor:pointer}
 #sites .echo-port .doubao:has(.db-send[data-kind=stop]) [data-tool=model]{visibility:hidden}

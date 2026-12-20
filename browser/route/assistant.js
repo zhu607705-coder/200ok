@@ -12,6 +12,7 @@ routeStage(3,()=>{
     tint:'#4e62d8',stageLabel:'01  复写落点',caption:'',target:null,
     remaining:0,opened:0,charging:false,interrupts:0,casts:0,won:false};
   let ui,links,fire=1,warning='',until=0,flash=false;
+  const touch=()=>navigator.maxTouchPoints>0||W<650;
   const linked=()=>links.filter(l=>l.linked);
   const nearStop=p=>Math.hypot(p.x-1145,p.y-605)<=123;
   function note(g,text,duration=1.35){
@@ -114,7 +115,7 @@ routeStage(3,()=>{
     if(s.route===-1)return;
     if(!s.traced&&s.platforms.some(b=>b.id===p.on)){
       s.traced=true;g.fx(p.x,p.y,'#148b9e');g.sound(755);
-      note(g,'已定位回声。按 K 发波，或靠近后按 J 攻击。',2);
+      note(g,touch()?'已定位回声。点「波」远攻，或靠近后点「斩」。':'已定位回声。按 K 发波，或靠近后按 J 攻击。',2);
     }
     if(s.phase===3){
       if(s.charging){
@@ -141,9 +142,15 @@ routeStage(3,()=>{
     }
   }
   function caption(g){
-    if(s.won)return '点击现场录像或按 Enter 前往抖音';
+    if(s.won)return touch()?'点现场录像前往抖音':'点击现场录像或按 Enter 前往抖音';
     if(until>g.t)return warning;
     if(s.route===-1)return '选一个追问，或在输入框里告诉豆包你想怎么过去';
+    if(touch()){
+      if(!s.traced)return '点 ↓ 穿过搜索栏，落在刚生成的平台上';
+      if(s.charging)return nearStop(g.p)?'点红色方块停止生成':'移动到输入框右下角，点红色方块打断回声';
+      if(linked().length)return '点左边标红的任务和历史记录，斩断引用';
+      if(!s.opened)return '点「斩」近战，点「波」远攻。换个追问试试新路线';
+    }
     if(!s.traced)return '踩上生成的平台来定位回声　按 S 向下穿过搜索栏，空格跳跃';
     if(s.charging)return nearStop(g.p)?'点击红色方块或按 E 停止生成':'移动到输入框右下角，按 S 落下，再点 ■ 停止生成';
     if(s.opened)return '护盾消失了，立刻攻击！';

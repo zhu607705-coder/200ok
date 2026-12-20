@@ -6,8 +6,8 @@ const previewPlayer=(()=>{
  const mix=lerpPreview,rand=Math.random,mist=[],spray=()=>{};
  let frame=0,clock=0;
  function lerpPreview(x,y,q){return x+(y-x)*q}
- function font(g,size){g.font='bold '+size+'px '+mono;g.textBaseline='middle';g.textAlign='center'}
- function label(g,ch,x,y,col){g.fillStyle=col;g.fillText(ch,x,y)}
+ const font=cursorGlyphs.font;
+ function label(g,ch,x,y,col){cursorGlyphs.paint(g,ch,x,y,col,true)}
  /* @preview */
  cursorV13.init(actor);
  return t=>{
@@ -86,5 +86,5 @@ function animate(now){if(first===null)first=now;sheet((now-first)/1000);requestA
 canvas.onclick=e=>{
  if(e.offsetY/canvas.clientHeight<=.71){inspect=!inspect;return}
  if(e.offsetY/canvas.clientHeight>.71)location.href='序章·输入框劫持.html#swarm'};
-canvas.onpointermove=e=>canvas.style.cursor='pointer';
+canvas.onpointermove=e=>browserPointer.set(canvas,'link');
 requestAnimationFrame(animate);
