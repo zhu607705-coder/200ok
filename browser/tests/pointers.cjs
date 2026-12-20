@@ -21,7 +21,7 @@ const root=process.env.GAME_URL||file('prologue');
       await p.reload();
       await p.evaluate(()=>window.advanceTime?.(800));
     }
-    await open(root);
+    await open(root+'#google');
     const arrow=await move(320,570),link=await move(96,65);
     assert.match(arrow,/3 3, default$/);
     assert.match(link,/10 3, pointer$/);

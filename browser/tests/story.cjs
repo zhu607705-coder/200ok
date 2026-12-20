@@ -15,8 +15,28 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   const url=pathToFileURL(path.resolve(__dirname,'../../200 OK·主线.html')).href;
   await p.goto(url);
   const step=t=>p.evaluate(ms=>{advanceTime(ms);return JSON.parse(render_game_to_text())},t);
-  assert.equal((await step(0)).page,'google-new-tab');
-  // The full game opens on Google. Start the uninterrupted station replay at Toutiao.
+  const select=async id=>{
+    const s=await step(60);
+    const r=s.targets.findLast(t=>t.id===id);
+    assert(r,id+' missing on '+s.stage);
+    await p.mouse.click(r.x+r.w/2,r.y+r.h/2);
+  };
+  assert.equal((await step(700)).stage,'desk');
+  await select('飞书');await select('link');await step(1100);
+  await select('photo');await step(1400);await select('block');
+  await step(1300);await step(1100);
+  const intro=await step(7000);
+  assert.equal(intro.stage,'play');
+  await select('fill');
+  const partial=await step(360);
+  assert(partial.typed.length>0&&partial.typed.length<8);
+  const filled=await step(1000);
+  assert.equal(filled.typed,'怎么回到电脑桌面');
+  assert.equal(filled.player.x,intro.player.x);
+  await select('skip');
+  await p.waitForURL('**#google');
+  assert.equal((await step(120)).page,'google-new-tab');
+  // prologue-contact.cjs covers reaching the search box and entering the news citation.
   await p.goto(url+'#level1');
   await climb(p,1280,720,false);
   await p.waitForSelector('#run-hud');

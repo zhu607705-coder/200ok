@@ -37,10 +37,10 @@ async function test(browser,name,url){
   const results=[];
   for(const h of ['','tutorial','waterfall','toutiao','doubao','level1','hotrank','level2','level3','level4','offline','feishu']){
    if(process.argv[2]&&!process.argv.slice(2).includes(h||'home'))continue;
-   results.push(await test(b,h||'home',root+'#'+h))
+   results.push(await test(b,h||'home',root+'#'+(h||'google')))
   }
   if(!process.argv[2])for(const n of ['200 OK·主线','序章·输入框劫持','序章·瀑布迷宫','正义的群殴','抖音·无限刷屏机'])
-    results.push(await test(b,n,file(n)));
+    results.push(await test(b,n,file(n)+(n==='200 OK·主线'?'#google':'')));
   for(const {name,slash,wave,errors} of results){
    assert.deepEqual(errors,[],name);
    assert.match(slash.pose||'',/^slash/,name);

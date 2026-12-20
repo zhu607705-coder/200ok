@@ -108,14 +108,6 @@ function drawChrome(broken=false) {
   if(!narrow)line(W-80,(shell+41)/2-10,W-80,(shell+41)/2+10,'#dadce0');
   box(0,shell-1,W,1,0,'#d5dae3');
   drawNav();
-  if(!broken&&typeof openedTabRects==='function'){
-    for(const t of openedTabRects()){
-      box(t.x,t.y,t.w,t.h,[9,9,0,0],'#eaf0fa','#c5d2e8',1);
-      dot(t.x+14,t.y+t.h/2,5,t.color);
-      label(t.label,t.x+24,t.y+t.h/2+.5,12,INK,'left',500,sans,t.w-42);
-      label('✓',t.x+t.w-12,t.y+t.h/2+.5,11,'#16a34a','center',700);
-    }
-  }
 }
 function drawControl(t) {
   const attached=t.phase==='attached';
@@ -137,7 +129,7 @@ function drawNewTab() {
   const suggesting=typeof newsLevel!=='undefined'&&newsLevel.suggesting;
   shade(6,1,()=>box(x,searchTop,width,h,suggesting?[h/2,h/2,0,0]:h/2,WHITE),'#20212447');
   if(searchReached)box(x,searchTop,width,h,h/2,null,'#8ab4f8',1.5);
-  label(searchReached||suggesting?'touteng.example':'搜索 Google 或输入网址',x+51*scale,mid+.5,Math.max(12,16*scale),
+  label(searchReached||suggesting?'被困在浏览器里怎么办':'搜索 Google 或输入网址',x+51*scale,mid+.5,Math.max(12,16*scale),
     MUTED,'left',400,sans,width-139*scale);
 }
 const elementNames=[...shortcutNames,...Array.from('Google'), '放大镜','麦克风','相机','应用菜单','头像'];
@@ -213,7 +205,7 @@ function drawStory(){
   const near=searchReached&&isNearSearchLink();
   const y=layout.logoY-(layout.short?17:22);
   if(entered||searchReached){
-    const msg=entered?'正在打开今日头疼…':near?'[E / F] 打开今日头疼':'[空格] 跳回搜索栏';
+    const msg=entered?'正在搜索…':near?'[E / F] 搜索':'[空格] 跳回搜索栏';
     keyboardNote(msg,W/2,y,Math.min(510,W-30),near?'#1766d6':'#425c7c');
   }else if(!undoStack.length){
     keyboardNote(mobile?'[点按] 击落网页元素':'[K / 左键] 击落网页元素',W/2,y,Math.min(510,W-30),'#69737f');

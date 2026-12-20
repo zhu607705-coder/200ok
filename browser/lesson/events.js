@@ -32,21 +32,26 @@ const cheeseRuns=[
  {name:'快刀',wait:27,roll:30}
 ];
 const mainFeedStories=[
- ['交通','末班地铁二次开门，晚到乘客赶上列车','train',144,1],
- ['交通','鸵鸟闯上高速，交警护送它过街','signal',1,5],
- ['奇闻','浣熊闯进酒铺，躲进了洗手间','raccoon',1,3],
- ['机场','落客区拥抱限时三分钟','bug',1,4,4],
- ['热梗','小猫舔脚舔到一半，突然停住','catch',5,3],
- ['文化','图书馆收到逾期一百五十年的还书','dive',1,6],
- ['城市','雕像头顶的路锥，今天又回来了','relay',1,3],
- ['科技','双城重新连线，哪一边才是真画面','bug',1,4,12],
- ['体育','追着一块奶酪滚下山坡','hurdle',cheeseRuns.length,1],
- ['直播','演练音频误播，空间站紧急澄清','repeat',1,5],
- ['出行','无人出租车深夜鸣笛，车库响成一片','pulse',2,1],
+ ['交通','西安地铁末班车二次开门，晚到乘客赶上列车','train',144,1,null,'华商报','https://m.thepaper.cn/newsDetail_forward_2896975','https://upload.wikimedia.org/wikipedia/commons/3/32/%E8%A5%BF%E5%AE%89%E5%9C%B0%E9%93%81%E8%88%AA%E5%A4%A9%E5%9F%8E%E7%AB%99_02.jpg','航天城站资料照 · Liuxingy / Wikimedia Commons'],
+ ['交通','鸵鸟闯入荣乌高速天津段，交警跟车警示来车','signal',1,5,null,'环球网','https://mil.sina.cn/2022-01-04/detail-ikyamrmz3126905.d.html?vt=4','https://k.sinaimg.cn/n/sinakd20220104s/600/w384h216/20220104/68d4-675e8abdf244ff4c712ed06d2ca4d84d.gif/w300h300z1l10t10q100b99.jpg','环球网报道画面'],
+ ['国际','浣熊闯入美国一家酒铺，在洗手间被发现','raccoon',1,3,null,'美联社','https://apnews.com/article/5109feb2ea9ab9bf8954ec3798689fd0','https://imgcdn.cna.com.tw/www/webphotos/WebCover/800/20251204/959x719_461814787569.jpg','汉诺威县动保部门 / 中央社'],
+ ['国际','新西兰一机场提醒旅客：落客区拥抱最多三分钟','bug',1,4,4,'美联社','https://apnews.com/article/d6176082ffb6ab66e8d2f05dd590b8aa','https://assets.qz.com/media/857232943fa6378a87cb36d8cdb941f0.jpg','Quartz'],
+ ['网络热梗','小猫舔脚舔到一半，突然停住','catch',5,3,null,'网络热梗','https://k.sina.com.cn/article_2431578944_90eef3400190174fi.html','https://n.sinaimg.cn/sinakd20240913s/794/w797h797/20240913/91e5-def0ee7b3acae2099fdf6fc927105012.jpg','Mibo咪宝 / 新浪转载'],
+ ['文化','澳大利亚图书馆收到逾期约150年的还书','dive',1,6,null,'美联社','https://apnews.com/article/f4dc126f4eecd345f27f24fdb2742800','https://live-production.wcms.abc-cdn.net.au/603b1afdaf29ddb80c6a7a624b604714?impolicy=wcms_watermark_news&cropH=864&cropW=1536&xPos=0&yPos=0&width=862&height=485&imformat=generic','ABC News'],
+ ['国际','格拉斯哥撤回抬高雕像底座计划，头顶路锥获保留','relay',1,3,null,'英国《卫报》','https://www.theguardian.com/uk-news/2013/nov/12/glasgow-council-withdraws-plan-traffic-cones-wellington-statue','https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Duke_of_Wellington_Statue_in_Glasgow_with_a_cone_on_his_head_-_geograph.org.uk_-_4854286.jpg/330px-Duke_of_Wellington_Statue_in_Glasgow_with_a_cone_on_his_head_-_geograph.org.uk_-_4854286.jpg','雕像资料照 · Garry Cornes / Geograph / CC BY-SA 2.0'],
+ ['科技','纽约与都柏林恢复视频连线，遮挡镜头会模糊画面','bug',1,4,12,'美联社','https://apnews.com/article/ae721b2dec9afc1ac15184b5655fc8fa','https://toronto.citynews.ca/wp-content/blogs.dir/sites/10/2024/05/20240514160540-6643cc79167b340b875591bejpeg.jpg','Seth Wenig / 美联社'],
+ ['体育','英国库珀山举行滚奶酪赛，选手沿陡坡追奶酪','hurdle',cheeseRuns.length,1,null,'美联社','https://apnews.com/article/35108c79613ed54579ca2f1d838ac22e','https://static.euronews.com/articles/stories/09/30/39/05/1920x1280_cmsv2_5fff0be9-d3e6-58ea-b822-3c5cc2d0df7f-9303905.jpg','Euronews'],
+ ['科技','NASA直播误播演练音频，国际空间站澄清无险情','repeat',1,5,null,'Space.com','https://www.space.com/no-emergency-situation-on-space-station-leaked-simulation-audio','https://cdn.mos.cms.futurecdn.net/85zyvFzEYLMuCahcsNXS6m-1200-80.jpg','Space.com 报道配图'],
+ ['交通','旧金山无人出租车停车时频繁鸣笛，Waymo更新软件','pulse',2,1,null,'Axios','https://www.axios.com/local/san-francisco/2024/08/13/waymo-sf-honking-feature-fix','https://cdn.abcotvs.com/dip/images/15179850_081224-kgo-waymo-cars-noise-img.jpg?w=992','ABC7'],
  ['置顶','年度热词揭晓，谁让大脑刷到宕机','bug',3,4,20]
-].map(([category,title,key,goal,art,rival],i)=>({category,title,key,goal,art,rival,index:i+1}));
-// Caption and pose time (seconds) for each falling snapshot.
-const catMemes=[['先闻一下',0],['舔一口',.22],['等一下',1.36],['愣住了',1.98],['谁的脚',2.98]];
+].map(([category,title,key,goal,art,rival,source,url,photo,credit],i)=>({category,title,key,goal,art,rival,source,url,photo,credit,index:i+1}));
+const catMemes=[
+ ['先闻一下','https://k.sinaimg.cn/n/sinakd20240913s/439/w473h766/20240913/49be-216473b2748b3f63996e71a462bc399d.png/w700d1q75cms.jpg?by=cms_fixed_width'],
+ ['等一下','https://k.sinaimg.cn/n/sinakd20240913s/663/w290h373/20240913/48f8-c9a4c29db428b7bedf5487861234a745.png/w700d1q75cms.jpg?by=cms_fixed_width'],
+ ['不对劲','https://k.sinaimg.cn/n/sinakd20240913s/687/w286h401/20240913/8a6e-c6a286ade02ffc7edb84eae37082cd84.png/w700d1q75cms.jpg?by=cms_fixed_width'],
+ ['当场愣住','https://n.sinaimg.cn/sinakd20240913s/794/w797h797/20240913/91e5-def0ee7b3acae2099fdf6fc927105012.jpg'],
+ ['这脚谁的','https://n.sinaimg.cn/sinakd20240913s/654/w280h374/20240913/9696-gifd3f5c7edf73fa2882968c94aa9d8be46.gif'],
+];
 const catLanes=[-.29,.27,-.21,.32,0];
 const mainFeedSave='200ok.toutiao.checkpoint.v1';
 function storiesFor(main){return main?mainFeedStories:feedStories}
