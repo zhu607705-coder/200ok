@@ -245,20 +245,9 @@ const tabCursor=(()=>{
   let frame=0,clock=0,actor;
   const mix=(x,y,t)=>x+(y-x)*t,rand=Math.random;
   const mist=['#355b67','#277877','#6f9c98'], warm=mist;
-  function font(ctx,size){
-    ctx.font='bold '+(size*1.07)+'px Menlo,Consolas,monospace';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-  }
-  // Preserve the cool/warm hues but give each ASCII mark enough ink on white.
-  const paper=new Map();
-  function label(ctx,mark,x,y,color){
-    if(!paper.has(color)){
-      const [r,g,b]=color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
-      paper.set(color,'rgb('+[r,g,b].map(v=>Math.max(7,(v-139)*1.33)).join(',')+')');
-    }
-    ctx.fillStyle=paper.get(color);
-    ctx.fillText(mark,x,y);
-  }
+  const font=cursorGlyphs.font;
+  let lightInk=false;
+  function label(ctx,mark,x,y,color){cursorGlyphs.paint(ctx,mark,x,y,color,lightInk)}
   const motes=[];
   function spray(x,y,vx,vy,life,palette){
     motes.push({x,y,vx,vy,life:Math.round(life*.6),ink:palette[frame%3]});
@@ -632,13 +621,15 @@ return {init,step,render,select};
     while(motes.length&&motes[0].life<=0)motes.shift();
     cursorV13.step(a);
   }
-  function render(ctx,scale){
+  function render(ctx,scale,night=false){
+    lightInk=night;
     ctx.save();
+    const opacity=ctx.globalAlpha;
     for(const m of motes){
-      ctx.globalAlpha=clamp(m.life/28,0,.66);
+      ctx.globalAlpha=opacity*clamp(m.life/28,0,.66);
       font(ctx,7*scale);ctx.fillStyle=m.ink;ctx.fillText('·',m.x,m.y);
     }
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=opacity;
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }

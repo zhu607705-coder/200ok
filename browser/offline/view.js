@@ -601,9 +601,8 @@ const desertView=(()=>{
     }
     if(a.stage==='reconnect'&&a.age>.62)return;
     c.save();
-    if(night)c.filter='invert(1)';
     if(a.inv>0&&Math.floor(a.inv*10)%2)c.globalAlpha=.55;
-    tabCursor.render(c,s);
+    tabCursor.render(c,s,night);
     c.restore();
     if(a.stage==='farewell'||a.stage==='story')return;
     const holding=a.charge!=null,ready=a.charge===1;
