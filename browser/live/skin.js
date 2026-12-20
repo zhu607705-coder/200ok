@@ -305,7 +305,7 @@ function makeLiveSkin() {
   function railIcons(g,data){
     const x=1216,boss=g.phase==='boss',manual=g.phase==='manual';
     const pulse=.5+.5*Math.cos(g.time*6);
-    for(let i=0;i<2;i++){
+    if(!boss)for(let i=0;i<2;i++){
       const y=152+52*i;
       dot(x,y,21,manual?'#373a4d':'#242635');
       ring(x,y,21,manual?'#60657c':'#383a48');
@@ -322,6 +322,11 @@ function makeLiveSkin() {
       label('点赞  '+g.likes+'/3',x,346,13,'#ff98aa','center',700);
     }else{
       glyph(heart,x,290,37,white,true);label(data.stats[0],x,317,14,white,'center',600);
+    }
+    if(boss){
+      glyph(star,x,476,35,'#ffcc44',true);
+      label('已收藏',x,503,14,'#ffcc44','center',600);
+      return;
     }
     const unlocked=g.key||!manual;
     if(manual&&unlocked){
@@ -398,6 +403,10 @@ function makeLiveSkin() {
       for(const dx of [-7,2])box(x+dx,y-9,5,18,1,white);
       if(ready)ring(x,y,26+Math.sin(g.time*5),blue,1.5);
     }
+    if(g.phase==='boss'){
+      label('定格',215,590,15,white,'left',550);
+      return;
+    }
     left('@'+data.name,217,573,18,white,700);
     left(data.caption,217,601,15,'#f2f3f5',500,edge-246);
     const auto=Number.isFinite(g.next);
@@ -450,7 +459,7 @@ function makeLiveSkin() {
   return {
     draw(g){
       c.save();c.lineCap='round';c.lineJoin='round';
-      shell();
+      if(g.phase!=='boss')shell();
       const edge=typeof g.edge==='number'?g.edge:right-1024*.28*g.drawer;
       const w=edge-X,data=titles[g.theme];
       if(current!==g.theme){
@@ -458,7 +467,17 @@ function makeLiveSkin() {
         current=g.theme;
       }
       const shift=previous?H*clamp(g.slide,0,1)**2:0;
-      clip(X,Y,w,H,10,()=>{
+      if(g.phase==='boss'){
+        const paint=(y,kind,t)=>at(0,y,1,()=>{c.scale(1280/1024,660/H);clip(0,0,1024,H,0,()=>film[kind](t))});
+        box(0,0,1280,660,0,'#10101b');
+        if(shift>0&&previous)paint((shift/H-1)*660,previous,stamp);
+        paint(shift/H*660,current,g.video);
+        box(0,0,1280,660,0,grad(0,0,0,660,'#080817ae','#07081855','#07081786'));
+        box(0,0,128,660,0,'#09091d44');
+        box(1152,0,128,660,0,'#09091d44');
+        if(g.frozen>0)box(0,0,1280,660,0,'#438bdb3d','#8fe4ff',5);
+        countdown(g,data,edge);
+      }else clip(X,Y,w,H,10,()=>{
         const frame=(top,type,time)=>at(X+(w-1024)/2,top,1,()=>{
           if(shift>0)clip(0,0,1024,H,0,()=>film[type](time));
           else film[type](time);
@@ -467,7 +486,7 @@ function makeLiveSkin() {
         frame(Y+shift,current,g.video);
         box(X,Y,w,H,0,grad(X,Y,edge,Y,'#0b0d1c66','#0b0d1c0d','#0b0d1c66'));
         box(X,424,w,200,0,grad(0,424,0,bottom,'#03041100','#08091637','#03050de5'));
-        if(g.phase==='boss')box(X,Y,w,H,0,'#07081859');
+
         if(g.frozen>0)box(X,Y,w,H,0,'#438bdb3d','#8fe4ff',5);
         countdown(g,data,edge);
       });

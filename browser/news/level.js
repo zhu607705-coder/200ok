@@ -533,6 +533,7 @@ const newsLevel=(()=>{
   function followLink(){
     if(typeof openedLevels!=='undefined')openedLevels.unlock('toutiao');
     hideSearch();
+    if(location.hash==='#search'){lessonRun.start(true);return;}
     if(!routePlay.active){
       routePlay.start(1);
     }

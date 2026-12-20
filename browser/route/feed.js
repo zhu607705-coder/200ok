@@ -130,9 +130,9 @@
         box(0,0,1280,91,0,'#101826');
         g.image('earth.mp4',0,0,1280,91);
         if(!g.image('toutiao.png',287,18,164,55)) label('今日头条',369,46,32,white,'center',900);
-        box(475,22,533,47,24,white);
-        left(headline,500,46,15,'#8b8d93');
-        icon('search',976,46,26,'#27282c');
+        box(475,60,330,32,16,white,'#dfe3ee');
+        left(headline,491,76,14,'#6e727e');
+        icon('search',782,76,20,'#27282c');
         left('杭州',40,44,15,white,500);
         icon('down',81,44,14,white);
         label(['❄','≋','☀','≋'][index],109,44,21,white);
@@ -188,150 +188,11 @@
     };
   });
 
-  // Model-space axes: length, height above the track, lateral offset.
-  // The same geometry is reused for the orbit view and the moving test car.
   const paints=[
     ['#ebfcff','#b3f3fc','#5ad6e9','#279bad','#146275','#0e4456'],
     ['#fff9f5','#ffd7c6','#ff7947','#e8412b','#ac241a','#6b1714'],
     ['#fcfeff','#f3f6fc','#c6cdda','#959fab','#717d8e','#3c495b']
   ];
-  const glass='#1b2e3d', carbon='#131c25';
-  function vehicle(cx,cy,scale,yaw,paint,spin,low=false) {
-    const cos=Math.cos(yaw),sin=Math.sin(yaw), side=cos>0?1:-1, end=sin>0?1:-1;
-    const pitch=low?.035:.215, elevation=Math.sqrt(1-pitch*pitch);
-    const project=([x,y,z])=>{
-      const depth=x*sin+z*cos, k=scale*1440/(1440-(depth*elevation+y*pitch));
-      return [cx+k*(x*cos-z*sin),cy+k*(depth*pitch-y*elevation)];
-    };
-    function poly(pts,color,stroke,lw) {
-      c.beginPath();
-      pts.forEach((p,i)=>{
-        const [u,v]=project(p);
-        if(i)c.lineTo(u,v); else c.moveTo(u,v);
-      });
-      if(color){c.closePath();c.fillStyle=color;c.fill();}
-      if(stroke){c.lineWidth=lw*scale;c.strokeStyle=stroke;c.stroke();}
-    }
-    const edge=(a,col,lw=1)=>poly(a,null,col,lw);
-    const across=(x,y,w)=>[[x,y,-w],[x,y,w]];
-    const quad=(x,y,w,X,Y,W,col)=>poly([...across(x,y,w),[X,Y,W],[X,Y,-W]],col);
-    const S=([x,y,z=96])=>[x,y,z*side];
-    const flank=(pts,col)=>poly(pts.map(S),col);
-    const trim=(pts,col,w=1)=>edge(pts.map(S),col,w);
-    const [shine,light,mid,base,shadow,deep]=paints[paint];
-    const tint=fade(cx,cy-163*scale,cx,cy,light,mid,base,shadow);
-    const windowTint=fade(cx,cy-130*scale,cx,cy-50*scale,'#7b94ae','#2e465e','#152431');
-    function wheel(x,face,full) {
-      const rim=(r,a,z)=>[x+r*Math.cos(a),35+r*Math.sin(a),z*face];
-      const disk=(r,z,color,n=32)=>poly(Array.from({length:n},(_,i)=>rim(r,Math.PI*i*2/n,z)),color);
-      const center=project(rim(0,0,96)), f=face*cos*1440-96;
-      if(full)disk(39,96,carbon);
-      // A strip between the two rims gives each tyre its actual depth.
-      const bearing=Math.atan2(-pitch,sin-x/1440);
-      if(!full) for(let i=0;i<14;i++){
-        const a=bearing-Math.PI/2+Math.PI*i/14,b=a+Math.PI/14;
-        poly([rim(35,a,70),rim(35,b,70),rim(35,b,96),rim(35,a,96)],'#18212a','#18212a',.8);
-      }
-      if(!full||f<0)return;
-      disk(35,97,'#10151c');disk(32,97,'#24282e');disk(29,97,'#101820');
-      disk(26,98,'#bfc8d1');disk(24,98,'#131921');
-      if(low&&Math.abs(cos)<.2)return;
-      disk(19,98,'#4d555f');
-      poly([rim(21,2.4,98),rim(20,3.82,98),rim(12,3.9,98),rim(12,2.4,98)],'#f0a128');
-      for(let i=0;i<10;i++){
-        const a=spin+i*.628319;
-        poly([rim(6,a-.15,99),rim(25,a+.06,99),rim(25,a+.22,99),rim(11,a+.15,99),rim(6,a+.5,99)],i%2?'#85909a':'#e1e6ed');
-      }
-      disk(7,100,'#d0d4db',15);disk(5,100,'#17222b',12);
-      dot(center[0],center[1],1.3*scale,white);
-    }
-    const sections=[
-      [-227,83,76,74,81],[-192,95,84,81,87],[-154,96,88,83,94],
-      [-98,96,88,74,126],[-62,96,88,71,137],[5,96,87,70,138],
-      [35,96,86,70,131],[111,96,83,82,88],[157,96,80,85,84],
-      [210,91,69,78,75],[229,78,58,74,61]
-    ];
-    const ends=[[-227,83,76],[229,78,58]];
-    for(const x of [-150,151])for(const face of [-1,1])wheel(x,face,false);
-    quad(-227,19,82,229,19,77,carbon);
-    function fascia() {
-      const [fx,fw,fh]=ends[end>0?1:0];
-      quad(fx,18,fw,fx,fh,fw,tint);
-      quad(fx,17,fw,fx,23,fw,carbon);
-      if(end>0){
-        quad(230,22,72,230,36,53,carbon);
-        for(let j=0;j<4;j++)edge([[231,25+j*3,-55+j*3],[231,25+j*3,55-j*3]],'#40505a',.9);
-        for(const z of [-1,1]){
-          poly([[230,53,77*z],[231,43,57*z],[231,43,39*z],[230,54,46*z]],glass);
-          edge([[231,52,76*z],[231,47,45*z]],'#f4ffff',3);
-          poly([[230,40,75*z],[231,40,65*z],[231,26,69*z]],carbon);
-        }
-        quad(232,27,17,232,37,17,'#eff2f5');
-        quad(233,29,14,233,35,14,'#151d24');
-      } else {
-        quad(-228,52,83,-228,63,83,carbon);
-        edge([[-229,59,-83],[-229,59,83]],'#ff3242',4);
-        quad(-228,32,19,-228,43,19,'#e5e8e9');
-        quad(-228,18,79,-228,25,79,carbon);
-        quad(-232,79,82,-222,83,81,deep);
-      }
-    }
-    if(Math.abs(cos)>.44)fascia();
-    const shoulder=sections.map(([x,w,y])=>[x,y,w]);
-    flank([...shoulder,[229,18,78],[207,17,92],[-209,17,93],[-227,18,83]],tint);
-    flank([[-227,18,83],[-190,16],[-125,15],[136,15],[217,19,90],[229,22,78],[216,24,88],[120,20],[-139,21],[-212,26,90]],carbon);
-    flank([[-210,76,90],[-119,80],[74,79],[181,74],[116,66],[46,69],[-84,72]],'#ffffff40');
-    flank([[-119,35],[-51,32],[132,43],[114,21],[-120,21]],'#071c3730');
-    trim([[-205,74,91],[-134,78],[-30,78],[107,76],[179,72]],light,1.1);
-    trim([[-119,25],[-52,27],[106,38]],mid,1.2);
-    trim([[-127,88],[-114,72],[-106,42],[-91,25],[89,25],[102,45],[104,82]],deep,.85);
-    trim([[-22,87],[-21,63],[-18,25]],deep,.9);
-    for(const x of [-94,-5]){
-      trim([[x,69],[x+17,69]],deep,2.3);trim([[x,70],[x+17,70]],shine,.8);
-    }
-    flank([[197,69,92],[211,68,91],[229,57,78],[229,49,78],[212,55,90]],carbon);
-    trim([[201,67,93],[216,60,89],[229,54,78]],white,2);
-    flank([[-227,65,83],[-199,69,94],[-210,60,90],[-227,53,83]],'#da203c');
-    trim([[-227,60,83],[-205,64,93]],'#ff907b',1.8);
-    if(Math.abs(cos)<=.44)fascia();
-    for(let j=0;j<sections.length-1;j++){
-      const i=end>0?j:sections.length-2-j;
-      const [x,w,h,W,H]=sections[i], [u,v,k,V,K]=sections[i+1];
-      const p=[x,h,-w*side], q=[u,k,-v*side], a=[x,H,-W*side], b=[u,K,-V*side];
-      const isGlass=i>=2&&i<=6;
-      const col=isGlass?windowTint:(i===0||i===9?mid:light);
-      // Far window, roof strip, near window. Keep the hood continuous at oblique angles.
-      poly([p,a,b,q],col,col,.8);
-      const roof=i===6||i===2||i===3?windowTint:i===4||i===5?'#202e40':i===9?mid:light;
-      poly([...across(x,H,W),[u,K,V],[u,K,-V]],roof,roof,.9);
-      const pane=[[x,h,w],[x,H,W],[u,K,V],[u,k,v]];
-      flank(pane,col);trim([pane[1],pane[2]],isGlass?base:shine,2);
-      if(isGlass)trim([pane[0],pane[3]],carbon,2.8);
-    }
-    if(Math.abs(cos)>.32){
-      flank([[-151,90,94],[-96,126,74],[-89,127,74],[-116,89,96]],base);
-      flank([[-32,137,71],[-23,137,71],[-16,87],[-26,87]],carbon);
-      flank([[29,132,71],[38,129,70],[111,83,96],[96,84,96]],deep);
-      trim([[-110,114,79],[-63,133,72],[7,134,71],[31,128,71],[95,86,94]],'#eff7ffba',1.8);
-    }
-    if(sin>-.23) {
-      for(const z of [-1,1]){
-        edge([[117,88,57*z],[157,85,59*z],[210,76,51*z],[223,66,44*z]],shine,1.4);
-        edge([[33,132,68*z],[111,88,81*z]],base,4);
-      }
-      poly([[43,126,-58],[52,122,-18],[99,95,-39],[87,102,-66]],'#eef5ff1c');
-      quad(181,81,6,190,79,4,carbon);
-    }
-    const mirror=z=>{
-      const points=arr=>arr.map(([x,y,w])=>[x,y,w*z]);
-      poly(points([[79,86,94],[82,96,103],[104,99,109],[107,92,110],[99,87,107],[87,88,103]]),deep);
-      poly(points([[80,96,103],[90,102,110],[104,100,109],[107,94,110],[90,94,110]]),mid);
-    };
-    if(Math.abs(cos)>.24||end>0) mirror(side);
-    if(Math.abs(cos)<.13&&end>0)mirror(-side);
-    if(Math.abs(cos)>.075)for(const x of [-150,151])wheel(x,side,true);
-  }
-
   routeStage(2, () => {
     const amber='#ffbe00', blue='#3c7eff';
     const models=[
@@ -342,7 +203,7 @@
     const params=['最大马力 (Ps)','百公里加速 (s)','指导价 (万元)'];
     const maximum=[760,6.3,34], rows=[427,494,561];
     const barsX=[263,751], baseWidths=[445,445];
-    let selected=0, paint=0, angle=.51, rotating=true, change=1, swapped=false;
+    let selected=0, paint=0, angle=0, rotating=false, change=1, swapped=false;
     let elapsed=0, pass=0, jumped=false, victim=new Set();
     let from=[...models[0].values,...models[1].values];
     const rival=()=> (selected+1)%models.length;
@@ -389,23 +250,23 @@
         const u=j*Math.PI/28+angle;
         line(632+315*Math.cos(u),255+54*Math.sin(u),632+324*Math.cos(u),255+56*Math.sin(u),'#a3adbb',1.2);
       }
-      const rx=90+Math.abs(Math.cos(angle))*137;
+      const rx=90+Math.abs(Math.sin(angle-.66))*147;
       for(let k=0;k<12;k++)ellipse(254,rx*(1.18-k*.031),36-k*1.6,'#0b172d0b');
-      vehicle(632,250,.98,angle,paint,0);
+      su7Studio.draw(angle,paint);
       left('小米汽车  /  小米SU7  /  车型对比',52,92,13,'#6b7484');
       left('小米SU7',51,139,34,'#151d2b',800);
       left('中大型车    纯电动',52,175,15,'#525c6d');
       left('厂商指导价',52,223,14,'#677286');
       left(model(0).values[2].toFixed(2),50,260,35,'#eb5225',800);
       left('万',142,264,18,'#eb5225',700);
-      left('在售车型',1007,102,16,ink,700);
+      left('2024 款',1007,102,16,ink,700);
       models.forEach((m,i)=>{
         const y=124+i*39, active=i===selected;
         box(1007,y,215,32,4,active?'#fff6d6':'#ffffffb8',active?amber:'#d5dbe3',active?1.6:1);
         left(m.name,1020,y+17,14,ink,active?700:500);
         right(m.values[2].toFixed(2)+'万',1208,y+17,14,active?'#d8511f':'#596376',600);
       });
-      left('车身颜色',1007,279,14,ink);
+      left(['海湾蓝','熔岩橙','雅灰'][paint],1007,279,14,ink);
       paints.forEach((p,i)=>{
         dot(1094+41*i,279,15,paint===i?amber:'#c3ccd7');
         dot(1094+41*i,279,13,white);
@@ -460,27 +321,18 @@
           c.scale(dir(),1);
           for(let i=0;i<6;i++)line(-235+i*18,-15-i*6,-66,-15-i*6,'#fc5d2655',2);
           box(-109,-3,218,6,3,'#17223035');
-          vehicle(0,-2,.47,0,1,elapsed*-20,true);
+          su7Studio.draw(0,paint,true);
         });
       }
     }
     return {
-      init(g){g.accent=amber;},
+      init(g){g.accent=amber;su7Studio.preload();},
+      orbit(dx){rotating=false;angle+=dx*Math.PI/255;},
+      idle(dt){if(rotating)angle+=dt*Math.PI/3.2;},
       build(g){
         g.platform('podium',320,309,624);
         g.platform('showroom',51,339,1177);
-        // Keep the upper ledges on the projected silhouette as the studio rotates.
-        const cs=Math.cos(angle), sn=Math.sin(angle);
-        const roofWidth=119*Math.abs(cs)+131*Math.abs(sn);
-        g.platform('display-roof',632-24*cs-roofWidth/2,107-3*sn,roofWidth);
-        if(sn>-.12){
-          const hoodWidth=96*Math.abs(cs)+139*Math.abs(sn);
-          g.platform('display-hood',632+161*cs-hoodWidth/2,167+24*sn,hoodWidth);
-        }
-        if(sn<.12){
-          const trunkWidth=75*Math.abs(cs)+129*Math.abs(sn);
-          g.platform('display-trunk',632-190*cs-trunkWidth/2,165-27*sn,trunkWidth);
-        }
+        su7Studio.platforms(g,angle);
         g.platform('trim',1007,240,215);
         g.platform('trim-top',1007,124,215);
         g.platform('price',50,223,176);
@@ -497,7 +349,7 @@
         if(driving())g.platform('test-roof',carX()-66,558,107);
       },
       tick(g,dt){
-        if(rotating)angle+=dt*.34;
+        if(rotating)angle+=dt*Math.PI/3.2;
         if(change<1){
           change=Math.min(change+dt*1.25,1);
           for(const a of [g.p,g.e]){
@@ -531,19 +383,21 @@
         });
         left('懂车帝',98,34,27,'#131519',900);
         ['首页','选车','车型对比','车友圈','二手车','排行榜'].forEach((s,i)=>{
-          const x=[225,294,363,466,555,646][i];left(s,x,34,16,ink,i===2?700:500);
+          const x=[225,294,363,466,746,815][i];left(s,x,34,16,ink,i===2?700:500);
           if(i===2)box(x,54,64,4,2,amber);
         });
-        box(775,14,352,38,5,white,amber,2);left('小米SU7',790,34,15,'#494e5e');
-        box(1050,14,77,38,4,amber);label('搜索',1088,34,16,ink,'center',700);
+        left('新车资讯',891,34,15,ink,500);
+        left('经销商',1002,34,15,ink,500);
         left('杭州',1170,34,15,ink,600);icon('down',1213,34,16,ink);
         studio(g);table(g);
+        box(475,70,330,32,6,white,amber,2);left('小米 SU7',489,86,15,'#404653');
+        box(742,70,63,32,5,amber);label('搜索',773,86,14,ink,'center',700);
         box(0,624,1280,36,0,'#242a36');line(0,624,1280,624,amber,2);
         left('懂车帝实测',53,643,14,amber,700);
         left('加速测试     ·     制动距离     ·     碰撞测试',161,643,13,white);
         right(warning()?'制动预警':driving()?'试驾中   /   120 km/h':'试车场   /   准备就绪',1228,643,14,warning()?'#ff805e':white,600);
       },
-      status(){return {selected,rival:rival(),rotating,angle,change,paint,warning:warning(),car:driving()?carX():null,dir:dir(),jumped};}
+      status(){return {selected,rival:rival(),rotating,angle,frame:su7Studio.frame(angle),change,paint,warning:warning(),car:driving()?carX():null,dir:dir(),jumped};}
     };
   });
 

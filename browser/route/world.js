@@ -31,14 +31,14 @@ function createFight(number, image){
       g.bullets.push({owner,x,y,vx,vy,damage,ink,r:owner==='p'?9:6,life:4.8});
     },
     get phase(){return phase}, get resultTime(){return resultTime},
-    status:()=>stage.status?.(g)??{},leave(){stage.leave?.(g)},
+    orbit:stage.orbit ? dx=>{stage.orbit(dx);build()} : null, status:()=>stage.status?.(g)??{},leave(){stage.leave?.(g)},
     draw(){stage.draw(g)},update,act,point,begin,release:()=>keys.clear()
   };
   const inside=(b,x,y,r=0)=>x>=b.x-r&&x<=b.x+b.w+r&&y>=b.y-r&&y<=b.y+b.h+r;
   function build(){
     g.platforms=[];g.buttons=[];
     stage.build(g);
-    if(g.t<2.6||p.on==='start-search')g.platform('start-search',475,70,330);
+    g.platform('start-search',475,number===1?60:70,330);
     g.platform('floor',0,624,1280,36);
   }
   function fx(x,y,ink,n=12){
@@ -68,7 +68,8 @@ function createFight(number, image){
   function point(x,y){
     const control=g.buttons.findLast(b=>inside(b,x,y));
     if(!control)return false;
-    begin();control.handler(g,'click');build();return true;
+    if(number!==2||!['rotate','paint-0','paint-1','paint-2'].includes(control.id))begin();
+    control.handler(g,'click');build();return true;
   }
   function act(key,on=true,aim){
     if(!on){keys.delete(key);return}
@@ -206,7 +207,7 @@ function createFight(number, image){
       a.x=x0<b.x+b.w/2?b.x-12:b.x+b.w+12;a.vx=0;a.blocked=true;
     }
     a.y+=a.vy*dt;
-    if(a.y<64){a.y=64;a.vy=Math.max(10,a.vy)}
+    if(a.y<58){a.y=58;a.vy=Math.max(10,a.vy)}
     let landing;
     if(a.vy>=0){
       for(const b of g.platforms){
@@ -263,7 +264,11 @@ function createFight(number, image){
     });
   }
   function update(seconds){
-    if(phase!=='live'){if(phase!=='ready')resultTime+=seconds;return}
+    if(phase!=='live'){
+      if(phase!=='ready')resultTime+=seconds;
+      else if(stage.idle){stage.idle(seconds);build()}
+      return;
+    }
     const dt=seconds*g.speed;
     g.t+=dt;g.shake=Math.max(0,g.shake-dt);
     timers(p,dt);timers(e,dt);
@@ -283,7 +288,7 @@ function createFight(number, image){
     }
   }
   stage.init?.(g);
-  Object.assign(p,{x:640,y:70,on:'start-search'});
+  Object.assign(p,{x:640,y:number===1?60:70,on:'start-search'});
   if(number===3)e.max=e.hp=36;
   build();
   for(const a of [p,e]){a.px=a.x;a.py=a.y;arenaRig.init(a);arenaRig.step(a,0)}

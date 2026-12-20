@@ -39,7 +39,7 @@ const arenaRig=(()=>{
   }
   function draw(a,dark){
     lightInk=dark;
-    cursorV13.render(c,a,1,false,a.y<85?.65:.8);
+    cursorV13.render(c,a,1,false,a.y<85?.62:.8);
   }
   function drawGhost(a,dark,alpha=.35){
     lightInk=dark;
