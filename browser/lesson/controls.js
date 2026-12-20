@@ -57,7 +57,10 @@ function action(key){
  }
  if(key==='hit'||key==='pogo'){
   const down=key==='pogo'||held('down');
-  if(!down&&p.swing>0){queued=true;return}
+  if(!down&&p.swing>0){
+   if(L.feed?.event?.retry&&p.on==='card16'){queued=false;p.swing=0}
+   else{if(!L.feed||p.swing<=6)queued=true;return}
+  }
   strike(down)
  }
 }
@@ -146,7 +149,7 @@ listen(window,'blur',blurGame);
 listen(document,'visibilitychange',blurGame);
 listen(window,'resize',()=>{resizeGame();draw()});
 const describe=()=>JSON.stringify({
- stage:level.stage,pack:level.pack,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
+ stage:level.stage,pack:level.pack,pair:level.pair,nextPair:level.nextPair,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
  player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,assist:level.assist,
  protection:player.hp===1&&!level.feed,pogo:level.adPogo,unlocked,freeze:level.stop,
  surfaces:surfaces(),trigger:geometry().trigger,jump:geometry().jump,feed:level.feed,finished:level.finished

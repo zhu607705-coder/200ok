@@ -13,7 +13,7 @@ async function run(browser,width,height){
   p=st.player;f=st.feed;
  };
  const shot=async label=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+width+'-'+label+'.png'})};
- const speed=Math.min(515,Math.max(255,width*.48))/60;
+ const speed=.8*Math.min(515,Math.max(255,width*.48))/60;
  async function move(x,jump=false){
   const delta=x-p.x,dir=delta>0?'d':'a';
   const frames=Math.round(Math.abs(delta)/speed);
@@ -23,27 +23,37 @@ async function run(browser,width,height){
  }
  const attack=async x=>{
   await page.mouse.click(Math.min(width-2,Math.max(2,x)),height*.54);
-  await step(16);
+  await step(21);
  };
  await step(32);
  assert.equal(st.stage,'feed');await shot('arrival');
  for(let i=1;i<=24;i++){
   const c=f.platforms[i];
-  await step(38);
-  await move(c.x,true);
+  const ambush=process.env.TEST_AMBUSH&&i===4;
+  if(ambush){
+   await step(112);
+   assert.equal(f.event.key,'bug');
+   assert.equal(f.bugs[0].phase,'pursue');
+   assert.equal(p.on,'card3');
+   await shot('ambush');
+   await step(21);
+  }else{
+   await step(38);
+   await move(c.x,true);
+  }
   if(i===24){
    assert.equal(f.event.key,'pin');
    await k.press('Space');await step(18);await k.down('s');await k.press('j');await k.up('s');
    await step(42);await shot('smash');await step(60);break;
   }
-  assert.equal(p.on,c.id,'missed '+i+' at '+p.x+' '+p.on);
+  assert.equal(p.on,ambush?'card3':c.id,'missed '+i+' at '+p.x+' '+p.on);
   const key=f.event.key;
-  if(i===9&&process.env.TEST_RETRY){
+  if((i===9||i===17)&&process.env.TEST_RETRY){
    for(let n=0;n<3;n++)await step(3600);
-   assert(f.timeout&&st.finished);await shot('timeout');
+   assert(f.timeout&&st.finished);await shot('timeout'+i);
    await k.press('e');await step(1);
-   assert.equal(f.cleared,8);assert.equal(p.on,'card8');assert(!f.timeout);
-   await move(c.x,true);assert.equal(f.event.key,'catch');
+   assert.equal(f.cleared,i-1);assert.equal(p.on,'card'+(i-1));assert.equal(f.timeLeft,(i===9?7200:3600)-1);assert(!f.timeout);
+   await move(c.x,true);assert.equal(f.event.key,i===9?'catch':'wind');
   }
   if(i<10||['landing','intercept','signal','catch'].includes(key))await shot(key);
   let guard=0;
@@ -79,9 +89,15 @@ async function run(browser,width,height){
     await move(c.x+(e.lane-1)*c.w*.32);await step(28);await attack(c.x);
    }else if(key==='bug'){
     const b=f.bugs.find(b=>b.index===i);
+    assert(b.hits<=2,'more than two hits in one opening');
+    if(b.phase==='return')assert(b.round>=Math.ceil(b.max/2));
     if(b.phase==='rage'&&b.age<5)await shot('rage');
     if(b.phase==='return'&&b.age<5)await shot('burst'+i);
-    if(b.phase==='open'){
+    if(ambush&&b.phase==='tell'&&p.x<c.x+c.w/2+12){
+     // Jump clear of the upper card, to stay and fight on the lower one.
+     const lower=f.platforms[3];
+     await move(lower.x+lower.w*.34)
+    }else if(b.phase==='open'){
      if(Math.abs(b.x-p.x)>42)await move(b.x-Math.sign(b.x-p.x)*28);
      await attack(b.x)
     }else if(b.phase==='tell'&&b.frames-b.age<=5&&i!==20){
@@ -93,6 +109,10 @@ async function run(browser,width,height){
     await k.press('Space');await step(18);await k.down('s');await k.press('j');await k.up('s');await step(29)
    }else if(key==='pulse'){
     if(Math.abs(e.zone-e.marker)<.054&&!e.glow)await attack(c.x);else await step(6)
+   }else if(key==='express'||key==='duelist'){
+    if(e.phase==='cross'&&p.on&&e.direction*(p.x-c.x-c.w*e.sweep)<c.w*.31){
+     await k.press('Space');await step(46)
+    }else await step(2)
    }else if(key==='hurdle'){
     if(Math.abs(e.sweep)<.31&&!e.checked&&p.on){await k.press('Space');await step(47)}
     else await step(6)
@@ -101,6 +121,11 @@ async function run(browser,width,height){
   console.log(width,i,key,f.cleared,Math.round(f.timeLeft/60),p.hp);
   assert.equal(f.cleared,i,JSON.stringify({event:f.event,x:p.x,on:p.on,card:c,stage:st.stage}));
   assert(!f.lost);
+  if(ambush){
+   assert.equal(f.bugs[0].floor,3);assert.equal(f.remain,2);
+   assert.equal(f.cleared,4);
+   await move(f.platforms[3].x);await move(c.x,true);assert.equal(p.on,c.id)
+  }
  }
  assert.equal(f.cleared,24);assert(st.finished&&!f.lost);
  console.log('Cleared in',st.time,'seconds');await shot('done');

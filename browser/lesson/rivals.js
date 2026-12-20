@@ -2,17 +2,16 @@
 // Positions are fractions of the current card. The same lane drives collision,
 // warnings and animation, including during a rotation or camera movement.
 const rivals=(()=>{
- // 60 Hz. Leave the actual dash and shock travel times alone so existing
- // jump and counter timings still work. Only anticipation and rest change.
- const normal={tell:84,open:140},enraged={tell:63,open:114};
+ // Frames at 60 Hz. Keep the tell legible and shorten the idle time.
+ const normal={tell:52,open:77},enraged={tell:36,open:66};
  const tempo=b=>b.rage?enraged:normal;
- const hitPlayer=from=>damage(from,.5);
+ const hitPlayer=from=>damage(from);
  const roster={
   4:{name:'弹窗钳',color:'#ed3b2a',light:'#ffbb43',move:'横冲'},
   12:{name:'复写蛾',color:'#753bc7',light:'#d499ff',move:'镜像交叉'},
   20:{name:'吞榜兽',color:'#c61039',light:'#ffae2e',move:'重踏'}
  };
- const preview={'#claw':4,'#mirror':12,'#king':20,'#finalhit':24};
+ const preview={'#express':7,'#feint':13,'#heartbeat':16,'#catch':9,'#signal':10,'#landing':14,'#intercept':18,'#claw':4,'#mirror':12,'#king':20,'#finalhit':24};
  const active=()=>level?.feed?.event?.key==='bug'?level.feed.bugs.find(b=>b.index===level.feed.cleared+1):null;
  const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const pauseMotion=()=>lessMotion.matches;
@@ -22,7 +21,7 @@ const rivals=(()=>{
  }
  function begin(card){
   const b=active(),side=player.x>card.x?-1:1;
-  Object.assign(b,{max:b.hp,dir:-side,lane:.31*side,phase:'',round:0,impact:0,block:0,
+  Object.assign(b,{max:b.hp,floor:card.index,away:0,hops:0,hits:0,dir:-side,lane:.31*side,phase:'',round:0,impact:0,block:0,
     hitBy:level.slashId,shake:0,rage:false,parries:0,fx:[],flash:0,alt:false});
   b.x=card.x+card.w*b.lane;
   phase(b,'enter',48);
@@ -43,25 +42,59 @@ const rivals=(()=>{
   }
   tone(130+power*10,46,.15);tone(1270,240,.075);
  }
- function warn(b){
-  b.round++;
+ // index identifies the news event for its whole lifetime. Only floor
+ // changes during a chase, so lower-card kills credit the original story.
+ function startChase(b,target){
+  const f=level.feed;
+  b.next=b.floor+Math.sign(target-b.floor);
+  const dest=f.platforms[b.next];
+  const farSide=player.x>dest.x?-1:1;
+  b.arrive=farSide*(b.index===12?.29:.32);
+  b.dir=Math.sign(dest.x+dest.w*b.arrive-b.x)||b.dir;
+  b.fx.length=0;b.away=0;b.reward=b.block=0;
+  phase(b,'pursue',b.index===12?24:b.index===20?34:29);
+  tone(185,520,.14)
+ }
+ function chasePoint(b,u){
+  const cards=level.feed.platforms,from=cards[b.floor],to=cards[b.next];
+  const arc=geometry().step*(b.index===12?.42:b.index===20?.94:.7);
+  return {x:lerp(from.x+from.w*b.lane,to.x+to.w*b.arrive,smooth(u)),
+   y:lerp(from.y,to.y,u)-arc*4*u*(1-u)}
+ }
+ function chase(b,u,end){
+  Object.assign(b,chasePoint(b,u));
+  if(!end)return;
+  b.floor=b.next;b.next=null;b.lane=b.arrive;b.hops++;
+  const target=level.feed.platforms.find(t=>t.id===player.on);
+  if(target&&target.index!==b.floor){startChase(b,target.index);return}
+  burst(b.x,b.y,roster[b.index].color,8);
+  warn(b,true);
+ }
+ function warn(b,closing=false){
+  b.round++;b.hits=0;
   b.from=b.lane;
-  b.to=-Math.sign(b.lane||1)*.33;
-  b.dir=Math.sign(b.to-b.lane);
+  const card=level.feed.platforms[b.floor];
+  // A stomp locks onto the player when the warning appears.
+  b.to=b.index===20?clamp((player.x-card.x)/card.w,-.38,.38):-Math.sign(b.lane||1)*.39;
+  b.dir=Math.sign(b.to-b.lane)||b.dir||1;
   b.tagged=false;b.block=0;
-  phase(b,'tell',tempo(b).tell);tone(249,600,.24)
+  phase(b,'tell',tempo(b).tell-(closing?7:0));tone(249,600,.24)
+ }
+ function recover(b){
+  b.block=b.reward=0;
+  phase(b,'recover',b.rage?14:19)
  }
  function stun(b){
   phase(b,'open',tempo(b).open);b.block=0;
   crack(b,7,'#19ac99');tone(850,1260,.16);
  }
- function wound(b,n,parry=false){
+ function wound(b,parry=false){
   if(b.hurt||!b.hp)return;
-  b.hp=Math.max(0,b.hp-n);b.hurt=11;b.flash=4;b.hitBy=level.slashId;
+  b.hits++;b.hp--;b.hurt=15;b.flash=4;b.hitBy=level.slashId;
   level.feed.event.count=b.max-b.hp;
   player.hit=true;
   level.stop=parry?.087:.043;
-  if(parry){b.parries++;player.inv=Math.max(player.inv,23);b.reward=30;}
+  if(parry){b.parries++;player.inv=Math.max(player.inv,12);b.reward=30;}
   crack(b,parry?10:6,roster[b.index].color);
   if(!b.hp){
    phase(b,'return',48);level.stop=.095;crack(b,15,roster[b.index].color);
@@ -74,16 +107,24 @@ const rivals=(()=>{
   if(b.index===12&&b.hp===2&&!b.alt){
    b.alt=true;phase(b,'swap',35);b.from=b.lane;return
   }
-  if(parry)stun(b)
+  if(b.hits>=2)recover(b);
+  else if(parry)stun(b)
  }
- function step(card){
+ function step(){
   const b=active(),p=player,s=layout.scale,f=level.feed;
+  const card=f.platforms[b.floor];
   b.age++;
   for(const k of ['flash','hurt','impact','shake','block','reward'])if(b[k])b[k]--;
   b.fx=b.fx.filter(q=>{
    q.x+=q.vx*s/card.w;q.y+=q.vy;q.vy+=.24;return --q.life>0
   });
   const u=sat(b.age/b.frames),end=b.age>=b.frames;
+  if(b.phase==='pursue'){chase(b,u,end);return}
+  const target=f.platforms.find(t=>t.id===p.on);
+  b.away=target&&target.index!==b.floor?b.away+1:0;
+  if(b.away>=6&&['tell','open','recover'].includes(b.phase)){
+   startChase(b,target.index);return
+  }
   const sync=()=>{b.x=card.x+b.lane*card.w;b.y=card.y};
   sync();
   if(b.phase==='return'){
@@ -96,8 +137,12 @@ const rivals=(()=>{
    }
    return
   }
-  if(b.phase==='enter'||b.phase==='rage'){
-   if(end)warn(b);return
+  if(['enter','rage','recover'].includes(b.phase)){
+   if(end){
+    if(target&&target.index!==b.floor)startChase(b,target.index);
+    else warn(b)
+   }
+   return
   }
   if(b.phase==='swap'){
    b.lane=b.from*Math.cos(Math.PI*u);sync();if(end)warn(b);return
@@ -118,16 +163,18 @@ const rivals=(()=>{
    b.lane=lerp(b.from,b.to,smooth(u));sync()
   }
   const dx=b.x-p.x,dy=card.y-p.y,ground=Math.abs(dy)<20*s;
-  const swing=p.swing>=6&&b.hitBy!==level.slashId&&dy>=-12*s&&dy<=49*s;
-  const reach=d=>Math.abs(d)<geometry().reach+8*s&&d*p.bladeFace>=-16*s;
+  const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=-12*s&&dy<=49*s;
+  const reach=d=>Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
   const blade=swing&&reach(dx);
   const mirror=b.index===12,clone=card.x-b.lane*card.w;
-  const dive=p.dive&&dy>0&&dy<62*s&&Math.abs(dx)<37*s;
-  if(dive&&b.phase!=='tell'){
-   lift(geometry().step*.86,16);wound(b,2,true);return
+  const dive=p.dive&&p.vy>0&&dy>0&&dy<50*s&&Math.abs(dx)<28*s;
+  // A pogo on a stunned rival never restarts its damage window.
+  if(dive&&!b.hurt&&!b.tagged&&b.phase!=='tell'){
+   lift(geometry().step*.86,16);wound(b,b.phase!=='open');return
   }
+  const counter=swing&&p.swing>=feedSwingFrames-5&&p.bladeFace*dx>=0&&!b.tagged;
   if(b.phase==='open'){
-   if(blade)wound(b,1);
+   if(blade)wound(b);
    else if(mirror&&swing&&reach(clone-p.x)){
     b.block=24;b.hitBy=level.slashId;tone(310,120,.13);
    }
@@ -138,28 +185,30 @@ const rivals=(()=>{
    return
   }
   if(b.phase==='rush'){
-   if(blade&&Math.abs(dx)<63*s){wound(b,1,true);return}
+   if(counter&&Math.abs(dx)<52*s){wound(b,true);return}
    if(ground&&!b.tagged&&(Math.abs(dx)<26*s||mirror&&Math.abs(clone-p.x)<22*s)){
     b.tagged=true;hitPlayer(Math.abs(dx)<26*s?b.x:clone);
    }
   }else if(b.phase==='shock'){
    b.radius=u*card.w*1.04;
    const dist=Math.abs(dx)-b.radius;
-   if(!b.tagged&&swing&&p.bladeFace*dx>=0&&dist>=-12*s&&dist<54*s){
-    b.tagged=true;wound(b,1,true);return
+   if(counter&&dist>=0&&dist<38*s){
+    wound(b,true);return
    }
    if(!b.tagged&&ground&&Math.abs(dist)<18*s){b.tagged=true;hitPlayer(b.x)}
   }
-  if(end)stun(b)
+  if(end){if(b.tagged)recover(b);else stun(b)}
  }
  function hintText(){
   const b=active(),touch=layout.touch;
   switch(b.phase){
+   case 'pursue':return '[跨层追击] 看落点，准备跳跃或迎击';
+   case 'recover':return b.tagged?'[受击] 下轮跳过攻击才能破防':'[回防] 拉开距离，准备迎击';
    case 'enter':return '[热榜失控] '+roster[b.index].name+' 正在入侵';
    case 'return':return '[破防] 推送已被打回热榜';
    case 'rage':return '[暴走] 下一次重踏会加速';
    case 'swap':return '[交换] 看清青色眼睛的位置';
-   case 'open':return b.index===12?'[反击] 追击青色眼睛的真身':'[破防] 靠近连续挥剑，或跳起下劈';
+   case 'open':return b.index===12?'[反击] 追击青色眼睛的真身':'[破防] 靠近挥剑或下劈，剩 '+(2-b.hits)+' 击';
    case 'leap':case 'shock':return '[震波] 跳起躲避，或迎着红浪挥剑';
    default:return b.index===20?'[重踏] 远离落点，跳过震波':'['+roster[b.index].move+'] '+(touch?'上推跳过，或点按格挡':'跳过红线，或迎击格挡')
   }
@@ -262,13 +311,31 @@ const rivals=(()=>{
    }
   }
   if(!b)return;
-  const card=f.platforms[b.index],s=layout.scale,k=Math.min(s*1.12,card.w/174);
+  const card=f.platforms[b.floor],s=layout.scale,k=Math.min(s*1.12,card.w/174);
   const u=sat(b.age/b.frames),r=roster[b.index],origin=rankPoint(b);
-  const x=b.x,y=card.y+f.scroll,left=card.x-card.w/2;
+  const x=b.x,y=b.y+f.scroll,left=card.x-card.w/2;
   const enter=b.phase==='enter',out=b.phase==='return',moth=b.index===12,boss=b.index===20;
   c.save();c.beginPath();c.rect(0,feedHead(),W,layout.floor-feedHead());c.clip();
   const open=b.phase==='open';
   const hue=open?'#009882':r.color;
+  if(b.phase==='pursue'){
+   const mark=chasePoint(b,1),py=mark.y+f.scroll;
+   box(mark.x-31*k,py-8*k,62*k,9*k,2,r.color);
+   label('▼',mark.x,py-23*k,15,r.color,'center',850);
+   for(let i=0;i<16;i++){
+    const q=chasePoint(b,i/16);
+    dot(q.x,q.y+f.scroll-14*k,2*k,r.color)
+   }
+   if(!pauseMotion())for(let j=3;j>0;j--){
+    const q=chasePoint(b,Math.max(0,u-j*.07));
+    c.globalAlpha=.17;sprite(b.index,q.x,q.y+f.scroll,k,b.dir,'leap')
+   }
+   c.globalAlpha=1;sprite(b.index,x,y,k,b.dir,'leap',false,false,b.rage);
+   const cx=clamp(mark.x,68,W-68),cy=clamp(py-88*k,feedHead()+17,layout.floor-16);
+   box(cx-47,cy-12,94,24,5,'#28172c');
+   label('追击 · 第 '+b.next+' 层',cx,cy,12,WHITE,'center',700);
+   c.restore();return
+  }
   if(enter||out){
    const progress=enter?smooth(u):1-smooth(u);
    const px=lerp(origin.x,x,progress),py=lerp(origin.y,y-32*k,progress)-Math.sin(progress*Math.PI)*54*k;
@@ -353,8 +420,8 @@ const rivals=(()=>{
    for(const d of [-1,1])path('M0 -4L'+(d*124*k)+' 0L0 4Z',d===1?'#0ad6c0':'#f89628');
    c.restore()
   }
-  const msg=out?'击破！':enter?'热榜入侵  /  '+r.name:b.reward?'完美反击':b.phase==='rage'?'强占榜首！':open?(moth?'青眼是真身':'破防 · 追击'):b.phase==='swap'?'分身交换':b.block?'护甲格挡':r.move;
-  const tx=clamp(card.x,83,W-83),ty=Math.max(feedHead()+19,y-112*k);
+  const msg=out?'击破！':b.phase==='recover'?(b.tagged?'未破防':'重新架防'):enter?'热榜入侵  /  '+r.name:b.reward?'完美反击':b.phase==='rage'?'强占榜首！':open?(moth?'青眼是真身':'破防 · 剩 '+(2-b.hits)+' 击'):b.phase==='swap'?'分身交换':b.block?'护甲格挡':r.move;
+  const tx=clamp(card.x,83,W-83),ty=clamp(y-112*k,feedHead()+19,layout.floor-17);
   const w=msg.length*14+35;
   box(tx-w/2,ty-14,w,28,5,open?'#007e70':'#28172c');
   label(msg,tx,ty,14,WHITE,'center',750);

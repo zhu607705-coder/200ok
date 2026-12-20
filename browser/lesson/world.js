@@ -57,7 +57,7 @@ function reset(){
   cast:0,dive:false,push:0,jumpBuffer:0,coyote:0,swing:0,hit:false,drop:null,falling:false};
  const {bugX,adX,adY}=geometry();
  level={stage:'approach',intro:0,age:0,stop:0,bug:{x:bugX,y:layout.floor,hp:3,dir:-1,flash:0,hurt:0},
-  ad:{x:adX,y:adY,alive:true},pack:[],packAge:0,slashId:0,attempt:false,misses:0,assist:false,lock:2,adPogo:false,chainFlash:0,
+  ad:{x:adX,y:adY,alive:true},pack:[],packAge:0,pair:0,nextPair:0,slashId:0,attempt:false,misses:0,assist:false,lock:2,adPogo:false,chainFlash:0,
   particles:[],fragments:[],popup:0,healthGlow:0,cacheGlow:0,feed:null,tip:'',tipTime:0,finished:false};
  tabCursor.init();
 }
@@ -140,8 +140,8 @@ function strike(down=false){
   tone(540,100,.12);return;
  }
  if(p.dive||p.swing>0)return;
- p.swing=12;p.hit=false;p.bladeFace=p.face;L.slashId++;
- tone(670,185,.088,0,.03);
+ p.swing=L.feed?feedSwingFrames:12;p.hit=false;p.bladeFace=p.face;L.slashId++;
+ tone(670,185,L.feed?.145:.088,0,.03);
 }
 function damage(from,amount=1){
  const p=player;
@@ -164,41 +164,42 @@ function hitBug(b){
  if(!b.hp){if(b===level.bug)releasePack();fracture('bug',b.x,b.y-11*layout.scale);tone(680,1310,.17,.05)}
  dispatch('bug-hit',{hp:b.hp,cache:p.cache})
 }
-// Advance the two flanks independently. Queue the outer attackers behind
-// the innermost one so that they cannot collapse into a single sprite.
+const pairCount=3, patrolScale=1.3;
+function patrolRange(side){
+ const near=23*layout.scale,far=Math.max(near+5,W*.42);
+ return side<0?[W/2-far,W/2-near]:[W/2+near,W/2+far]
+}
 function releasePack(){
  const L=level;
- if(L.pack.length||L.stage!=='combat')return;
- L.packAge=0;
- for(const side of [-1,1])for(let i=0;i<3;i++){
-  L.pack.push({x:side<0?-22:W+22,y:layout.floor,dir:-side,hp:3,side,slot:i,
-    delay:i*12,hurt:0,flash:0,hitBy:-1})
- }
- dispatch('swarm-start',{count:6})
+ if(L.stage!=='combat'||L.pair>=pairCount||L.pack.some(b=>b.hp))return;
+ L.pair++;L.nextPair=L.packAge=0;
+ L.pack=[-1,1].map(side=>{
+  const [lo,hi]=patrolRange(side);
+  return {x:side<0?lo:hi,y:layout.floor,dir:-side,hp:3,side,hurt:0,flash:0,hitBy:-1}
+ });
+ if(L.pair===1)dispatch('swarm-start',{count:pairCount*2});
+ dispatch('pair-start',{pair:L.pair,count:2})
 }
 function packStep(){
- const L=level,s=layout.scale,p=player;
- if(!L.pack.length)return;
- L.packAge++;
- const countBefore=L.pack.filter(b=>b.hp>0).length;
- for(const side of [-1,1]){
-  let index=0;
-  for(const b of L.pack){
-   if(b.side!==side)continue;
-   if(!b.hp){b.flash=0;continue}
-   if(b.delay){b.delay--;continue}
-   const spacing=Math.min(33*s,W*.096);
-   const goal=clamp(p.x+side*(18*s+spacing*index++),19*s,W-19*s);
-   b.dir=Math.sign(goal-b.x)||-side;
-   if(!b.hurt){
-    const speed=Math.min(5.8,Math.max(2.15,Math.abs(goal-b.x)*.031));
-    b.x+=clamp(goal-b.x,-speed,speed)
-   }
-   fightBug(b,0,W,true)
-  }
+ const L=level;
+ if(!L.pair)return;
+ if(L.nextPair){
+  if(--L.nextPair===0)releasePack();
+  return
  }
- if(countBefore&&!L.pack.some(b=>b.hp)){
-  chime();hint('围攻解除！跳到广告上方，下劈借力。',94);dispatch('swarm-clear')
+ if(!L.pack.some(b=>b.hp))return;
+ L.packAge++;
+ for(const b of L.pack){
+  if(!b.hp){b.flash=0;continue}
+  // The patrol limits depend only on the viewport, never on the player.
+  const [lo,hi]=patrolRange(b.side);
+  if(!b.hurt)b.x+=b.dir*clamp((hi-lo)/150,1.25,3.7);
+  if(b.x<=lo||b.x>=hi){b.x=clamp(b.x,lo,hi);b.dir=b.x===lo?1:-1}
+  fightBug(b,lo,hi,true)
+ }
+ if(!L.pack.some(b=>b.hp)){
+  if(L.pair<pairCount)L.nextPair=42;
+  else{chime();hint('虫群已清除！跳到广告上方，下劈借力。',94);dispatch('swarm-clear')}
  }
 }
 
@@ -212,9 +213,10 @@ function fightBug(b,lo,hi,swarm=false){
   if(b.x<lo||b.x>hi){b.dir=b.x<lo?1:-1;b.x=clamp(b.x,lo,hi)}
  }
  const dx=b.x-p.x;
- const vertical=p.y>=b.y-16*s&&p.y<=b.y+46*s;
+ const extra=swarm?4:0;
+ const vertical=p.y>=b.y-(16+extra)*s&&p.y<=b.y+46*s;
  if(vertical&&p.swing>=6&&b.hitBy!==level.slashId&&dx*p.bladeFace>=-18*s&&Math.abs(dx)<=geometry().reach)hitBug(b);
- else if(b.hp&&!b.hurt&&vertical&&Math.abs(dx)<21*s)damage(b.x)
+ else if(b.hp&&!b.hurt&&vertical&&Math.abs(dx)<(21+extra)*s)damage(b.x)
 }
 function combat(lastY){
  const m=geometry(),L=level,p=player,b=L.bug,a=L.ad;

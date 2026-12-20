@@ -57,7 +57,7 @@ function statusBar(){
    if(level.cacheGlow&&j===p.cache-1)box(134+j*22,-9,23,18,4,'#baf3e4');
    box(136+j*22,-6,18,12,2,j<p.cache?teal:'#e2e8ed')
   }
-  if(p.hp===1&&!level.feed)label('无痕保护',layout.narrow?0:206,layout.narrow?20:0,12,skyBlue,'left',700)
+  if(p.hp===1&&!level.feed)label('无痕保护',W<860?0:206,W<860?20:0,12,skyBlue,'left',700)
  });
 }
 function keyboardNote(text,x,y,w,accent='#536984'){
@@ -78,7 +78,7 @@ function instruction(){
  if(L.finished)return;
  let msg=L.tipTime?L.tip:'';
  if(!msg&&L.stage==='combat'&&L.pack.some(v=>v.hp)&&L.packAge<120){
-  msg=t?'[连续攻击] 左右迎击，或跳过虫群下劈':'[J / 左键] 一刀扫多只，或越过虫群下劈'
+  msg=t?'[连续攻击] 左右迎击，或跳过虫群下劈':'[J / 左键] 左右迎击，或越过虫群下劈'
  }
  if(!msg)switch(L.stage){
   case 'approach':msg=t?'[摇杆] 走到搜索栏下方':'[A / D] 走到搜索栏下方';break;
@@ -254,11 +254,11 @@ function drawBrowser(){
    c.restore()
   }
   const alive=L.pack.filter(v=>v.hp>0);
-  if(alive.length){
-   for(const v of L.pack)if(!v.delay&&(v.hp||v.flash))pests.bug(v.x,v.y,m.s,v.hp||1,gameTime+v.slot*.3,v.dir,v.flash>0,v.hurt/10);
+  if(alive.length||L.nextPair){
+   for(const v of alive)pests.bug(v.x,v.y,m.s*patrolScale,v.hp,gameTime+v.side*.3,v.dir,v.flash>0,v.hurt/10);
    const y=layout.shell+(layout.short?17:24);
    const dx=W<540?W-13:W*.5;
-   label('正义的群殴  × '+alive.length,dx,y,layout.short||W<460?11:15,'#7433b5',W<540?'right':'center',700)
+   label((W<460?'':'正义的群殴  ')+(L.nextPair?'下一波 '+(L.pair+1):'第 '+L.pair+' 波')+' / '+pairCount,dx,y,layout.short||W<750?11:15,'#7433b5',W<540?'right':'center',700)
   }
   if(a.alive&&q>.82){
    c.save();c.globalAlpha=smooth((q-.82)/.18);
@@ -289,7 +289,7 @@ function drawActor(){
  if(p.dive){
   at(p.x,p.y-31*s,s,()=>{c.rotate(Math.PI/2);asciiSword(42,gameTime,{attack:true})});
  }else{
-  const a=p.swing?1-p.swing/12:0;
+  const a=p.swing?1-p.swing/(L.feed?feedSwingFrames:12):0;
   at(p.x,p.y-30*s,s,()=>{
    c.scale(p.swing?p.bladeFace:p.face,1);
    if(p.swing){
@@ -301,7 +301,9 @@ function drawActor(){
     }
     c.globalAlpha=1
    }
-   c.rotate(p.swing?lerp(-1.1,.91,easeOut(a)):-.42);
+   const angle=!L.feed?lerp(-1.1,.91,easeOut(a)):
+    a<.68?lerp(-1.1,.91,smooth(a/.68)):lerp(.91,-.42,smooth((a-.68)/.32));
+   c.rotate(p.swing?angle:-.42);
    asciiSword(p.swing?76:50,gameTime,{attack:p.swing>0});
   })
  }
