@@ -50,13 +50,17 @@ const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../pro
       assert.equal(row.hazard,null);
     }
     if(kind==='F'||kind==='S'){
-      if(kind==='S'){assert(row.hazard.t<-.34);await shot('bait')}
-      await step(Math.ceil((-row.hazard.t)*60));
-      while(row.hazard&&Math.abs(row.hazard.x-p.x)>83)await step(1);
-      assert(row.hazard?.live);
-      await aim(row.hazard.x,row.y-14,'left');await step(3);
-      assert.equal(row.hazard,null);deflected=true;await shot('counter');
-      await step(20);
+      if(kind==='S'){assert(row.hazard.bait);await shot('bait')}
+      for(let cut=0;cut<(n>=80?2:1);cut++){
+        assert.equal(row.hazard.returning,cut===1);
+        await step(Math.ceil((-row.hazard.t)*60));
+        for(let ticks=0;ticks<90&&row.hazard&&Math.abs(row.hazard.x-p.x)>83;ticks++)await step(1);
+        assert(row.hazard?.live&&!f.failed);
+        await aim(row.hazard.x,row.y-14,'left');await step(3);
+        deflected=true;await shot(cut?'return':'counter');
+        await step(20);
+      }
+      assert.equal(row.hazard,null);
     }
     if(kind==='^'){
       const dx=Math.abs(row.hazard.x-p.x);
@@ -87,12 +91,11 @@ const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../pro
     if(p.x<976)await walk('d',20);
     await k.press('Space');await step(45);
   }
-  console.log('Reached core',p,s.scene.coreHp);
+  assert.equal(p.on,'rank-1');
   for(let i=0;i<22&&!s.scene.doubleJump;i++){
     if(p.x<973)await walk('d',20);
     await aim(1086,161,'left');await step(24);
   }
-  console.log('Unlocked',p,s.scene.coreHp);
   assert(s.scene.doubleJump);assert.equal(s.phase,'rest');await shot('unlocked');
   await k.down('a');await k.press('Space');await step(40);
   await k.press('Space');await step(Math.max(0,Math.round((p.x-655)/5.67)));

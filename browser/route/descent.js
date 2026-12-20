@@ -42,7 +42,8 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     const kind=n===bottom?'#':index===0?'+':sections[zone][2].split(' ')[index-1];
     const home=lanes[zone][index];
     const dir=index===0?1:Math.sign(home-lanes[zone][index-1]);
-    return {n,kind,y:yOf(n),home,x:home,w:n===bottom?0:156-zone*7,
+    const double=n>=80&&(kind==='S'||kind==='F');
+    return {n,kind,double,y:yOf(n),home,x:home,w:n===bottom?0:156-zone*7,
       dir,age:-1,cleared:false,shift:0};
   });
   let floor=0,checkpoint=0,retries=0,active=true,failed=0,landTime=0;
@@ -51,7 +52,7 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     const r=rows[checkpoint],x=checkpoint===0?475:r.home-r.w/2-96;
     floor=checkpoint;
     g.cameraY=step*floor;
-    for(const row of rows.slice(floor,floor+11))Object.assign(row,{age:-1,x:row.home,shift:0,cleared:false});
+    for(const row of rows.slice(floor,floor+11))Object.assign(row,{age:-1,x:row.home,shift:0,cleared:false,back:null});
     Object.assign(p,{x,y:r.y,px:x,py:r.y,on:'feed-'+floor+'-L',vx:0,vy:0,face:1,jumps:1,
       drop:0,stun:0,inv:0,coyote:0,burst:0,evade:0,slash:0,castPose:0,dive:false,hurt:0});
     g.cache=Math.max(36,g.cache);
@@ -81,13 +82,23 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
       return {type:'snap',x:r.target,w:72,h:32,live:t>=0,t};
     }
     if(k==='F'||k==='S'){
-      const t=r.age-(k==='F'?.31:.86);
-      return {type:'cut',x:lip-d*(16+Math.max(0,t)*(k==='S'?610:435)),w:56,h:24,live:t>=0,t};
+      // Later headlines hit twice. The second cut comes from behind, even on a parry.
+      const returning=r.back!=null;
+      const delay=returning?.48:k==='F'?.31:.86;
+      const t=r.age-(returning?r.back:0)-delay;
+      const origin=returning?clamp(r.target-d*100,L+30,R-30):lip-d*16;
+      const dir=returning?d:-d;
+      const bait=!returning&&k==='S'&&t<-.34;
+      const feint=bait&&r.age>0?Math.sin(Math.PI*r.age/.52)*49:0;
+      const x=origin+dir*(feint+Math.max(0,t)*(returning?585:k==='S'?610:435));
+      if(x<L-28||x>R+28||(returning&&(x-lip)*d>12))return null;
+      return {type:'cut',x,w:56,h:24,live:t>=0,t,dir,delay,bait,returning};
     }
     return null;
   }
   function parry(r,h,pogo){
-    r.cleared=true;
+    if(r.double&&!h.returning)r.back=r.age;
+    else r.cleared=true;
     strike(h.x,r.y-16);
     if(pogo)bounce();
   }
@@ -123,6 +134,10 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     }
     for(const r of nearby()){
       if(r.age>=0)r.age+=dt;
+      if(r.double&&r.age>=0&&r.back==null){
+        const h=hazard(r);
+        if(!h||h.live&&(h.x-r.target)*h.dir>48)r.back=r.age;
+      }
       if(r.kind==='>')r.x=r.home+Math.sin(g.t*2.5+r.n)*48;
       if(r.kind==='?'||r.kind==='<'){
         const approach=r.kind==='?'?r.n===floor:floor===r.n&&Math.abs(p.x-r.home)<183;
@@ -164,6 +179,17 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     ['一列火车穿过雪国森林','冬日来信'],['日出时山脊变成粉色','远山摄影'],
     ['百年铁路桥亮起暖光','夜游指南'],['暴雪过后，枝头来了新客','自然观察'],['向北追踪冰原马群','地理周刊']
   ];
+  const headlines={
+    '^':['熊猫树下冒出一排竹笋','海边突现锋利礁石','列车前方发现碎冰','穿过雪山的锯齿线','铁路桥下栅栏突然升起','枝头的刺藏在雪里','马群跨过最后一道围栏'],
+    '!':['树下刚刚传来一声脆响','警戒线锁定游客落脚点','列车经过，积雪松动','红色标记下的冰层开裂','不要在桥头停留','小鸟刚落下，树枝就断了','脚下的薄冰开始碎裂'],
+    '?':['熊猫刚才还在这棵树上','地图上的码头消失了','车站临时更换站台','登山队发现假路标','旧入口竟是一张照片','这根枝条是影子','牧民说那不是出口'],
+    '>':['熊猫踩上了会动的树枝','码头随潮水移动','站台边缘正在伸缩','积雪正沿着斜坡移动','桥面正在开合','风把树枝推向一边','草原上的移动栅栏'],
+    '~':['下树比上树还费劲','海岸突发离岸流','列车突然开始倒退','翻越山脊时遭遇逆风','桥上通道改为单行','逆风的小鸟停在半空','马群顶着风向前走'],
+    '<':['熊猫刚靠近，树枝弹开了','浮桥正向岸外滑去','车门在眼前滑开','雪坡出口突然远了','桥头的吊索猛地绷紧','枝条弹回原位','栅栏会在靠近时后退'],
+    B:['谁在熊猫直播间刷屏','海边小镇涌入虚假游客','同一乘客发了百条评论','雪山照片遭遇刷赞','谁在桥下复制消息','同一声鸟鸣重复了一百次','草原上混进了机器马'],
+    F:['熊猫突然扑向镜头','快艇划过防波堤','快车即将通过本站','雪崩预警刚刚发布','一束强光扫过桥面','飞鸟贴地掠过','马群正迎面冲来'],
+    S:['熊猫假装睡着了','退潮后还有一个浪头','末班车临时晚点','落雪前的短暂平静','桥头的灯闪了两次','小鸟虚晃了一下','领头马突然停步']
+  };
   function drawTile(r,x,w,main){
     const current=r.n===floor,save=r.n%10===0;
     const ink=save?teal:current?red:'#61728b';
@@ -172,7 +198,7 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     box(x,y,w,58,8,'#fff',current?ink:'#dbe1e9',1);
     line(x+6,y+1,x+w-6,y+1,ink,3);
     if(!main){
-      if(w<50)return;
+      if(w<62)return;
       if(save)label(r.n===0?'下滑阅读':'断点续读',x+w/2,y+29,13,ink,'center',700,sans,w-10);
       else {
         const likes=1+(r.n*97%930)/100;
@@ -184,7 +210,8 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
       return;
     }
     const ix=(r.n*3+Math.floor(r.n/11)+1)%photos.length;
-    const [title,source]=photos[ix];
+    const [original,source]=photos[ix];
+    const title=r.kind==='.'?original:headlines[r.kind]?.[ix]||original;
     if(r.n===0){
       icon('search',x+28,y+29,19,grey);
       label('寻找下方缺口，潜入热榜',x+50,y+29,17,dark,'left',650);
@@ -225,20 +252,19 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
       [' \\ . / ','{>##<}','(o%%o)',phase?'/|  |\\':'/ \\/ \\'].forEach((s,i)=>
         label(s,x,y-31+i*8,11,i===2?dark:'#a33978','center',900,mono));
     }else{
-      const color=r.kind==='S'&&h.t<-.34?amber:red;
+      const color=h.bait?amber:red;
       c.save();
       if(!h.live){
-        c.setLineDash([7,6]);line(x,y-12,x-r.dir*174,y-12,color,1.5);
+        c.setLineDash([7,6]);line(x,y-12,x+h.dir*174,y-12,color,1.5);
         c.setLineDash([]);
-        const bait=color===amber;
-        const remaining=clamp(-h.t/(r.kind==='S'?.86:.31),0,1);
+        const remaining=clamp(-h.t/h.delay,0,1);
         if(r.age>=0){
           line(x-28,y-29,x+28,y-29,'#d5dce4',4);
           line(x-28,y-29,x-28+remaining*56,y-29,color,4);
         }
-        label(bait?'…':'!',x,y-40,19,color,'center',900,mono);
+        label(h.returning?'!!':h.bait?'…':'!',x,y-40,19,color,'center',900,mono);
       }
-      c.translate(x,y-12);c.scale(-r.dir,1);
+      c.translate(x,y-12);c.scale(h.dir,1);
       label(h.live?'==>>>':'> > >',0,0,19,color,'center',950,mono);
       if(h.live){
         label('---==',-50,3,15,'#f0385466','center',700,mono);
@@ -303,12 +329,12 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     next.forEach((r,i)=>{
       const y=350+i*64,color=r.kind==='+'?teal:i===0?red:dark;
       label(fmt(r.n),1025,y,16,color,'left',800,mono);
-      label(types[r.kind][0],1067,y,15,color,'left',750);
-      label(types[r.kind][1],1025,y+23,13,grey,'left',500);
+      label(types[r.kind][0]+(r.double?' × 2':''),1067,y,15,color,'left',750);
+      label(r.double?'第二刀从身后折返':types[r.kind][1],1025,y+23,13,grey,'left',500);
       if(r.n===floor)label('当前',1244,y,12,color,'right',700);
     });
     box(0,624,1280,36,0,'#fff');line(0,624,1280,624,'#d9e1eb',1);
-    const hint=g.noticeTime>0?g.notice:floor===0?'向右走，从箭头处落下 ↓':types[rows[floor].kind][1];
+    const hint=g.noticeTime>0?g.notice:floor===0?'向右走，从箭头处落下 ↓':rows[floor].back!=null&&!rows[floor].cleared?'小心身后！跳过回刀或转身格挡':types[rows[floor].kind][1];
     label(hint,24,642,14,failed?red:teal,'left',700);
     label('A / D  移动　 双击方向冲刺　 空格跳跃　 左键挥刀　 右键发波',1254,642,13,'#475668','right',550);
   }
