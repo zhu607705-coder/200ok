@@ -99,14 +99,17 @@ function createFight(number, image){
     const dx=target.x-p.x,dy=target.y-(p.y-32);
     p.face=dx===0?p.face:Math.sign(dx);
     if(key==='blade'){
-      p.cooldown=.295/g.haste;p.slash=.19;p.attackAge=0;p.struck=false;
+      p.cooldown=.295/g.haste;p.slash=.21;p.slashDur=.21;p.attackAge=0;p.struck=false;
+      p.swingCount=(p.swingCount||0)+1;
+      p.slashStyle=p.swingCount%2===1?'slash1':'slash2';
+      p.vx+=p.face*115;
       const button=g.buttons.find(b=>inside(b,p.x+p.face*48,p.y-29,36))||
         g.buttons.find(b=>inside(b,p.x,p.y-15,21));
       if(button)button.handler(g,'blade');
-      tone(660,157,.1);
+      tone(660+(p.swingCount%2)*80,157,.1);
     }else{
       const angle=Math.atan2(dy,dx);
-      p.cooldown=.47/g.haste;
+      p.cooldown=.47/g.haste;p.castPose=.20;p.vx-=p.face*75;
       g.shot('p',p.x,p.y-32,Math.cos(angle)*875,Math.sin(angle)*875,2*g.power);
       fx(p.x,p.y-32,playerColor,6);tone(330,880,.1);
     }
@@ -129,7 +132,7 @@ function createFight(number, image){
     if(a===p){tone(365,640,.085);a.dive=false}
   }
   function timers(a,dt){
-    for(const k of ['guard','stun','inv','hurt','drop','evade','burst','cooldown','slash','lock','jumpCD','retreat','shotCD'])a[k]=Math.max(0,a[k]-dt);
+    for(const k of ['guard','stun','inv','hurt','drop','evade','burst','cooldown','slash','castPose','lock','jumpCD','retreat','shotCD'])a[k]=Math.max(0,(a[k]||0)-dt);
     a.attackAge+=dt;
     a.brake=Math.max(0,a.brake-dt*60);a.land=Math.max(0,a.land-dt*60);
     a.px=a.x;a.py=a.y;

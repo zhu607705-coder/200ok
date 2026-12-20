@@ -321,8 +321,10 @@ function meleeStrike(){
   }
   const tip=swing(aim);
   player.melee=true;
+  player.comboSwing=!player.comboSwing;
   player.cast=.24;
-  tone(420,210,.08);
+  player.vx+=player.face*110*s;
+  tone(player.comboSwing?460:540,190,.08);
   const reach=96*s;
   const cx=(tip.handX+tip.x)/2, cy=(tip.handY+tip.y)/2;
   let hitAny=false;

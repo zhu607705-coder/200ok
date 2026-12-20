@@ -42,6 +42,11 @@ const tabCursor=(()=>{
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
+    if(p.diving){a.attackPose='slashDown';a.attackProgress=.4;}
+    else if(p.cast>0){
+      a.attackPose=p.melee?(p.comboSwing?'slash2':'slash1'):'castWave';
+      a.attackProgress=clamp(1-p.cast/.24,0,1);
+    }else{a.attackPose=null;a.attackProgress=0;}
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
     while(motes.length&&motes[0].life<=0)motes.shift();

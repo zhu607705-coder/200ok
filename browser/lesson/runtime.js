@@ -301,6 +301,54 @@ const poses = {
     { ...dashPose, spread:4.2, lift:3.2 },
     { ...dashPose, spread:6.8, lift:4.3 },
     { ...dashPose, spread:5.8, lift:3.65 }
+  ],
+  // 5 distinct attack poses for clear combat silhouette & juice
+  slash1: [
+    // Windup: coil back low
+    { base:19.8, lean:-2.8, sway:1.4, spread:3.0, lift:1.4, compression:.91,
+      steps:[[[2,21],[4,24]], [[-4,21],[-7,24]]] },
+    // Strike: aggressive forward lunge, deep crouch, cape whipping behind
+    { base:20.8, lean:9.4, sway:4.2, spread:8.2, lift:3.6, compression:.78, running:true,
+      steps:[[[5,21],[9,24]], [[-6,20],[-11,23]]] },
+    // Follow-through: settled forward blade stance
+    { base:20.0, lean:5.6, sway:2.2, spread:5.2, lift:2.0, compression:.87,
+      steps:[[[4,21],[7,24]], [[-5,21],[-9,24]]] }
+  ],
+  slash2: [
+    // Backhand coil: dropped shoulder
+    { base:20.2, lean:4.5, sway:1.6, spread:3.6, lift:.8, compression:.88,
+      steps:[[[4,22],[6,24]], [[-4,21],[-8,24]]] },
+    // Backhand upward sweep: crisp lean-back counter twist
+    { base:18.4, lean:-4.4, sway:3.6, spread:7.4, lift:4.2, compression:.96,
+      steps:[[[5,20],[7,24]], [[-3,21],[-6,24]]] },
+    // Recovery
+    { base:19.2, lean:2.2, sway:1.4, spread:3.8, lift:1.8, compression:.94,
+      steps:[[[3,21],[4,24]], [[-3,21],[-5,24]]] }
+  ],
+  slashUp: [
+    // Crouch spring
+    { base:20.2, lean:1.5, sway:1.2, spread:3.2, lift:.2, compression:.86,
+      steps:[[[2,21],[3,24]], [[-3,21],[-5,24]]] },
+    // Skyward rising uppercut: tall arch back, cape flung downward
+    { base:16.6, lean:-5.0, sway:3.4, spread:5.6, lift:-2.2, compression:1.09,
+      steps:[[[4,19],[5,23]], [[-2,20],[-4,24]]] },
+    // High follow-through
+    { base:17.8, lean:-2.2, sway:2.0, spread:3.4, lift:.6, compression:1.02,
+      steps:[[[3,20],[3,23]], [[-2,20],[-3,23]]] }
+  ],
+  slashDown: [
+    // Midair dive-pogo tuck: compact downward spike, cape flared upward
+    { base:17.4, lean:6.0, sway:3.8, spread:7.2, lift:6.0, compression:.80,
+      steps:[[[-2,19],[-5,21]], [[-5,17],[-8,19]]] },
+    { base:18.0, lean:4.4, sway:2.6, spread:5.8, lift:5.0, compression:.85,
+      steps:[[[-1,19],[-3,22]], [[-4,18],[-6,21]]] }
+  ],
+  castWave: [
+    // Braced palm/blade thrust with slight backward recoil
+    { base:19.8, lean:-3.4, sway:2.8, spread:6.2, lift:2.4, compression:.90,
+      steps:[[[4,21],[7,24]], [[-4,21],[-8,24]]] },
+    { base:19.4, lean:3.8, sway:1.8, spread:4.4, lift:1.4, compression:.93,
+      steps:[[[3,21],[5,24]], [[-4,21],[-7,24]]] }
   ]
 };
 
@@ -421,6 +469,12 @@ const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc'
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
 function select(p){
+ if(p.attackPose&&poses[p.attackPose]){
+  const frames=poses[p.attackPose];
+  const prog=clamp(p.attackProgress??.5,0,.999);
+  const index=Math.min(frames.length-1,Math.floor(prog*frames.length));
+  return {name:p.attackPose,index,pose:frames[index]};
+ }
  const name=p.dash?'dash':p.ground<0?(p.vy<0?'jump':'fall'):p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
  return {name,index,pose:poses[name][index]};
@@ -444,16 +498,17 @@ function step(p){
  const ax=clamp((speed-p.fabricV)*60,-4400,4400);
  const ay=clamp((vertical-p.fabricY)*60,-3500,3500);
  p.fabricV=speed;p.fabricY=vertical;
- const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0);
+ const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0),atk=Number(Boolean(p.attackPose));
  for(const n of points){n.ox=n.x;n.oy=n.y}
  for(let sub=1;sub<=2;sub++){
   const a=points[0];a.x=mix(a.ox,root.x,sub/2);a.y=mix(a.oy,root.y,sub/2);
   for(let i=1;i<=count;i++){
    const n=points[i],u=i/count;
    const wind=Math.sin(frame/14-3.2*u)+.38*Math.sin(frame/6.7-6*u);
-   const len=24+run*11+dash*11;
+   const len=24+run*11+dash*11+atk*12;
+   const whipY=p.attackPose==='slashDown'?-14*u:p.attackPose==='slashUp'?10*u:atk*-6*u;
    const tx=a.x-p.face*len*u;
-   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+Math.sin(u*Math.PI)*2;
+   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+whipY+Math.sin(u*Math.PI)*2;
    // Fixed 120 Hz semi-implicit integration. Gravity, cloth tension, drag
    // and inertial forces all use seconds and world-space pixels.
    const spring=440-302*u;
@@ -556,6 +611,11 @@ return {init,step,render,select};
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
+    if(p.diving){a.attackPose='slashDown';a.attackProgress=.4;}
+    else if(p.cast>0){
+      a.attackPose=p.melee?(p.comboSwing?'slash2':'slash1'):'castWave';
+      a.attackProgress=clamp(1-p.cast/.24,0,1);
+    }else{a.attackPose=null;a.attackProgress=0;}
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
     while(motes.length&&motes[0].life<=0)motes.shift();

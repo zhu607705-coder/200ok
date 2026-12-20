@@ -3899,8 +3899,10 @@ function meleeStrike(){
   }
   const tip=swing(aim);
   player.melee=true;
+  player.comboSwing=!player.comboSwing;
   player.cast=.24;
-  tone(420,210,.08);
+  player.vx+=player.face*110*s;
+  tone(player.comboSwing?460:540,190,.08);
   const reach=96*s;
   const cx=(tip.handX+tip.x)/2, cy=(tip.handY+tip.y)/2;
   let hitAny=false;
@@ -4174,6 +4176,54 @@ const poses = {
     { ...dashPose, spread:4.2, lift:3.2 },
     { ...dashPose, spread:6.8, lift:4.3 },
     { ...dashPose, spread:5.8, lift:3.65 }
+  ],
+  // 5 distinct attack poses for clear combat silhouette & juice
+  slash1: [
+    // Windup: coil back low
+    { base:19.8, lean:-2.8, sway:1.4, spread:3.0, lift:1.4, compression:.91,
+      steps:[[[2,21],[4,24]], [[-4,21],[-7,24]]] },
+    // Strike: aggressive forward lunge, deep crouch, cape whipping behind
+    { base:20.8, lean:9.4, sway:4.2, spread:8.2, lift:3.6, compression:.78, running:true,
+      steps:[[[5,21],[9,24]], [[-6,20],[-11,23]]] },
+    // Follow-through: settled forward blade stance
+    { base:20.0, lean:5.6, sway:2.2, spread:5.2, lift:2.0, compression:.87,
+      steps:[[[4,21],[7,24]], [[-5,21],[-9,24]]] }
+  ],
+  slash2: [
+    // Backhand coil: dropped shoulder
+    { base:20.2, lean:4.5, sway:1.6, spread:3.6, lift:.8, compression:.88,
+      steps:[[[4,22],[6,24]], [[-4,21],[-8,24]]] },
+    // Backhand upward sweep: crisp lean-back counter twist
+    { base:18.4, lean:-4.4, sway:3.6, spread:7.4, lift:4.2, compression:.96,
+      steps:[[[5,20],[7,24]], [[-3,21],[-6,24]]] },
+    // Recovery
+    { base:19.2, lean:2.2, sway:1.4, spread:3.8, lift:1.8, compression:.94,
+      steps:[[[3,21],[4,24]], [[-3,21],[-5,24]]] }
+  ],
+  slashUp: [
+    // Crouch spring
+    { base:20.2, lean:1.5, sway:1.2, spread:3.2, lift:.2, compression:.86,
+      steps:[[[2,21],[3,24]], [[-3,21],[-5,24]]] },
+    // Skyward rising uppercut: tall arch back, cape flung downward
+    { base:16.6, lean:-5.0, sway:3.4, spread:5.6, lift:-2.2, compression:1.09,
+      steps:[[[4,19],[5,23]], [[-2,20],[-4,24]]] },
+    // High follow-through
+    { base:17.8, lean:-2.2, sway:2.0, spread:3.4, lift:.6, compression:1.02,
+      steps:[[[3,20],[3,23]], [[-2,20],[-3,23]]] }
+  ],
+  slashDown: [
+    // Midair dive-pogo tuck: compact downward spike, cape flared upward
+    { base:17.4, lean:6.0, sway:3.8, spread:7.2, lift:6.0, compression:.80,
+      steps:[[[-2,19],[-5,21]], [[-5,17],[-8,19]]] },
+    { base:18.0, lean:4.4, sway:2.6, spread:5.8, lift:5.0, compression:.85,
+      steps:[[[-1,19],[-3,22]], [[-4,18],[-6,21]]] }
+  ],
+  castWave: [
+    // Braced palm/blade thrust with slight backward recoil
+    { base:19.8, lean:-3.4, sway:2.8, spread:6.2, lift:2.4, compression:.90,
+      steps:[[[4,21],[7,24]], [[-4,21],[-8,24]]] },
+    { base:19.4, lean:3.8, sway:1.8, spread:4.4, lift:1.4, compression:.93,
+      steps:[[[3,21],[5,24]], [[-4,21],[-7,24]]] }
   ]
 };
 
@@ -4294,6 +4344,12 @@ const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc'
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
 function select(p){
+ if(p.attackPose&&poses[p.attackPose]){
+  const frames=poses[p.attackPose];
+  const prog=clamp(p.attackProgress??.5,0,.999);
+  const index=Math.min(frames.length-1,Math.floor(prog*frames.length));
+  return {name:p.attackPose,index,pose:frames[index]};
+ }
  const name=p.dash?'dash':p.ground<0?(p.vy<0?'jump':'fall'):p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
  return {name,index,pose:poses[name][index]};
@@ -4317,16 +4373,17 @@ function step(p){
  const ax=clamp((speed-p.fabricV)*60,-4400,4400);
  const ay=clamp((vertical-p.fabricY)*60,-3500,3500);
  p.fabricV=speed;p.fabricY=vertical;
- const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0);
+ const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0),atk=Number(Boolean(p.attackPose));
  for(const n of points){n.ox=n.x;n.oy=n.y}
  for(let sub=1;sub<=2;sub++){
   const a=points[0];a.x=mix(a.ox,root.x,sub/2);a.y=mix(a.oy,root.y,sub/2);
   for(let i=1;i<=count;i++){
    const n=points[i],u=i/count;
    const wind=Math.sin(frame/14-3.2*u)+.38*Math.sin(frame/6.7-6*u);
-   const len=24+run*11+dash*11;
+   const len=24+run*11+dash*11+atk*12;
+   const whipY=p.attackPose==='slashDown'?-14*u:p.attackPose==='slashUp'?10*u:atk*-6*u;
    const tx=a.x-p.face*len*u;
-   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+Math.sin(u*Math.PI)*2;
+   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+whipY+Math.sin(u*Math.PI)*2;
    // Fixed 120 Hz semi-implicit integration. Gravity, cloth tension, drag
    // and inertial forces all use seconds and world-space pixels.
    const spring=440-302*u;
@@ -4429,6 +4486,11 @@ return {init,step,render,select};
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
+    if(p.diving){a.attackPose='slashDown';a.attackProgress=.4;}
+    else if(p.cast>0){
+      a.attackPose=p.melee?(p.comboSwing?'slash2':'slash1'):'castWave';
+      a.attackProgress=clamp(1-p.cast/.24,0,1);
+    }else{a.attackPose=null;a.attackProgress=0;}
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
     while(motes.length&&motes[0].life<=0)motes.shift();
@@ -8597,6 +8659,54 @@ const poses = {
     { ...dashPose, spread:4.2, lift:3.2 },
     { ...dashPose, spread:6.8, lift:4.3 },
     { ...dashPose, spread:5.8, lift:3.65 }
+  ],
+  // 5 distinct attack poses for clear combat silhouette & juice
+  slash1: [
+    // Windup: coil back low
+    { base:19.8, lean:-2.8, sway:1.4, spread:3.0, lift:1.4, compression:.91,
+      steps:[[[2,21],[4,24]], [[-4,21],[-7,24]]] },
+    // Strike: aggressive forward lunge, deep crouch, cape whipping behind
+    { base:20.8, lean:9.4, sway:4.2, spread:8.2, lift:3.6, compression:.78, running:true,
+      steps:[[[5,21],[9,24]], [[-6,20],[-11,23]]] },
+    // Follow-through: settled forward blade stance
+    { base:20.0, lean:5.6, sway:2.2, spread:5.2, lift:2.0, compression:.87,
+      steps:[[[4,21],[7,24]], [[-5,21],[-9,24]]] }
+  ],
+  slash2: [
+    // Backhand coil: dropped shoulder
+    { base:20.2, lean:4.5, sway:1.6, spread:3.6, lift:.8, compression:.88,
+      steps:[[[4,22],[6,24]], [[-4,21],[-8,24]]] },
+    // Backhand upward sweep: crisp lean-back counter twist
+    { base:18.4, lean:-4.4, sway:3.6, spread:7.4, lift:4.2, compression:.96,
+      steps:[[[5,20],[7,24]], [[-3,21],[-6,24]]] },
+    // Recovery
+    { base:19.2, lean:2.2, sway:1.4, spread:3.8, lift:1.8, compression:.94,
+      steps:[[[3,21],[4,24]], [[-3,21],[-5,24]]] }
+  ],
+  slashUp: [
+    // Crouch spring
+    { base:20.2, lean:1.5, sway:1.2, spread:3.2, lift:.2, compression:.86,
+      steps:[[[2,21],[3,24]], [[-3,21],[-5,24]]] },
+    // Skyward rising uppercut: tall arch back, cape flung downward
+    { base:16.6, lean:-5.0, sway:3.4, spread:5.6, lift:-2.2, compression:1.09,
+      steps:[[[4,19],[5,23]], [[-2,20],[-4,24]]] },
+    // High follow-through
+    { base:17.8, lean:-2.2, sway:2.0, spread:3.4, lift:.6, compression:1.02,
+      steps:[[[3,20],[3,23]], [[-2,20],[-3,23]]] }
+  ],
+  slashDown: [
+    // Midair dive-pogo tuck: compact downward spike, cape flared upward
+    { base:17.4, lean:6.0, sway:3.8, spread:7.2, lift:6.0, compression:.80,
+      steps:[[[-2,19],[-5,21]], [[-5,17],[-8,19]]] },
+    { base:18.0, lean:4.4, sway:2.6, spread:5.8, lift:5.0, compression:.85,
+      steps:[[[-1,19],[-3,22]], [[-4,18],[-6,21]]] }
+  ],
+  castWave: [
+    // Braced palm/blade thrust with slight backward recoil
+    { base:19.8, lean:-3.4, sway:2.8, spread:6.2, lift:2.4, compression:.90,
+      steps:[[[4,21],[7,24]], [[-4,21],[-8,24]]] },
+    { base:19.4, lean:3.8, sway:1.8, spread:4.4, lift:1.4, compression:.93,
+      steps:[[[3,21],[5,24]], [[-4,21],[-7,24]]] }
   ]
 };
 
@@ -8717,6 +8827,12 @@ const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc'
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
 function select(p){
+ if(p.attackPose&&poses[p.attackPose]){
+  const frames=poses[p.attackPose];
+  const prog=clamp(p.attackProgress??.5,0,.999);
+  const index=Math.min(frames.length-1,Math.floor(prog*frames.length));
+  return {name:p.attackPose,index,pose:frames[index]};
+ }
  const name=p.dash?'dash':p.ground<0?(p.vy<0?'jump':'fall'):p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
  return {name,index,pose:poses[name][index]};
@@ -8740,16 +8856,17 @@ function step(p){
  const ax=clamp((speed-p.fabricV)*60,-4400,4400);
  const ay=clamp((vertical-p.fabricY)*60,-3500,3500);
  p.fabricV=speed;p.fabricY=vertical;
- const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0);
+ const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0),atk=Number(Boolean(p.attackPose));
  for(const n of points){n.ox=n.x;n.oy=n.y}
  for(let sub=1;sub<=2;sub++){
   const a=points[0];a.x=mix(a.ox,root.x,sub/2);a.y=mix(a.oy,root.y,sub/2);
   for(let i=1;i<=count;i++){
    const n=points[i],u=i/count;
    const wind=Math.sin(frame/14-3.2*u)+.38*Math.sin(frame/6.7-6*u);
-   const len=24+run*11+dash*11;
+   const len=24+run*11+dash*11+atk*12;
+   const whipY=p.attackPose==='slashDown'?-14*u:p.attackPose==='slashUp'?10*u:atk*-6*u;
    const tx=a.x-p.face*len*u;
-   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+Math.sin(u*Math.PI)*2;
+   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+whipY+Math.sin(u*Math.PI)*2;
    // Fixed 120 Hz semi-implicit integration. Gravity, cloth tension, drag
    // and inertial forces all use seconds and world-space pixels.
    const spring=440-302*u;
@@ -8838,13 +8955,32 @@ return {init,step,render,select};
     a.ground=a.on===null?-1:0;
     a.dash=a.burst*60;
     a.flash=a.hurt*60;
+    if(a.slash>0){
+      a.attackPose=a.slashStyle||'slash1';
+      a.attackProgress=clamp(1-a.slash/(a.slashDur||.21),0,1);
+    }else if(a.castPose>0){
+      a.attackPose='castWave';
+      a.attackProgress=clamp(1-a.castPose/.20,0,1);
+    }else if(a.dive){
+      a.attackPose='slashDown';
+      a.attackProgress=.45;
+    }else{
+      a.attackPose=null;
+      a.attackProgress=0;
+    }
     cursorV13.step(a);
   }
   function draw(a,dark){
     lightInk=dark;
     cursorV13.render(c,a,1,false,a.y<85?.65:.8);
   }
-  return {step,draw,init:cursorV13.init};
+  function drawGhost(a,dark,alpha=.35){
+    lightInk=dark;
+    c.save();c.globalAlpha=alpha;
+    cursorV13.render(c,a,1,true,a.y<85?.65:.8);
+    c.restore();
+  }
+  return {step,draw,drawGhost,init:cursorV13.init};
 })();
 
 </script>
@@ -8950,14 +9086,17 @@ function createFight(number, image){
     const dx=target.x-p.x,dy=target.y-(p.y-32);
     p.face=dx===0?p.face:Math.sign(dx);
     if(key==='blade'){
-      p.cooldown=.295/g.haste;p.slash=.19;p.attackAge=0;p.struck=false;
+      p.cooldown=.295/g.haste;p.slash=.21;p.slashDur=.21;p.attackAge=0;p.struck=false;
+      p.swingCount=(p.swingCount||0)+1;
+      p.slashStyle=p.swingCount%2===1?'slash1':'slash2';
+      p.vx+=p.face*115;
       const button=g.buttons.find(b=>inside(b,p.x+p.face*48,p.y-29,36))||
         g.buttons.find(b=>inside(b,p.x,p.y-15,21));
       if(button)button.handler(g,'blade');
-      tone(660,157,.1);
+      tone(660+(p.swingCount%2)*80,157,.1);
     }else{
       const angle=Math.atan2(dy,dx);
-      p.cooldown=.47/g.haste;
+      p.cooldown=.47/g.haste;p.castPose=.20;p.vx-=p.face*75;
       g.shot('p',p.x,p.y-32,Math.cos(angle)*875,Math.sin(angle)*875,2*g.power);
       fx(p.x,p.y-32,playerColor,6);tone(330,880,.1);
     }
@@ -8980,7 +9119,7 @@ function createFight(number, image){
     if(a===p){tone(365,640,.085);a.dive=false}
   }
   function timers(a,dt){
-    for(const k of ['guard','stun','inv','hurt','drop','evade','burst','cooldown','slash','lock','jumpCD','retreat','shotCD'])a[k]=Math.max(0,a[k]-dt);
+    for(const k of ['guard','stun','inv','hurt','drop','evade','burst','cooldown','slash','castPose','lock','jumpCD','retreat','shotCD'])a[k]=Math.max(0,(a[k]||0)-dt);
     a.attackAge+=dt;
     a.brake=Math.max(0,a.brake-dt*60);a.land=Math.max(0,a.land-dt*60);
     a.px=a.x;a.py=a.y;
@@ -9708,11 +9847,12 @@ function createToutiao(image) {
   const p = {
     id: 1, x: 640, y: 66, px: 640, py: 66, vx: 0, vy: 0, on: 'start-search', face: -1,
     hp: 6, max: 6, guard: 0, inv: 0, dive: false, evade: 0, burst: 0,
-    attackAge: 1, slash: 0, hurt: 0, land: 0, brake: 0, stun: 0, lock: 0,
+    attackAge: 1, slash: 0, slashDur: .22, slashStyle: 'slash1', castPose: 0,
+    hurt: 0, land: 0, brake: 0, stun: 0, lock: 0, recoil: 0,
     jumps: 1, maxJumps: 1, coyote: 0, drop: 0,
   };
 
-  let hitstop = 0, jumpQueue = 0, cooldown = 0, waveCD = 0, healHold = 0;
+  let hitstop = 0, jumpQueue = 0, cooldown = 0, waveCD = 0, swingCount = 0, comboHits = 0, comboTimer = 0;
   let slashDir = { x: 1, y: 0 }, hitThisSwing = new Set(), respawn = 0;
 
   // News cards: static, expandable bridge, and rumor obstacle
@@ -9753,13 +9893,14 @@ function createToutiao(image) {
     number: 1, t: 0, phase: 'live', speed: 1, dark: false, resultTime: 0,
     cache: 22, doubleJump: false, shake: 0, nextStation: 0,
     p, e: null, platforms: [], buttons: [], bullets: [], banners: [], particles: [], trails: [],
+    impacts: [], rings: [], ghosts: [],
     image, notice: '', noticeTime: 0,
     fx, hit, sound(f = 560) { tone(f, f * 1.24, .08); },
     tip(text, dur = 2.0) { g.notice = text; g.noticeTime = dur; },
     platform(id, x, y, w, h = 8, opts = {}) { if (w > 0) g.platforms.push({ id, x, y, w, h, ...opts }); },
     button(id, x, y, w, h, handler) { g.buttons.push({ id, x, y, w, h, handler }); },
     leave() { keys.clear(); },
-    release() { keys.clear(); jumpQueue = 0; healHold = 0; },
+    release() { keys.clear(); jumpQueue = 0; },
     status() {
       return {
         phase: g.phase, bridge1: bridgeCard.expanded, bridge2: bridge2Card.expanded,
@@ -9777,12 +9918,46 @@ function createToutiao(image) {
     g.tip('砍蓝色「展开全文」搭桥，砍红框「×」清谣言墙，爬上右侧热榜塔顶！', 3.4);
   }
 
-  function fx(x, y, ink, n = 12) {
+  function fx(x, y, ink, n = 12, dirX = 0, dirY = 0) {
     for (let i = 0; i < n; i++) {
-      const a = (Math.PI * 2 * i) / n + Math.random() * .4;
-      const v = 50 + Math.random() * 175;
-      g.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 68, life: .22 + Math.random() * .26, ink, mark: '+:*x·'[i % 5] });
+      const spread = (Math.random() - .5) * (dirX || dirY ? 1.45 : Math.PI * 2);
+      const baseA = dirX || dirY ? Math.atan2(dirY, dirX) : (Math.PI * 2 * i) / n;
+      const a = baseA + spread;
+      const v = 90 + Math.random() * 240;
+      g.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, life: .22 + Math.random() * .26, ink, mark: '+:*x/='[i % 6] });
     }
+  }
+
+  function spawnGhost(life = .16) {
+    g.ghosts.push({
+      life, maxLife: life,
+      snap: {
+        id: 1, x: p.x, y: p.y, px: p.x, py: p.y, vx: p.vx, vy: p.vy, face: p.face,
+        on: p.on, ground: p.on === null ? -1 : 0, dash: p.burst * 60, land: 0, brake: 0,
+        flash: 0, attackPose: p.attackPose, attackProgress: p.attackProgress,
+      },
+    });
+  }
+
+  function spawnImpact(x, y, ink, heavy = false) {
+    const ang = slashDir.y !== 0 ? (slashDir.y > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.slashStyle === 'slash2' ? -.42 : .42) * p.face;
+    g.impacts.push({ x, y, ang, len: heavy ? 78 : 54, thick: heavy ? 8.5 : 5.5, life: heavy ? .17 : .12, maxLife: heavy ? .17 : .12, ink });
+    g.rings.push({ x, y, r0: 8, r1: heavy ? 66 : 40, life: heavy ? .22 : .15, maxLife: heavy ? .22 : .15, ink });
+  }
+
+  function hitCrunch(heavy = false) {
+    comboHits = comboTimer > 0 ? Math.min(comboHits + 1, 6) : 1;
+    comboTimer = 1.6;
+    const pitch = 1 + (comboHits - 1) * .065;
+    // Layered low-end thump + crisp metallic cut
+    tone((heavy ? 145 : 175) * pitch, 42, heavy ? .16 : .10);
+    tone((heavy ? 1180 : 960) * pitch, (heavy ? 320 : 410) * pitch, heavy ? .13 : .08, .006);
+  }
+
+  function applyHitRecoil(targetX, heavy = false) {
+    const pushDir = -(Math.sign(targetX - p.x) || p.face);
+    p.vx = pushDir * (heavy ? 190 : 125);
+    p.recoil = heavy ? 11 : 7;
   }
 
   function gainCache(amount) {
@@ -9793,9 +9968,10 @@ function createToutiao(image) {
     if (respawn > 0 || p.inv > 0 || p.hp <= 0 || g.phase !== 'live') return false;
     p.hp = Math.max(0, p.hp - damage);
     p.inv = 1.2; p.hurt = .14; p.stun = .18;
-    p.on = null; p.vx = kx; p.vy = ky; p.dive = false; healHold = 0;
-    hitstop = .09; g.shake = .11;
-    fx(p.x, p.y - 28, DANGER, 14);
+    p.on = null; p.vx = kx; p.vy = ky; p.dive = false;
+    hitstop = .10; g.shake = .15;
+    spawnImpact(p.x, p.y - 28, DANGER, true);
+    fx(p.x, p.y - 28, DANGER, 18);
     tone(205, 78, .15);
     if (p.hp <= 0) {
       respawn = .85;
@@ -9855,9 +10031,11 @@ function createToutiao(image) {
   function expandCard(card) {
     if (card.expanded) return;
     card.expanded = true;
-    hitstop = .035;
-    g.sound(520);
-    fx(card.x + card.baseW, card.y + 38, BLUE, 16);
+    hitstop = .048;
+    g.shake = .07;
+    hitCrunch(false);
+    spawnImpact(card.x + card.baseW - 24, card.y + 42, BLUE, false);
+    fx(card.x + card.baseW, card.y + 38, BLUE, 18, 1, -.2);
     gainCache(10);
     g.tip('「展开全文」成功！卡片已延伸成宽桥', 1.7);
   }
@@ -9865,19 +10043,19 @@ function createToutiao(image) {
   function damageRumor(dmg) {
     if (!rumorWall.alive) return;
     rumorWall.hp -= dmg;
-    rumorWall.flash = .14;
-    hitstop = .045;
-    g.shake = .06;
-    fx(rumorWall.x + rumorWall.w - 20, rumorWall.y + 20, DANGER, 14);
+    rumorWall.flash = .16;
+    const broken = rumorWall.hp <= 0;
+    hitstop = broken ? .105 : .058;
+    g.shake = broken ? .16 : .09;
+    hitCrunch(broken);
+    applyHitRecoil(rumorWall.x + rumorWall.w / 2, broken);
+    spawnImpact(rumorWall.x + rumorWall.w - 20, rumorWall.y + 24, DANGER, broken);
+    fx(rumorWall.x + rumorWall.w - 20, rumorWall.y + 20, DANGER, broken ? 30 : 16, p.face, -.25);
     gainCache(14);
-    if (rumorWall.hp <= 0) {
+    if (broken) {
       rumorWall.alive = false;
-      hitstop = .08;
-      tone(640, 980, .14);
-      fx(rumorWall.x + rumorWall.w / 2, rumorWall.y + rumorWall.h / 2, DANGER, 26);
+      tone(640, 1080, .16, .03);
       g.tip('「已为您减少此类推荐」谣言路障已清除！登上右侧热榜！', 2.4);
-    } else {
-      tone(420, 260, .09);
     }
   }
 
@@ -9886,24 +10064,29 @@ function createToutiao(image) {
     core.engaged = true;
     const prev = core.hp;
     core.hp = Math.max(0, core.hp - dmg);
-    core.flash = .13;
-    hitstop = core.hp <= 0 ? .11 : .042;
-    g.shake = core.hp <= 0 ? .14 : .055;
+    core.flash = .15;
+    const dead = core.hp <= 0;
+    hitstop = dead ? .14 : .055;
+    g.shake = dead ? .22 : .095;
+    hitCrunch(dead);
+    applyHitRecoil(core.x, dead);
+    spawnImpact(core.x - 18, core.y, DANGER, dead);
     gainCache(12);
-    fx(core.x, core.y, DANGER, core.hp <= 0 ? 34 : 12);
-    tone(core.hp <= 0 ? 780 : 480, core.hp <= 0 ? 1240 : 720, core.hp <= 0 ? .24 : .08);
+    fx(core.x, core.y, DANGER, dead ? 42 : 16, p.face, -.3);
 
     // Mid-fight stagger at 8 hits (hp <= 7) gives a clean heal/burst window
     if (!core.staggeredOnce && prev > 7 && core.hp <= 7 && core.hp > 0) {
       core.staggeredOnce = true;
       core.stagger = 2.2;
       core.state = 'stagger';
+      hitstop = .11; g.shake = .17;
+      spawnImpact(core.x, core.y, '#ff9030', true);
       g.banners = [];
       g.tip('热榜核心过热瘫痪！快趁机输出或按 F5 回血！', 2.2);
-      tone(320, 140, .18);
+      tone(320, 110, .22);
     }
 
-    if (core.hp <= 0) {
+    if (dead) {
       core.alive = false;
       g.phase = 'rest';
       g.banners = [];
@@ -9915,7 +10098,7 @@ function createToutiao(image) {
       p.jumps = 2;
       try { localStorage.setItem(STORAGE_DJ, '1'); } catch {}
       if (typeof openedLevels !== 'undefined') openedLevels.unlock('toutiao');
-      tone(587, 880, .18); tone(880, 1174, .22, .14);
+      tone(587, 880, .18, .05); tone(880, 1174, .25, .18);
       g.tip('已解锁移动插件「二段跳」！用二段跳飞上顶部置顶汽车卡跳转懂车帝！', 5.0);
     }
   }
@@ -9943,27 +10126,39 @@ function createToutiao(image) {
   function doSlash(aim) {
     if (cooldown > 0 || p.stun > 0 || respawn > 0) return;
     const up = keys.has('up'), down = keys.has('down');
+    spawnGhost(.15);
     if (down && p.on === null) {
       // Down-slash Pogo!
       p.dive = true;
       cooldown = .28;
-      p.slash = .20;
+      p.slash = .22; p.slashDur = .22; p.slashStyle = 'slashDown';
       p.attackAge = 0;
       slashDir = { x: 0, y: 1 };
       hitThisSwing.clear();
-      tone(540, 220, .085);
+      tone(580, 180, .09);
       return;
     }
     if (aim) {
       const dx = aim.x - p.x;
       if (Math.abs(dx) > 6) p.face = Math.sign(dx);
     }
-    slashDir = up ? { x: 0, y: -1 } : { x: p.face, y: 0 };
-    cooldown = .30;
-    p.slash = .19;
+    if (up) {
+      slashDir = { x: 0, y: -1 };
+      p.slashStyle = 'slashUp';
+      if (p.on === null) p.vy = Math.min(p.vy, -90);
+      tone(520, 860, .085);
+    } else {
+      slashDir = { x: p.face, y: 0 };
+      swingCount++;
+      p.slashStyle = swingCount % 2 === 1 ? 'slash1' : 'slash2';
+      // Crisp forward combat lunge
+      p.vx = p.face * (p.on !== null ? 210 : 140);
+      tone(p.slashStyle === 'slash1' ? 680 : 790, 175, .085);
+    }
+    cooldown = .29;
+    p.slash = .22; p.slashDur = .22;
     p.attackAge = 0;
     hitThisSwing.clear();
-    tone(660, 190, .085);
   }
 
   function doWave(aim) {
@@ -9974,17 +10169,20 @@ function createToutiao(image) {
     }
     g.cache -= 18;
     waveCD = .46;
+    p.castPose = .22;
+    spawnGhost(.14);
     const tx = aim ? aim.x : p.x + p.face * 360;
     const ty = aim ? aim.y : p.y - 30 + (keys.has('up') ? -240 : keys.has('down') ? 180 : 0);
     const ang = Math.atan2(ty - (p.y - 30), tx - p.x);
     p.face = Math.cos(ang) >= 0 ? 1 : -1;
+    p.vx -= p.face * 110; p.recoil = 6;
     g.bullets.push({
       owner: 'p', x: p.x + p.face * 18, y: p.y - 30,
-      vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760,
+      vx: Math.cos(ang) * 780, vy: Math.sin(ang) * 780,
       damage: 1, r: 9, life: 1.8, ink: '#007e96',
     });
-    fx(p.x + p.face * 16, p.y - 30, '#007e96', 6);
-    tone(360, 880, .095);
+    fx(p.x + p.face * 16, p.y - 30, '#00b8d4', 10, Math.cos(ang), Math.sin(ang));
+    tone(360, 920, .1);
   }
 
   function doHeal() {
@@ -10065,19 +10263,20 @@ function createToutiao(image) {
       if (overlaps(m.x - 24, m.y - 44, 48, 46)) {
         hitThisSwing.add(m.id);
         m.hp -= 1;
-        m.flash = .12;
-        m.hurt = .16;
-        m.vx = (Math.sign(m.x - p.x) || p.face) * 230;
-        hitstop = .038;
+        m.flash = .15;
+        m.hurt = .22;
+        const knockDir = Math.sign(m.x - p.x) || p.face;
+        m.vx = knockDir * 310;
+        const killed = m.hp <= 0;
+        hitstop = killed ? .085 : .052;
+        g.shake = killed ? .12 : .075;
+        hitCrunch(killed);
+        applyHitRecoil(m.x, killed);
+        spawnImpact(m.x, m.y - 22, DANGER, killed);
         gainCache(12);
-        fx(m.x, m.y - 22, DANGER, 10);
-        tone(520, 310, .07);
+        fx(m.x, m.y - 22, killed ? RED : DANGER, killed ? 26 : 14, knockDir, -.3);
         if (slashDir.y > 0) pogoBounce();
-        if (m.hp <= 0) {
-          fx(m.x, m.y - 22, RED, 20);
-          tone(700, 1080, .11);
-          mobs.splice(i, 1);
-        }
+        if (killed) mobs.splice(i, 1);
       }
     }
 
@@ -10087,9 +10286,12 @@ function createToutiao(image) {
       if (slashDir.y > 0 && overlaps(b.x - 6, b.y - 10, b.w + 12, b.h + 16)) {
         hitThisSwing.add(b.id);
         pogoBounce();
+        hitstop = .045;
+        g.shake = .07;
+        hitCrunch(false);
+        spawnImpact(p.x, b.y, '#ff9030', false);
         gainCache(8);
-        fx(p.x, b.y, '#ff9030', 10);
-        tone(760, 1080, .08);
+        fx(p.x, b.y, '#ff9030', 14, 0, -1);
       }
     }
 
@@ -10116,11 +10318,12 @@ function createToutiao(image) {
   }
 
   function pogoBounce() {
-    p.vy = -690;
+    spawnGhost(.16);
+    p.vy = -700;
     p.on = null;
     p.dive = false;
     p.jumps = Math.max(p.jumps, p.maxJumps - 1);
-    p.inv = Math.max(p.inv, .12); // Same-frame contact immunity on successful Pogo!
+    p.inv = Math.max(p.inv, .14); // Same-frame contact immunity on successful Pogo!
   }
 
   function updateCore(dt) {
@@ -10170,9 +10373,15 @@ function createToutiao(image) {
 
     if (hitstop > 0) {
       hitstop = Math.max(0, hitstop - dt);
-      // Keep particles alive during hitstop for crisp juice
+      // Keep particles, impacts & shockwave rings ticking during hitstop for punchy impact feel
       for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 480 * dt; b.life -= dt; }
+      for (const im of g.impacts) im.life -= dt;
+      for (const rg of g.rings) rg.life -= dt;
+      for (const gh of g.ghosts) gh.life -= dt;
       g.particles = g.particles.filter(b => b.life > 0);
+      g.impacts = g.impacts.filter(im => im.life > 0);
+      g.rings = g.rings.filter(rg => rg.life > 0);
+      g.ghosts = g.ghosts.filter(gh => gh.life > 0);
       return;
     }
 
@@ -10207,7 +10416,9 @@ function createToutiao(image) {
     // Timers
     cooldown = Math.max(0, cooldown - dt);
     waveCD = Math.max(0, waveCD - dt);
-    for (const k of ['inv', 'hurt', 'stun', 'slash', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
+    comboTimer = Math.max(0, comboTimer - dt);
+    for (const k of ['inv', 'hurt', 'stun', 'slash', 'castPose', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
+    p.recoil = Math.max(0, p.recoil - dt * 50);
     p.attackAge += dt;
     p.brake = Math.max(0, p.brake - dt * 60);
     p.land = Math.max(0, p.land - dt * 60);
@@ -10229,8 +10440,10 @@ function createToutiao(image) {
           fx(p.x, p.y, '#007e96', 6); tone(370, 620, .08);
         } else if (p.jumps > 0) {
           // Double Jump (only unlocked after defeating Top 1 core!)
+          spawnGhost(.18);
           p.vy = -720; p.jumps--; p.dive = false; jumpQueue = 0;
-          fx(p.x, p.y, BLUE, 12); tone(520, 920, .095);
+          g.rings.push({ x: p.x, y: p.y - 6, r0: 6, r1: 38, life: .16, maxLife: .16, ink: BLUE });
+          fx(p.x, p.y, BLUE, 14, 0, .5); tone(520, 920, .095);
         }
       }
       jumpQueue = Math.max(0, jumpQueue - dt);
@@ -10338,9 +10551,15 @@ function createToutiao(image) {
       return true;
     });
 
-    // Particles
+    // Particles & Impact Juice
     for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 490 * dt; b.life -= dt; }
+    for (const im of g.impacts) im.life -= dt;
+    for (const rg of g.rings) rg.life -= dt;
+    for (const gh of g.ghosts) gh.life -= dt;
     g.particles = g.particles.filter(b => b.life > 0);
+    g.impacts = g.impacts.filter(im => im.life > 0);
+    g.rings = g.rings.filter(rg => rg.life > 0);
+    g.ghosts = g.ghosts.filter(gh => gh.life > 0);
     arenaRig.step(p, g.t);
   }
 
@@ -10492,14 +10711,20 @@ function createToutiao(image) {
       }
     }
 
-    // 7. Mobs (Clickbait Patroller & Water-Army Bug)
+    // 7. Mobs (Clickbait Patroller & Water-Army Bug with squash/stretch hit feedback)
     for (const m of mobs) {
       const col = m.flash > 0 ? WHITE : m.kind === 'bug' ? '#ff6b00' : DANGER;
-      box(m.x - 20, m.y - 38, 40, 36, 7, col, '#ffffff', 1.5);
-      label(m.kind === 'bug' ? '水军' : '震惊', m.x, m.y - 20, 11, m.flash > 0 ? DANGER : WHITE, 'center', 800);
+      const sx = m.hurt > 0 ? 1.22 : 1;
+      const sy = m.hurt > 0 ? .80 : 1;
+      c.save();
+      c.translate(m.x, m.y);
+      c.scale(sx, sy);
+      box(-20, -38, 40, 36, 7, col, m.flash > 0 ? DANGER : '#ffffff', m.flash > 0 ? 2.5 : 1.5);
+      label(m.kind === 'bug' ? '水军' : '震惊', 0, -20, 11, m.flash > 0 ? DANGER : WHITE, 'center', 800);
+      c.restore();
       // Small HP dots
       for (let i = 0; i < m.maxHp; i++) {
-        dot(m.x - (m.maxHp - 1) * 5 + i * 10, m.y - 45, 3, i < m.hp ? DANGER : '#d5dae0');
+        dot(m.x - (m.maxHp - 1) * 5 + i * 10, m.y - 46, 3, i < m.hp ? DANGER : '#d5dae0');
       }
     }
 
@@ -10514,17 +10739,8 @@ function createToutiao(image) {
     line(0, 624, 1280, 624, '#cfd6e0', 2);
     label('今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· K/右键 发波 · F5 缓存回血', 24, 642, 12, '#5a6372', 'left', 500);
 
-    // 10. Player character (shared v13 cloth cursor rig + directional slash arc)
+    // 10. Player character (shared v13 cloth cursor rig + upgraded crescent slash + impact crosses/rings/ghosts)
     drawFighters(g);
-    if (p.slash > 0) {
-      c.save();
-      c.translate(p.x + slashDir.x * 38, p.y - 30 + slashDir.y * 34);
-      const ang = Math.atan2(slashDir.y, slashDir.x);
-      c.rotate(ang);
-      c.strokeStyle = '#00a8c6'; c.lineWidth = 4;
-      c.beginPath(); c.arc(0, 0, 34, -.95, .95); c.stroke();
-      c.restore();
-    }
 
     // 11. Floating Guide / Feedback Banner
     if (g.noticeTime > 0 && g.notice) {
@@ -10842,24 +11058,69 @@ function drawFighters(g){
     c.globalAlpha=invisible?.55:1;
     arenaRig.draw(a,bright);
     c.save();
-    c.translate(x+9*a.face,y-29);
+    const style=a.slashStyle||'slash1';
+    const dur=a.slashDur||.21;
+    const prog=a.slash>0?clamp(1-a.slash/dur,0,1):0;
+    const handOffX=style==='slash1'&&a.slash>0?15:style==='slashUp'&&a.slash>0?4:style==='slashDown'&&a.slash>0?2:9;
+    const handOffY=style==='slashUp'&&a.slash>0?-40:style==='slashDown'&&a.slash>0?-18:-29;
+    c.translate(x+handOffX*a.face,y+handOffY);
     c.scale(a.face,1);
-    const arc=a.slash/.21;
-    c.rotate(arc?1.05-arc*2.55:a.windup?-1.2:-.52);
-    const glow=g.dark?'#edffff':deep;
-    if(arc>0){
-      for(let j=0;j<8;j++){
-        c.rotate(-.092);
-        c.globalAlpha=Math.max(.06,.86-j*.094);
-        label('·:===>',66,0,13,ink,'center',700,mono);
-        line(24,0,91,0,glow,1.8);
-      }
-      c.rotate(.736);
-      path('M23 -1 Q74 -28 93 -8 L103 0 Q90 -10 23 2',glow);
+    let swordAngle=a.windup?-1.2:-.52;
+    if(a.slash>0){
+      const eProg=1-(1-prog)**3;
+      if(style==='slash2') swordAngle=1.35-eProg*2.75;        // Backhand rising upward sweep
+      else if(style==='slashUp') swordAngle=.55-eProg*2.85;   // Skyward rising uppercut
+      else if(style==='slashDown') swordAngle=.25+eProg*2.35; // Downward pogo crescent
+      else swordAngle=-1.55+eProg*2.85;                       // Heavy downward forward cleave
+    }else if(a.castPose>0){
+      swordAngle=0;
+    }else if(a.dive){
+      swordAngle=Math.PI/2;
     }
-    line(-6,0,35,0,deep,3);line(4,-5,4,5,ink,2.3);
-    line(7,0,32,0,g.dark?'white':ink,1.3);
-    path('M29 -4 L42 0 L29 4 32 0 Z',ink,glow,.9);
+    const glow=g.dark?'#edffff':deep;
+    if(a.slash>0){
+      // Bold Hollow-Knight style crescent smear + layered ASCII slash trails
+      const fadeOut=clamp((1-prog)*1.7,0,1);
+      c.save();
+      const flipY=style==='slash2'||style==='slashUp'?-1:1;
+      const baseRot=style==='slashUp'?-Math.PI/2:style==='slashDown'?Math.PI/2:0;
+      c.rotate(baseRot);
+      c.scale(1,flipY);
+      const R=style==='slashUp'||style==='slashDown'?64:74;
+      const startA=-1.35+prog*.35;
+      const endA=startA+1.85+prog*.45;
+      // Outer glowing crescent body
+      c.globalAlpha=fadeOut*.32;
+      c.fillStyle=ink;
+      c.beginPath();
+      c.arc(0,0,R+10,startA,endA);
+      c.arc(-10,0,R-14,endA,startA,true);
+      c.closePath();c.fill();
+      // Razor white-hot inner edge
+      c.globalAlpha=fadeOut*.92;
+      c.fillStyle=g.dark?'#ffffff':'#e8fdff';
+      c.beginPath();
+      c.arc(0,0,R+4,startA+.15,endA);
+      c.arc(-5,0,R-5,endA,startA+.15,true);
+      c.closePath();c.fill();
+      // Sharp outer stroke
+      c.globalAlpha=fadeOut*.85;
+      c.strokeStyle=glow;c.lineWidth=2.6;
+      c.beginPath();c.arc(0,0,R+4,startA+.1,endA);c.stroke();
+      // Layered ASCII blade marks riding the crescent
+      const marks=['/','=','>','*','+'];
+      for(let j=0;j<6;j++){
+        const ma=startA+.25+(endA-startA-.3)*(j/5);
+        c.globalAlpha=fadeOut*(.35+.65*(j/5));
+        label(marks[j%marks.length],Math.cos(ma)*(R-2),Math.sin(ma)*(R-2),13,glow,'center',800,mono);
+      }
+      c.restore();
+    }
+    c.rotate(swordAngle);
+    const bladeLen=a.slash>0?46:35;
+    line(-6,0,bladeLen,0,deep,3.2);line(4,-5,4,5,ink,2.4);
+    line(7,0,bladeLen-3,0,g.dark?'white':ink,1.5);
+    path(`M${bladeLen-6} -4.5 L${bladeLen+9} 0 L${bladeLen-6} 4.5 ${bladeLen-3} 0 Z`,ink,glow,1);
     c.restore();c.restore();
     if(g.number===4)return;
     const hx=clamp(y<97?x+53:x,32,1248),hy=Math.max(15,y-78);
@@ -10874,8 +11135,45 @@ function drawFighters(g){
     for(let i=0;i<5;i++)line(t.x,t.y-16-i*7,t.x-t.dir*(24+i*5),t.y-16-i*7,t.ink,1.4);
     c.restore();
   }
+  if(g.ghosts){
+    for(const gh of g.ghosts){
+      const alpha=clamp(gh.life/gh.maxLife,0,1)*.38;
+      arenaRig.drawGhost(gh.snap,g.dark,alpha);
+    }
+  }
   if(e)drawOne(e,p);
   drawOne(p,e);
+  if(g.rings){
+    for(const rg of g.rings){
+      const u=1-clamp(rg.life/rg.maxLife,0,1);
+      c.save();c.globalAlpha=(1-u)*.85;
+      c.strokeStyle=rg.ink;c.lineWidth=Math.max(1.2,4.5*(1-u));
+      c.beginPath();c.arc(rg.x,rg.y,rg.r0+u*(rg.r1-rg.r0),0,Math.PI*2);c.stroke();
+      c.restore();
+    }
+  }
+  if(g.impacts){
+    for(const im of g.impacts){
+      const k=clamp(im.life/im.maxLife,0,1);
+      c.save();c.translate(im.x,im.y);c.rotate(im.ang);
+      // Long crisp impact slash cross (Hollow Knight hit-spark!)
+      c.globalAlpha=k;
+      const len=im.len*(1.15-k*.35);
+      const thick=Math.max(1,im.thick*k);
+      c.fillStyle=im.ink;
+      c.beginPath();
+      c.moveTo(-len,0);c.lineTo(0,-thick);c.lineTo(len,0);c.lineTo(0,thick);c.closePath();c.fill();
+      c.fillStyle='#ffffff';
+      c.beginPath();
+      c.moveTo(-len*.78,0);c.lineTo(0,-thick*.55);c.lineTo(len*.78,0);c.lineTo(0,thick*.55);c.closePath();c.fill();
+      c.rotate(Math.PI/2);
+      c.globalAlpha=k*.75;
+      c.fillStyle='#ffffff';
+      c.beginPath();
+      c.moveTo(-len*.42,0);c.lineTo(0,-thick*.45);c.lineTo(len*.42,0);c.lineTo(0,thick*.45);c.closePath();c.fill();
+      c.restore();
+    }
+  }
   for(const b of g.bullets){
     c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.vy,b.vx));
     if(b.owner==='p'){
@@ -13447,6 +13745,54 @@ const poses = {
     { ...dashPose, spread:4.2, lift:3.2 },
     { ...dashPose, spread:6.8, lift:4.3 },
     { ...dashPose, spread:5.8, lift:3.65 }
+  ],
+  // 5 distinct attack poses for clear combat silhouette & juice
+  slash1: [
+    // Windup: coil back low
+    { base:19.8, lean:-2.8, sway:1.4, spread:3.0, lift:1.4, compression:.91,
+      steps:[[[2,21],[4,24]], [[-4,21],[-7,24]]] },
+    // Strike: aggressive forward lunge, deep crouch, cape whipping behind
+    { base:20.8, lean:9.4, sway:4.2, spread:8.2, lift:3.6, compression:.78, running:true,
+      steps:[[[5,21],[9,24]], [[-6,20],[-11,23]]] },
+    // Follow-through: settled forward blade stance
+    { base:20.0, lean:5.6, sway:2.2, spread:5.2, lift:2.0, compression:.87,
+      steps:[[[4,21],[7,24]], [[-5,21],[-9,24]]] }
+  ],
+  slash2: [
+    // Backhand coil: dropped shoulder
+    { base:20.2, lean:4.5, sway:1.6, spread:3.6, lift:.8, compression:.88,
+      steps:[[[4,22],[6,24]], [[-4,21],[-8,24]]] },
+    // Backhand upward sweep: crisp lean-back counter twist
+    { base:18.4, lean:-4.4, sway:3.6, spread:7.4, lift:4.2, compression:.96,
+      steps:[[[5,20],[7,24]], [[-3,21],[-6,24]]] },
+    // Recovery
+    { base:19.2, lean:2.2, sway:1.4, spread:3.8, lift:1.8, compression:.94,
+      steps:[[[3,21],[4,24]], [[-3,21],[-5,24]]] }
+  ],
+  slashUp: [
+    // Crouch spring
+    { base:20.2, lean:1.5, sway:1.2, spread:3.2, lift:.2, compression:.86,
+      steps:[[[2,21],[3,24]], [[-3,21],[-5,24]]] },
+    // Skyward rising uppercut: tall arch back, cape flung downward
+    { base:16.6, lean:-5.0, sway:3.4, spread:5.6, lift:-2.2, compression:1.09,
+      steps:[[[4,19],[5,23]], [[-2,20],[-4,24]]] },
+    // High follow-through
+    { base:17.8, lean:-2.2, sway:2.0, spread:3.4, lift:.6, compression:1.02,
+      steps:[[[3,20],[3,23]], [[-2,20],[-3,23]]] }
+  ],
+  slashDown: [
+    // Midair dive-pogo tuck: compact downward spike, cape flared upward
+    { base:17.4, lean:6.0, sway:3.8, spread:7.2, lift:6.0, compression:.80,
+      steps:[[[-2,19],[-5,21]], [[-5,17],[-8,19]]] },
+    { base:18.0, lean:4.4, sway:2.6, spread:5.8, lift:5.0, compression:.85,
+      steps:[[[-1,19],[-3,22]], [[-4,18],[-6,21]]] }
+  ],
+  castWave: [
+    // Braced palm/blade thrust with slight backward recoil
+    { base:19.8, lean:-3.4, sway:2.8, spread:6.2, lift:2.4, compression:.90,
+      steps:[[[4,21],[7,24]], [[-4,21],[-8,24]]] },
+    { base:19.4, lean:3.8, sway:1.8, spread:4.4, lift:1.4, compression:.93,
+      steps:[[[3,21],[5,24]], [[-4,21],[-7,24]]] }
   ]
 };
 
@@ -13567,6 +13913,12 @@ const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc'
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
 function select(p){
+ if(p.attackPose&&poses[p.attackPose]){
+  const frames=poses[p.attackPose];
+  const prog=clamp(p.attackProgress??.5,0,.999);
+  const index=Math.min(frames.length-1,Math.floor(prog*frames.length));
+  return {name:p.attackPose,index,pose:frames[index]};
+ }
  const name=p.dash?'dash':p.ground<0?(p.vy<0?'jump':'fall'):p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
  return {name,index,pose:poses[name][index]};
@@ -13590,16 +13942,17 @@ function step(p){
  const ax=clamp((speed-p.fabricV)*60,-4400,4400);
  const ay=clamp((vertical-p.fabricY)*60,-3500,3500);
  p.fabricV=speed;p.fabricY=vertical;
- const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0);
+ const run=clamp(Math.abs(speed)/310,0,1),dash=Number(p.dash>0),atk=Number(Boolean(p.attackPose));
  for(const n of points){n.ox=n.x;n.oy=n.y}
  for(let sub=1;sub<=2;sub++){
   const a=points[0];a.x=mix(a.ox,root.x,sub/2);a.y=mix(a.oy,root.y,sub/2);
   for(let i=1;i<=count;i++){
    const n=points[i],u=i/count;
    const wind=Math.sin(frame/14-3.2*u)+.38*Math.sin(frame/6.7-6*u);
-   const len=24+run*11+dash*11;
+   const len=24+run*11+dash*11+atk*12;
+   const whipY=p.attackPose==='slashDown'?-14*u:p.attackPose==='slashUp'?10*u:atk*-6*u;
    const tx=a.x-p.face*len*u;
-   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+Math.sin(u*Math.PI)*2;
+   const ty=a.y+u*(5-9*run-6*dash+wind*2.6)+whipY+Math.sin(u*Math.PI)*2;
    // Fixed 120 Hz semi-implicit integration. Gravity, cloth tension, drag
    // and inertial forces all use seconds and world-space pixels.
    const spring=440-302*u;
@@ -13702,6 +14055,11 @@ return {init,step,render,select};
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
+    if(p.diving){a.attackPose='slashDown';a.attackProgress=.4;}
+    else if(p.cast>0){
+      a.attackPose=p.melee?(p.comboSwing?'slash2':'slash1'):'castWave';
+      a.attackProgress=clamp(1-p.cast/.24,0,1);
+    }else{a.attackPose=null;a.attackProgress=0;}
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
     while(motes.length&&motes[0].life<=0)motes.shift();

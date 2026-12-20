@@ -12,11 +12,12 @@ function createToutiao(image) {
   const p = {
     id: 1, x: 640, y: 66, px: 640, py: 66, vx: 0, vy: 0, on: 'start-search', face: -1,
     hp: 6, max: 6, guard: 0, inv: 0, dive: false, evade: 0, burst: 0,
-    attackAge: 1, slash: 0, hurt: 0, land: 0, brake: 0, stun: 0, lock: 0,
+    attackAge: 1, slash: 0, slashDur: .22, slashStyle: 'slash1', castPose: 0,
+    hurt: 0, land: 0, brake: 0, stun: 0, lock: 0, recoil: 0,
     jumps: 1, maxJumps: 1, coyote: 0, drop: 0,
   };
 
-  let hitstop = 0, jumpQueue = 0, cooldown = 0, waveCD = 0, healHold = 0;
+  let hitstop = 0, jumpQueue = 0, cooldown = 0, waveCD = 0, swingCount = 0, comboHits = 0, comboTimer = 0;
   let slashDir = { x: 1, y: 0 }, hitThisSwing = new Set(), respawn = 0;
 
   // News cards: static, expandable bridge, and rumor obstacle
@@ -57,13 +58,14 @@ function createToutiao(image) {
     number: 1, t: 0, phase: 'live', speed: 1, dark: false, resultTime: 0,
     cache: 22, doubleJump: false, shake: 0, nextStation: 0,
     p, e: null, platforms: [], buttons: [], bullets: [], banners: [], particles: [], trails: [],
+    impacts: [], rings: [], ghosts: [],
     image, notice: '', noticeTime: 0,
     fx, hit, sound(f = 560) { tone(f, f * 1.24, .08); },
     tip(text, dur = 2.0) { g.notice = text; g.noticeTime = dur; },
     platform(id, x, y, w, h = 8, opts = {}) { if (w > 0) g.platforms.push({ id, x, y, w, h, ...opts }); },
     button(id, x, y, w, h, handler) { g.buttons.push({ id, x, y, w, h, handler }); },
     leave() { keys.clear(); },
-    release() { keys.clear(); jumpQueue = 0; healHold = 0; },
+    release() { keys.clear(); jumpQueue = 0; },
     status() {
       return {
         phase: g.phase, bridge1: bridgeCard.expanded, bridge2: bridge2Card.expanded,
@@ -81,12 +83,46 @@ function createToutiao(image) {
     g.tip('砍蓝色「展开全文」搭桥，砍红框「×」清谣言墙，爬上右侧热榜塔顶！', 3.4);
   }
 
-  function fx(x, y, ink, n = 12) {
+  function fx(x, y, ink, n = 12, dirX = 0, dirY = 0) {
     for (let i = 0; i < n; i++) {
-      const a = (Math.PI * 2 * i) / n + Math.random() * .4;
-      const v = 50 + Math.random() * 175;
-      g.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 68, life: .22 + Math.random() * .26, ink, mark: '+:*x·'[i % 5] });
+      const spread = (Math.random() - .5) * (dirX || dirY ? 1.45 : Math.PI * 2);
+      const baseA = dirX || dirY ? Math.atan2(dirY, dirX) : (Math.PI * 2 * i) / n;
+      const a = baseA + spread;
+      const v = 90 + Math.random() * 240;
+      g.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, life: .22 + Math.random() * .26, ink, mark: '+:*x/='[i % 6] });
     }
+  }
+
+  function spawnGhost(life = .16) {
+    g.ghosts.push({
+      life, maxLife: life,
+      snap: {
+        id: 1, x: p.x, y: p.y, px: p.x, py: p.y, vx: p.vx, vy: p.vy, face: p.face,
+        on: p.on, ground: p.on === null ? -1 : 0, dash: p.burst * 60, land: 0, brake: 0,
+        flash: 0, attackPose: p.attackPose, attackProgress: p.attackProgress,
+      },
+    });
+  }
+
+  function spawnImpact(x, y, ink, heavy = false) {
+    const ang = slashDir.y !== 0 ? (slashDir.y > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.slashStyle === 'slash2' ? -.42 : .42) * p.face;
+    g.impacts.push({ x, y, ang, len: heavy ? 78 : 54, thick: heavy ? 8.5 : 5.5, life: heavy ? .17 : .12, maxLife: heavy ? .17 : .12, ink });
+    g.rings.push({ x, y, r0: 8, r1: heavy ? 66 : 40, life: heavy ? .22 : .15, maxLife: heavy ? .22 : .15, ink });
+  }
+
+  function hitCrunch(heavy = false) {
+    comboHits = comboTimer > 0 ? Math.min(comboHits + 1, 6) : 1;
+    comboTimer = 1.6;
+    const pitch = 1 + (comboHits - 1) * .065;
+    // Layered low-end thump + crisp metallic cut
+    tone((heavy ? 145 : 175) * pitch, 42, heavy ? .16 : .10);
+    tone((heavy ? 1180 : 960) * pitch, (heavy ? 320 : 410) * pitch, heavy ? .13 : .08, .006);
+  }
+
+  function applyHitRecoil(targetX, heavy = false) {
+    const pushDir = -(Math.sign(targetX - p.x) || p.face);
+    p.vx = pushDir * (heavy ? 190 : 125);
+    p.recoil = heavy ? 11 : 7;
   }
 
   function gainCache(amount) {
@@ -97,9 +133,10 @@ function createToutiao(image) {
     if (respawn > 0 || p.inv > 0 || p.hp <= 0 || g.phase !== 'live') return false;
     p.hp = Math.max(0, p.hp - damage);
     p.inv = 1.2; p.hurt = .14; p.stun = .18;
-    p.on = null; p.vx = kx; p.vy = ky; p.dive = false; healHold = 0;
-    hitstop = .09; g.shake = .11;
-    fx(p.x, p.y - 28, DANGER, 14);
+    p.on = null; p.vx = kx; p.vy = ky; p.dive = false;
+    hitstop = .10; g.shake = .15;
+    spawnImpact(p.x, p.y - 28, DANGER, true);
+    fx(p.x, p.y - 28, DANGER, 18);
     tone(205, 78, .15);
     if (p.hp <= 0) {
       respawn = .85;
@@ -159,9 +196,11 @@ function createToutiao(image) {
   function expandCard(card) {
     if (card.expanded) return;
     card.expanded = true;
-    hitstop = .035;
-    g.sound(520);
-    fx(card.x + card.baseW, card.y + 38, BLUE, 16);
+    hitstop = .048;
+    g.shake = .07;
+    hitCrunch(false);
+    spawnImpact(card.x + card.baseW - 24, card.y + 42, BLUE, false);
+    fx(card.x + card.baseW, card.y + 38, BLUE, 18, 1, -.2);
     gainCache(10);
     g.tip('「展开全文」成功！卡片已延伸成宽桥', 1.7);
   }
@@ -169,19 +208,19 @@ function createToutiao(image) {
   function damageRumor(dmg) {
     if (!rumorWall.alive) return;
     rumorWall.hp -= dmg;
-    rumorWall.flash = .14;
-    hitstop = .045;
-    g.shake = .06;
-    fx(rumorWall.x + rumorWall.w - 20, rumorWall.y + 20, DANGER, 14);
+    rumorWall.flash = .16;
+    const broken = rumorWall.hp <= 0;
+    hitstop = broken ? .105 : .058;
+    g.shake = broken ? .16 : .09;
+    hitCrunch(broken);
+    applyHitRecoil(rumorWall.x + rumorWall.w / 2, broken);
+    spawnImpact(rumorWall.x + rumorWall.w - 20, rumorWall.y + 24, DANGER, broken);
+    fx(rumorWall.x + rumorWall.w - 20, rumorWall.y + 20, DANGER, broken ? 30 : 16, p.face, -.25);
     gainCache(14);
-    if (rumorWall.hp <= 0) {
+    if (broken) {
       rumorWall.alive = false;
-      hitstop = .08;
-      tone(640, 980, .14);
-      fx(rumorWall.x + rumorWall.w / 2, rumorWall.y + rumorWall.h / 2, DANGER, 26);
+      tone(640, 1080, .16, .03);
       g.tip('「已为您减少此类推荐」谣言路障已清除！登上右侧热榜！', 2.4);
-    } else {
-      tone(420, 260, .09);
     }
   }
 
@@ -190,24 +229,29 @@ function createToutiao(image) {
     core.engaged = true;
     const prev = core.hp;
     core.hp = Math.max(0, core.hp - dmg);
-    core.flash = .13;
-    hitstop = core.hp <= 0 ? .11 : .042;
-    g.shake = core.hp <= 0 ? .14 : .055;
+    core.flash = .15;
+    const dead = core.hp <= 0;
+    hitstop = dead ? .14 : .055;
+    g.shake = dead ? .22 : .095;
+    hitCrunch(dead);
+    applyHitRecoil(core.x, dead);
+    spawnImpact(core.x - 18, core.y, DANGER, dead);
     gainCache(12);
-    fx(core.x, core.y, DANGER, core.hp <= 0 ? 34 : 12);
-    tone(core.hp <= 0 ? 780 : 480, core.hp <= 0 ? 1240 : 720, core.hp <= 0 ? .24 : .08);
+    fx(core.x, core.y, DANGER, dead ? 42 : 16, p.face, -.3);
 
     // Mid-fight stagger at 8 hits (hp <= 7) gives a clean heal/burst window
     if (!core.staggeredOnce && prev > 7 && core.hp <= 7 && core.hp > 0) {
       core.staggeredOnce = true;
       core.stagger = 2.2;
       core.state = 'stagger';
+      hitstop = .11; g.shake = .17;
+      spawnImpact(core.x, core.y, '#ff9030', true);
       g.banners = [];
       g.tip('热榜核心过热瘫痪！快趁机输出或按 F5 回血！', 2.2);
-      tone(320, 140, .18);
+      tone(320, 110, .22);
     }
 
-    if (core.hp <= 0) {
+    if (dead) {
       core.alive = false;
       g.phase = 'rest';
       g.banners = [];
@@ -219,7 +263,7 @@ function createToutiao(image) {
       p.jumps = 2;
       try { localStorage.setItem(STORAGE_DJ, '1'); } catch {}
       if (typeof openedLevels !== 'undefined') openedLevels.unlock('toutiao');
-      tone(587, 880, .18); tone(880, 1174, .22, .14);
+      tone(587, 880, .18, .05); tone(880, 1174, .25, .18);
       g.tip('已解锁移动插件「二段跳」！用二段跳飞上顶部置顶汽车卡跳转懂车帝！', 5.0);
     }
   }
@@ -247,27 +291,39 @@ function createToutiao(image) {
   function doSlash(aim) {
     if (cooldown > 0 || p.stun > 0 || respawn > 0) return;
     const up = keys.has('up'), down = keys.has('down');
+    spawnGhost(.15);
     if (down && p.on === null) {
       // Down-slash Pogo!
       p.dive = true;
       cooldown = .28;
-      p.slash = .20;
+      p.slash = .22; p.slashDur = .22; p.slashStyle = 'slashDown';
       p.attackAge = 0;
       slashDir = { x: 0, y: 1 };
       hitThisSwing.clear();
-      tone(540, 220, .085);
+      tone(580, 180, .09);
       return;
     }
     if (aim) {
       const dx = aim.x - p.x;
       if (Math.abs(dx) > 6) p.face = Math.sign(dx);
     }
-    slashDir = up ? { x: 0, y: -1 } : { x: p.face, y: 0 };
-    cooldown = .30;
-    p.slash = .19;
+    if (up) {
+      slashDir = { x: 0, y: -1 };
+      p.slashStyle = 'slashUp';
+      if (p.on === null) p.vy = Math.min(p.vy, -90);
+      tone(520, 860, .085);
+    } else {
+      slashDir = { x: p.face, y: 0 };
+      swingCount++;
+      p.slashStyle = swingCount % 2 === 1 ? 'slash1' : 'slash2';
+      // Crisp forward combat lunge
+      p.vx = p.face * (p.on !== null ? 210 : 140);
+      tone(p.slashStyle === 'slash1' ? 680 : 790, 175, .085);
+    }
+    cooldown = .29;
+    p.slash = .22; p.slashDur = .22;
     p.attackAge = 0;
     hitThisSwing.clear();
-    tone(660, 190, .085);
   }
 
   function doWave(aim) {
@@ -278,17 +334,20 @@ function createToutiao(image) {
     }
     g.cache -= 18;
     waveCD = .46;
+    p.castPose = .22;
+    spawnGhost(.14);
     const tx = aim ? aim.x : p.x + p.face * 360;
     const ty = aim ? aim.y : p.y - 30 + (keys.has('up') ? -240 : keys.has('down') ? 180 : 0);
     const ang = Math.atan2(ty - (p.y - 30), tx - p.x);
     p.face = Math.cos(ang) >= 0 ? 1 : -1;
+    p.vx -= p.face * 110; p.recoil = 6;
     g.bullets.push({
       owner: 'p', x: p.x + p.face * 18, y: p.y - 30,
-      vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760,
+      vx: Math.cos(ang) * 780, vy: Math.sin(ang) * 780,
       damage: 1, r: 9, life: 1.8, ink: '#007e96',
     });
-    fx(p.x + p.face * 16, p.y - 30, '#007e96', 6);
-    tone(360, 880, .095);
+    fx(p.x + p.face * 16, p.y - 30, '#00b8d4', 10, Math.cos(ang), Math.sin(ang));
+    tone(360, 920, .1);
   }
 
   function doHeal() {
@@ -369,19 +428,20 @@ function createToutiao(image) {
       if (overlaps(m.x - 24, m.y - 44, 48, 46)) {
         hitThisSwing.add(m.id);
         m.hp -= 1;
-        m.flash = .12;
-        m.hurt = .16;
-        m.vx = (Math.sign(m.x - p.x) || p.face) * 230;
-        hitstop = .038;
+        m.flash = .15;
+        m.hurt = .22;
+        const knockDir = Math.sign(m.x - p.x) || p.face;
+        m.vx = knockDir * 310;
+        const killed = m.hp <= 0;
+        hitstop = killed ? .085 : .052;
+        g.shake = killed ? .12 : .075;
+        hitCrunch(killed);
+        applyHitRecoil(m.x, killed);
+        spawnImpact(m.x, m.y - 22, DANGER, killed);
         gainCache(12);
-        fx(m.x, m.y - 22, DANGER, 10);
-        tone(520, 310, .07);
+        fx(m.x, m.y - 22, killed ? RED : DANGER, killed ? 26 : 14, knockDir, -.3);
         if (slashDir.y > 0) pogoBounce();
-        if (m.hp <= 0) {
-          fx(m.x, m.y - 22, RED, 20);
-          tone(700, 1080, .11);
-          mobs.splice(i, 1);
-        }
+        if (killed) mobs.splice(i, 1);
       }
     }
 
@@ -391,9 +451,12 @@ function createToutiao(image) {
       if (slashDir.y > 0 && overlaps(b.x - 6, b.y - 10, b.w + 12, b.h + 16)) {
         hitThisSwing.add(b.id);
         pogoBounce();
+        hitstop = .045;
+        g.shake = .07;
+        hitCrunch(false);
+        spawnImpact(p.x, b.y, '#ff9030', false);
         gainCache(8);
-        fx(p.x, b.y, '#ff9030', 10);
-        tone(760, 1080, .08);
+        fx(p.x, b.y, '#ff9030', 14, 0, -1);
       }
     }
 
@@ -420,11 +483,12 @@ function createToutiao(image) {
   }
 
   function pogoBounce() {
-    p.vy = -690;
+    spawnGhost(.16);
+    p.vy = -700;
     p.on = null;
     p.dive = false;
     p.jumps = Math.max(p.jumps, p.maxJumps - 1);
-    p.inv = Math.max(p.inv, .12); // Same-frame contact immunity on successful Pogo!
+    p.inv = Math.max(p.inv, .14); // Same-frame contact immunity on successful Pogo!
   }
 
   function updateCore(dt) {
@@ -474,9 +538,15 @@ function createToutiao(image) {
 
     if (hitstop > 0) {
       hitstop = Math.max(0, hitstop - dt);
-      // Keep particles alive during hitstop for crisp juice
+      // Keep particles, impacts & shockwave rings ticking during hitstop for punchy impact feel
       for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 480 * dt; b.life -= dt; }
+      for (const im of g.impacts) im.life -= dt;
+      for (const rg of g.rings) rg.life -= dt;
+      for (const gh of g.ghosts) gh.life -= dt;
       g.particles = g.particles.filter(b => b.life > 0);
+      g.impacts = g.impacts.filter(im => im.life > 0);
+      g.rings = g.rings.filter(rg => rg.life > 0);
+      g.ghosts = g.ghosts.filter(gh => gh.life > 0);
       return;
     }
 
@@ -511,7 +581,9 @@ function createToutiao(image) {
     // Timers
     cooldown = Math.max(0, cooldown - dt);
     waveCD = Math.max(0, waveCD - dt);
-    for (const k of ['inv', 'hurt', 'stun', 'slash', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
+    comboTimer = Math.max(0, comboTimer - dt);
+    for (const k of ['inv', 'hurt', 'stun', 'slash', 'castPose', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
+    p.recoil = Math.max(0, p.recoil - dt * 50);
     p.attackAge += dt;
     p.brake = Math.max(0, p.brake - dt * 60);
     p.land = Math.max(0, p.land - dt * 60);
@@ -533,8 +605,10 @@ function createToutiao(image) {
           fx(p.x, p.y, '#007e96', 6); tone(370, 620, .08);
         } else if (p.jumps > 0) {
           // Double Jump (only unlocked after defeating Top 1 core!)
+          spawnGhost(.18);
           p.vy = -720; p.jumps--; p.dive = false; jumpQueue = 0;
-          fx(p.x, p.y, BLUE, 12); tone(520, 920, .095);
+          g.rings.push({ x: p.x, y: p.y - 6, r0: 6, r1: 38, life: .16, maxLife: .16, ink: BLUE });
+          fx(p.x, p.y, BLUE, 14, 0, .5); tone(520, 920, .095);
         }
       }
       jumpQueue = Math.max(0, jumpQueue - dt);
@@ -642,9 +716,15 @@ function createToutiao(image) {
       return true;
     });
 
-    // Particles
+    // Particles & Impact Juice
     for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 490 * dt; b.life -= dt; }
+    for (const im of g.impacts) im.life -= dt;
+    for (const rg of g.rings) rg.life -= dt;
+    for (const gh of g.ghosts) gh.life -= dt;
     g.particles = g.particles.filter(b => b.life > 0);
+    g.impacts = g.impacts.filter(im => im.life > 0);
+    g.rings = g.rings.filter(rg => rg.life > 0);
+    g.ghosts = g.ghosts.filter(gh => gh.life > 0);
     arenaRig.step(p, g.t);
   }
 
@@ -796,14 +876,20 @@ function createToutiao(image) {
       }
     }
 
-    // 7. Mobs (Clickbait Patroller & Water-Army Bug)
+    // 7. Mobs (Clickbait Patroller & Water-Army Bug with squash/stretch hit feedback)
     for (const m of mobs) {
       const col = m.flash > 0 ? WHITE : m.kind === 'bug' ? '#ff6b00' : DANGER;
-      box(m.x - 20, m.y - 38, 40, 36, 7, col, '#ffffff', 1.5);
-      label(m.kind === 'bug' ? '水军' : '震惊', m.x, m.y - 20, 11, m.flash > 0 ? DANGER : WHITE, 'center', 800);
+      const sx = m.hurt > 0 ? 1.22 : 1;
+      const sy = m.hurt > 0 ? .80 : 1;
+      c.save();
+      c.translate(m.x, m.y);
+      c.scale(sx, sy);
+      box(-20, -38, 40, 36, 7, col, m.flash > 0 ? DANGER : '#ffffff', m.flash > 0 ? 2.5 : 1.5);
+      label(m.kind === 'bug' ? '水军' : '震惊', 0, -20, 11, m.flash > 0 ? DANGER : WHITE, 'center', 800);
+      c.restore();
       // Small HP dots
       for (let i = 0; i < m.maxHp; i++) {
-        dot(m.x - (m.maxHp - 1) * 5 + i * 10, m.y - 45, 3, i < m.hp ? DANGER : '#d5dae0');
+        dot(m.x - (m.maxHp - 1) * 5 + i * 10, m.y - 46, 3, i < m.hp ? DANGER : '#d5dae0');
       }
     }
 
@@ -818,17 +904,8 @@ function createToutiao(image) {
     line(0, 624, 1280, 624, '#cfd6e0', 2);
     label('今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· K/右键 发波 · F5 缓存回血', 24, 642, 12, '#5a6372', 'left', 500);
 
-    // 10. Player character (shared v13 cloth cursor rig + directional slash arc)
+    // 10. Player character (shared v13 cloth cursor rig + upgraded crescent slash + impact crosses/rings/ghosts)
     drawFighters(g);
-    if (p.slash > 0) {
-      c.save();
-      c.translate(p.x + slashDir.x * 38, p.y - 30 + slashDir.y * 34);
-      const ang = Math.atan2(slashDir.y, slashDir.x);
-      c.rotate(ang);
-      c.strokeStyle = '#00a8c6'; c.lineWidth = 4;
-      c.beginPath(); c.arc(0, 0, 34, -.95, .95); c.stroke();
-      c.restore();
-    }
 
     // 11. Floating Guide / Feedback Banner
     if (g.noticeTime > 0 && g.notice) {

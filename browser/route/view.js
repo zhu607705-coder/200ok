@@ -69,24 +69,69 @@ function drawFighters(g){
     c.globalAlpha=invisible?.55:1;
     arenaRig.draw(a,bright);
     c.save();
-    c.translate(x+9*a.face,y-29);
+    const style=a.slashStyle||'slash1';
+    const dur=a.slashDur||.21;
+    const prog=a.slash>0?clamp(1-a.slash/dur,0,1):0;
+    const handOffX=style==='slash1'&&a.slash>0?15:style==='slashUp'&&a.slash>0?4:style==='slashDown'&&a.slash>0?2:9;
+    const handOffY=style==='slashUp'&&a.slash>0?-40:style==='slashDown'&&a.slash>0?-18:-29;
+    c.translate(x+handOffX*a.face,y+handOffY);
     c.scale(a.face,1);
-    const arc=a.slash/.21;
-    c.rotate(arc?1.05-arc*2.55:a.windup?-1.2:-.52);
-    const glow=g.dark?'#edffff':deep;
-    if(arc>0){
-      for(let j=0;j<8;j++){
-        c.rotate(-.092);
-        c.globalAlpha=Math.max(.06,.86-j*.094);
-        label('·:===>',66,0,13,ink,'center',700,mono);
-        line(24,0,91,0,glow,1.8);
-      }
-      c.rotate(.736);
-      path('M23 -1 Q74 -28 93 -8 L103 0 Q90 -10 23 2',glow);
+    let swordAngle=a.windup?-1.2:-.52;
+    if(a.slash>0){
+      const eProg=1-(1-prog)**3;
+      if(style==='slash2') swordAngle=1.35-eProg*2.75;        // Backhand rising upward sweep
+      else if(style==='slashUp') swordAngle=.55-eProg*2.85;   // Skyward rising uppercut
+      else if(style==='slashDown') swordAngle=.25+eProg*2.35; // Downward pogo crescent
+      else swordAngle=-1.55+eProg*2.85;                       // Heavy downward forward cleave
+    }else if(a.castPose>0){
+      swordAngle=0;
+    }else if(a.dive){
+      swordAngle=Math.PI/2;
     }
-    line(-6,0,35,0,deep,3);line(4,-5,4,5,ink,2.3);
-    line(7,0,32,0,g.dark?'white':ink,1.3);
-    path('M29 -4 L42 0 L29 4 32 0 Z',ink,glow,.9);
+    const glow=g.dark?'#edffff':deep;
+    if(a.slash>0){
+      // Bold Hollow-Knight style crescent smear + layered ASCII slash trails
+      const fadeOut=clamp((1-prog)*1.7,0,1);
+      c.save();
+      const flipY=style==='slash2'||style==='slashUp'?-1:1;
+      const baseRot=style==='slashUp'?-Math.PI/2:style==='slashDown'?Math.PI/2:0;
+      c.rotate(baseRot);
+      c.scale(1,flipY);
+      const R=style==='slashUp'||style==='slashDown'?64:74;
+      const startA=-1.35+prog*.35;
+      const endA=startA+1.85+prog*.45;
+      // Outer glowing crescent body
+      c.globalAlpha=fadeOut*.32;
+      c.fillStyle=ink;
+      c.beginPath();
+      c.arc(0,0,R+10,startA,endA);
+      c.arc(-10,0,R-14,endA,startA,true);
+      c.closePath();c.fill();
+      // Razor white-hot inner edge
+      c.globalAlpha=fadeOut*.92;
+      c.fillStyle=g.dark?'#ffffff':'#e8fdff';
+      c.beginPath();
+      c.arc(0,0,R+4,startA+.15,endA);
+      c.arc(-5,0,R-5,endA,startA+.15,true);
+      c.closePath();c.fill();
+      // Sharp outer stroke
+      c.globalAlpha=fadeOut*.85;
+      c.strokeStyle=glow;c.lineWidth=2.6;
+      c.beginPath();c.arc(0,0,R+4,startA+.1,endA);c.stroke();
+      // Layered ASCII blade marks riding the crescent
+      const marks=['/','=','>','*','+'];
+      for(let j=0;j<6;j++){
+        const ma=startA+.25+(endA-startA-.3)*(j/5);
+        c.globalAlpha=fadeOut*(.35+.65*(j/5));
+        label(marks[j%marks.length],Math.cos(ma)*(R-2),Math.sin(ma)*(R-2),13,glow,'center',800,mono);
+      }
+      c.restore();
+    }
+    c.rotate(swordAngle);
+    const bladeLen=a.slash>0?46:35;
+    line(-6,0,bladeLen,0,deep,3.2);line(4,-5,4,5,ink,2.4);
+    line(7,0,bladeLen-3,0,g.dark?'white':ink,1.5);
+    path(`M${bladeLen-6} -4.5 L${bladeLen+9} 0 L${bladeLen-6} 4.5 ${bladeLen-3} 0 Z`,ink,glow,1);
     c.restore();c.restore();
     if(g.number===4)return;
     const hx=clamp(y<97?x+53:x,32,1248),hy=Math.max(15,y-78);
@@ -101,8 +146,45 @@ function drawFighters(g){
     for(let i=0;i<5;i++)line(t.x,t.y-16-i*7,t.x-t.dir*(24+i*5),t.y-16-i*7,t.ink,1.4);
     c.restore();
   }
+  if(g.ghosts){
+    for(const gh of g.ghosts){
+      const alpha=clamp(gh.life/gh.maxLife,0,1)*.38;
+      arenaRig.drawGhost(gh.snap,g.dark,alpha);
+    }
+  }
   if(e)drawOne(e,p);
   drawOne(p,e);
+  if(g.rings){
+    for(const rg of g.rings){
+      const u=1-clamp(rg.life/rg.maxLife,0,1);
+      c.save();c.globalAlpha=(1-u)*.85;
+      c.strokeStyle=rg.ink;c.lineWidth=Math.max(1.2,4.5*(1-u));
+      c.beginPath();c.arc(rg.x,rg.y,rg.r0+u*(rg.r1-rg.r0),0,Math.PI*2);c.stroke();
+      c.restore();
+    }
+  }
+  if(g.impacts){
+    for(const im of g.impacts){
+      const k=clamp(im.life/im.maxLife,0,1);
+      c.save();c.translate(im.x,im.y);c.rotate(im.ang);
+      // Long crisp impact slash cross (Hollow Knight hit-spark!)
+      c.globalAlpha=k;
+      const len=im.len*(1.15-k*.35);
+      const thick=Math.max(1,im.thick*k);
+      c.fillStyle=im.ink;
+      c.beginPath();
+      c.moveTo(-len,0);c.lineTo(0,-thick);c.lineTo(len,0);c.lineTo(0,thick);c.closePath();c.fill();
+      c.fillStyle='#ffffff';
+      c.beginPath();
+      c.moveTo(-len*.78,0);c.lineTo(0,-thick*.55);c.lineTo(len*.78,0);c.lineTo(0,thick*.55);c.closePath();c.fill();
+      c.rotate(Math.PI/2);
+      c.globalAlpha=k*.75;
+      c.fillStyle='#ffffff';
+      c.beginPath();
+      c.moveTo(-len*.42,0);c.lineTo(0,-thick*.45);c.lineTo(len*.42,0);c.lineTo(0,thick*.45);c.closePath();c.fill();
+      c.restore();
+    }
+  }
   for(const b of g.bullets){
     c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.vy,b.vx));
     if(b.owner==='p'){
