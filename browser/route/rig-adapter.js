@@ -11,18 +11,24 @@ const arenaRig=(()=>{
     a.ground=a.on===null?-1:0;
     a.dash=a.burst*60;
     a.flash=a.hurt*60;
-    if(a.slash>0){
+    a.plunge=a.dive?(a.plunge||0)+1:0;
+    if(a.dive){
+      a.attackPose='slashDown';
+      a.attackProgress=Math.min(1,a.plunge/7);
+    }else if(a.slash>0){
       a.attackPose=a.slashStyle||'slash1';
       a.attackProgress=clamp(1-a.slash/(a.slashDur||.21),0,1);
     }else if(a.castPose>0){
       a.attackPose='castWave';
       a.attackProgress=clamp(1-a.castPose/.20,0,1);
-    }else if(a.dive){
-      a.attackPose='slashDown';
-      a.attackProgress=.45;
     }else{
       a.attackPose=null;
       a.attackProgress=0;
+    }
+    if(a.impactPose){
+      a.attackPose=a.impactPose;
+      a.attackProgress=a.impactPose==='slashDown'?.96:Math.max(.27,a.attackProgress);
+      a.impactPose=null;
     }
     cursorV13.step(a);
   }
@@ -36,5 +42,6 @@ const arenaRig=(()=>{
     cursorV13.render(c,a,1,true,a.y<85?.65:.8);
     c.restore();
   }
-  return {step,draw,drawGhost,init:cursorV13.init};
+  return {step,draw,drawGhost,init:cursorV13.init,
+    frame(a){const clip=cursorV13.select(a);return {pose:clip.key||clip.name,frame:clip.index}}};
 })();

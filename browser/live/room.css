@@ -655,3 +655,83 @@
 .sr-row {
   text-wrap: pretty;
 }
+
+/* Leave the broadcast untouched outside the interactive video viewport. */
+#run-hud .broadcast-address{
+ display:flex;align-items:center;height:45px;gap:10px;padding:0 12px;
+ background:white;color:#9da4ad;font-size:21px;pointer-events:auto
+}
+#run-hud .broadcast-address div{
+ display:flex;flex:1;align-items:center;gap:9px;
+ height:33px;border-radius:18px;background:#edf2fa;color:#22242b;font-size:14px;padding:0 13px
+}
+#run-hud .broadcast-address button{height:30px;width:30px;color:#353943;border-radius:50%}
+#run-hud .broadcast-address button:hover{background:#eff1f5}
+#run-hud.compact .broadcast-address{display:none}
+#run-hud .battle-room .sr-heat{
+ display:flex;align-items:center;gap:4px;font-size:12px;
+ background:#10111996;border-radius:18px;height:32px;padding:0 10px;white-space:nowrap
+}
+.sr-heat b{font-weight:550;font-variant-numeric:tabular-nums}
+.sr-heat .low{color:#ff93ad}
+@container stream (max-width:1050px){
+ #run-hud .battle-room .sr-heat span{display:none}
+}
+@container stream (max-width:640px) or (max-height:397px){
+ #run-hud .battle-room .sr-heat{height:24px;padding:0 6px;font-size:11px}
+ #run-hud .battle-room .sr-heat span{display:none}
+}
+
+/* Same dark frame, narrow rail and search placement as the ordinary live tab. */
+.sr-site{display:none}
+#run-hud.broadcasting:not(.compact) .battle-room{
+ top:calc(var(--bar) + 45px);padding:56px 5px 4px 67px;
+}
+#run-hud:not(.compact) .sr-site{
+ display:flex;position:absolute;inset:0 0 auto;height:56px;
+ align-items:center;justify-content:space-between;padding:0 15px
+}
+.sr-logo{width:28px;height:28px}
+#run-hud .sr-site .sr-find{
+ display:flex;align-items:center;position:absolute;left:50%;transform:translateX(-50%);
+ background:#ffffff21;border:1px solid #ffffff27;border-radius:11px;
+ width:clamp(320px,34vw,542px);height:40px;pointer-events:auto
+}
+#run-hud .sr-site input{
+ min-width:0;flex:1;color:white;background:transparent;outline:none;border:none;
+ font:15px 'PingFang SC','Microsoft YaHei',sans-serif;padding:0 14px
+}
+#run-hud .sr-site input::placeholder{color:#ffffff7a}
+#run-hud .sr-site .sr-find:focus-within{border-color:#ffffffab}
+#run-hud .sr-find button{width:76px;height:19px;border-left:1px solid #ffffff50}
+#run-hud .sr-nav{position:absolute;left:1px;top:65px;display:grid;gap:8px}
+#run-hud .sr-nav button{
+ flex-direction:column;gap:4px;width:52px;height:52px;border-radius:12px;
+ font-size:12px;color:#ffffffbf;font-weight:500
+}
+#run-hud .sr-nav button:hover,#run-hud .sr-nav button[data-room=showRoom]{background:#ffffff19;color:white}
+#run-hud .sr-site [data-room=clean]{font-size:13px;color:#ffffffc9}
+#run-hud .sr-site [data-room=clean]:hover{color:white}
+#run-hud .battle-room .sr-top{right:13px}
+#run-hud .battle-room .sr-top [data-room=chat]{margin-left:auto}
+#run-hud .battle-room .sr-board li{height:36px}
+#run-hud .battle-room .sr-board{padding-bottom:7px}
+#run-hud .sr-heat{font-variant-numeric:tabular-nums}
+@container stream (max-height:397px){
+ #run-hud .battle-room .sr-top{right:7px}
+}
+
+/* Narrow desktop windows keep the player horizontal and stack live chat below. */
+#run-hud.live-stack .battle-room .sr-layout {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:51.56cqw 62px minmax(0,1fr);
+}
+#run-hud.live-stack .battle-room:not(.no-chat) .sr-panel {
+  display:flex; position:relative; inset:auto; width:100%;
+  grid-column:1; grid-row:3; margin-top:8px;
+}
+#run-hud.live-stack .sr-board:not(.rank-open .sr-board) ol {display:none}
+#run-hud.live-stack .sr-top {top:3px;left:4px;gap:4px}
+#run-hud.live-stack .sr-top :is(.sr-live, .sr-host small, .sr-host img, .sr-host button) {display:none}
+#run-hud.live-stack .sr-host {padding:3px 7px}
+#run-hud.live-stack .sr-top > button {height:25px;min-width:25px;padding:0 4px}

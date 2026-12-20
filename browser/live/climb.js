@@ -320,19 +320,17 @@ function makeLiveClimb(){
     const colored=kind==='beat'||kind==='food';
     const color=kind==='beat'?pink:kind==='food'||kind==='ice'?cyan:kind==='save'?amber:
       kind==='exit'?blue:kind==='speaker'?'#b89aff':'#dcd9ff';
-    if(colored&&g.theme!==kind){
-      c.save();c.globalAlpha*=.34;c.setLineDash([7,5]);
-      box(x,y,w,10,4,'#11162b7a',color,1.8);c.restore();
+    // A visible topic is always solid. Inactive clips leave no phantom ledges.
+    if(colored&&g.theme!==kind)return;
+    if(colored||kind==='plain'){
+      const tag=kind==='food'?(y>480?'深夜食堂':'热油拌面'):kind==='beat'?(w>200?'电音现场':'跟拍'):'街头现场';
+      box(x,y,w,28,14,'#10111bcc','#ffffff50',1);
+      line(x+11,y,x+w-11,y,'#ffffffcf',1.8);
+      label('# '+tag,x+w/2,y+15,15,white,'center',550);
       return;
     }
-    box(x,y,w,13,4,'#10182aed',color+'bb',1.5);
-    box(x,y,w,5,3,color);
+    box(x,y,w,6,3,color);
     line(x+5,y+1,x+w-5,y+1,'#ffffffb8',1.35);
-    for(const a of [x+7,x+w-7])dot(a,y+8.6,1.45,color);
-    if(colored)for(let i=0;i<3;i++){
-      const a=x+w/2-10+8*i;
-      line(a,y+11,a+4,y+6,color,2);
-    }
     if(kind==='speaker'){
       box(x+8,y+12,w-16,72,6,'#110e23','#857597',1.5);
       for(let i=0;i<3;i++){

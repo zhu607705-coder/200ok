@@ -175,9 +175,15 @@ function keyboardNote(text,x,y,w,accent='#536984'){
 // One set of v13 glyphs for the new tab, workbench, tutorial and arenas.
 // Bright pages need dark lettering. Dark pages keep the native luminous ink.
 const cursorGlyphs=(()=>{
-  const paper=new Map();
+  // Keep the hood legible on the pale article panels and retain the
+  // luminous palette on dark video. Colours are from the shared v13 rig.
+  const paper=new Map(Object.entries({
+    '#adc6c5':'#174766','#729fa2':'#0f2544','#c5ded4':'#1284a0','#8cb0ae':'#134363',
+    '#ab98a9':'#15263e','#b8cbcb':'#095775','#8fa8ad':'#122e53','#a4ead8':'#00a391',
+    '#c1d4d1':'#123851','#82999d':'#0c243e','#fffbee':'#bd3b22'
+  }));
   function font(ctx,size){
-    ctx.font='bold '+(size*1.07)+'px '+mono;
+    ctx.font='bold '+(size*1.15)+'px '+mono;
     ctx.textAlign='center';ctx.textBaseline='middle';
   }
   function paint(ctx,mark,x,y,color,night){
@@ -223,44 +229,84 @@ function asciiSword(len,time,{hot=false,attack=false,night=false,ctx=c}={}){
   ctx.restore();
 }
 
-// The route and the article overlay use the same attack silhouettes.
-function drawBladeArc(c,style,prog,ink,glow,dark,rotation){
-  const fadeOut=clamp((1-prog)*1.7,0,1);
-  c.save();
-  const flipY=style==='slash2'||style==='slashUp'?-1:1;
-  const baseRot=rotation??(style==='slashUp'?-Math.PI/2:style==='slashDown'?Math.PI/2:0);
-  c.rotate(baseRot);
-  c.scale(1,flipY);
-  const R=style==='slashUp'||style==='slashDown'?64:74;
-  const startA=-1.35+prog*.35;
-  const endA=startA+1.85+prog*.45;
-  // Outer glowing crescent body
-  c.globalAlpha=fadeOut*.32;
-  c.fillStyle=ink;
-  c.beginPath();
-  c.arc(0,0,R+10,startA,endA);
-  c.arc(-10,0,R-14,endA,startA,true);
-  c.closePath();c.fill();
-  // Razor white-hot inner edge
-  c.globalAlpha=fadeOut*.92;
-  c.fillStyle=dark?'#ffffff':'#e8fdff';
-  c.beginPath();
-  c.arc(0,0,R+4,startA+.15,endA);
-  c.arc(-5,0,R-5,endA,startA+.15,true);
-  c.closePath();c.fill();
-  // Sharp outer stroke
-  c.globalAlpha=fadeOut*.85;
-  c.strokeStyle=glow;c.lineWidth=2.6;
-  c.beginPath();c.arc(0,0,R+4,startA+.1,endA);c.stroke();
-  // Layered ASCII blade marks riding the crescent
-  const marks=['/','=','>','*','+'];
-  for(let j=0;j<6;j++){
-    const ma=startA+.25+(endA-startA-.3)*(j/5);
-    c.globalAlpha=fadeOut*(.35+.65*(j/5));
-    c.font='800 13px '+mono;c.fillStyle=glow;c.textAlign='center';c.textBaseline='middle';
-    c.fillText(marks[j%marks.length],Math.cos(ma)*(R-2),Math.sin(ma)*(R-2));
+// Blade and trail use the same timing curve. The tip reaches the attack
+// direction first, the ribbon catches up, then the wrist returns to guard.
+function bladeTrack(style,t,air=false){
+  const back=style==='slash2'||style==='slashUp';
+  const cut=clamp((t-.075)/.32,0,1);
+  const arc=cut*cut*(3-2*cut);
+  const first=style==='slashUp'?1.54:back?(air?1.16:.68):(air?-1.47:-1.24);
+  const last=style==='slashUp'?-.79:back?-1.26:(air?1.12:.59);
+  const sweep=first+(last-first)*arc;
+  const recovery=clamp((t-.54)/.46,0,1);
+  const settle=recovery*recovery*(3-2*recovery);
+  return {first,sweep,cut,settle};
+}
+function drawBladeArc(g,style,t,ink,edge,night,rotation=0,air=false,length=67){
+  if(t<.08||t>=.78)return;
+  const {first,sweep,cut}=bladeTrack(style,t,air);
+  const life=clamp((.78-t)/.38,0,1);
+  const tail=first+(sweep-first)*clamp((t-.235)/.53,0,1);
+  if(Math.abs(sweep-tail)<.035)return;
+  g.save();g.rotate(rotation);
+  const opacity=g.globalAlpha;
+  function strip(radius,thickness,tint,alpha,from=tail,to=sweep){
+    g.beginPath();
+    for(let pass=0;pass<=1;pass++)for(let i=0;i<=22;i++){
+      const u=pass?1-i/22:i/22,angle=from+(to-from)*u;
+      const bow=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)));
+      const r=radius-13*(1-u)-(pass?thickness:.3)*bow*(.3+.7*u);
+      const x=Math.cos(angle)*r,y=Math.sin(angle)*r;
+      if(i===0&&!pass)g.moveTo(x,y);else g.lineTo(x,y);
+    }
+    g.closePath();g.fillStyle=tint;g.globalAlpha=opacity*life*alpha;g.fill();
   }
-  c.restore();
+  strip(length+9,26,ink,.16);
+  strip(length+3,21,edge,.94);
+  strip(length+1,15,ink,1);
+  strip(length,7,'#f5ffff',1);
+  strip(length-15,2.8,night?'#a7f9ff':edge,.82,tail,tail+(sweep-tail)*.86);
+  // Fragments peel off the trailing edge. They follow the hand, not the floor.
+  g.font='bold 9px '+mono;g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle=night?'#deffff':edge;
+  for(let i=0;i<9;i++){
+    const u=(i+1)/10,angle=tail+(sweep-tail)*u;
+    const r=length+5+((i*17)%9)+5*(1-life)-10*(1-u);
+    g.globalAlpha=opacity*life*(.24+.63*u);
+    g.fillText('/·+·:=>*+'[i],r*Math.cos(angle),r*Math.sin(angle));
+  }
+  if(cut<1){
+    g.translate(Math.cos(sweep)*length,Math.sin(sweep)*length);
+    g.rotate(-sweep-rotation);g.globalAlpha=opacity*life;
+    g.fillStyle='white';
+    g.fill(new Path2D('M-9 0L-2 -1L0 -8L2 -1L9 0L2 1L0 8L-2 1Z'));
+  }
+  g.restore();
+}
+function drawThrust(g,t,down,ink,edge,night){
+  // Local x is along the blade. A plunge leaves two thin slipstreams,
+  // while a projectile cast has a short expanding pulse at the muzzle.
+  g.save();const alpha=g.globalAlpha;
+  g.strokeStyle=edge;g.fillStyle=ink;
+  if(down){
+    for(const d of [-1,1]){
+      g.beginPath();g.moveTo(-30,d*19);g.quadraticCurveTo(29,d*11,57,0);
+      g.quadraticCurveTo(19,d*15,-30,d*19);
+      g.globalAlpha=alpha*(.45+.46*t);g.fill();
+      g.globalAlpha=.68*alpha;g.beginPath();g.moveTo(-10,d*21);
+      g.lineTo(34,d*10);g.lineWidth=1.25;g.stroke();
+    }
+  }else{
+    g.globalAlpha=alpha*Math.max(0,1-t);
+    g.lineWidth=2;
+    g.beginPath();g.ellipse(36+t*34,0,4+7*t,13+t*25,0,0,Math.PI*2);g.stroke();
+    g.fillStyle=night?'#eaffff':ink;
+    for(const side of [-1,1])for(let i=0;i<3;i++){
+      const x=27+i*6+t*12;
+      g.fillRect(x,side*(9+i*5+t*8),22-i*4,1.6);
+    }
+  }
+  g.restore();
 }
 function drawImpactCross(c,im){
   const k=clamp(im.life/im.maxLife,0,1);
@@ -308,32 +354,41 @@ function paintCursorSword(g,p,a,s,time,hot,attack,night){
   g.restore();
 }
 // One gesture and blade renderer for every canvas, including the HTML overlay.
-// Each scene supplies feet in its own world coordinates. This has no hitboxes.
+// Units are local to the actor, anchored at the feet. Aimed casts keep their
+// physics anchor so the spark at release coincides with the projectile.
 function drawCursorWeapon(g,p,s,time,options={}){
   const {style='idle',progress=0,hot=false,night=false,charge=null,anchor=null}=options;
   const active=style!=='idle',face=anchor?.face||p.face||1;
   const up=style==='slashUp',down=style==='slashDown',wave=style==='castWave';
-  const rotation=options.rotation??(up?-Math.PI/2:down?Math.PI/2:0);
+  const air=p.on===null,rotation=up?-Math.PI/2:down?Math.PI/2:options.rotation??0;
   const t=clamp(progress,0,1);
-  const swing=1-(1-t)**3;
-  let angle=-.46+.07*Math.sin(time*3);
-  if(charge!==null||wave||down)angle=rotation;
-  else if(active)angle=rotation+(style==='slash2'?1:-1)*(1.25-2.45*swing);
-  if(!active&&options.rest!==undefined)angle=options.rest;
-  const a=anchor||{
-    handX:p.x+face*(up?4:down?2:13)*s,handY:p.y-(up?40:down?31:34)*s,
-    angle:face===1?angle:Math.PI-angle,
-    length:(down?42:charge!==null?58:active?56:47)*s
+  const rest=options.rest??(air?-.83:-.46+.07*Math.sin(time*3));
+  const color=hot?'#ffae3a':night?'#56eaff':'#0ab6d5';
+  const edge=hot?'#bd520d':night?'#008daa':'#005275';
+  const {sweep,settle}=bladeTrack(style,t,air);
+  const drive=active&&!down?Math.sin(Math.PI*clamp((t-.04)/.55,0,1)):0;
+  const cut=active&&!down&&!wave;
+  const angle=cut?(rotation+sweep)*(1-settle)+rest*settle:
+    wave||charge!==null||down?rotation:rest;
+  const reach=cut?47+21*(1-settle):down?49:wave?54:47;
+  const handX=down?3:up?6:13+(style==='slash2'?-1:7)*drive;
+  const handY=down?29:up?42+drive*5:34+4*drive;
+  const a=anchor&&!cut&&!down?anchor:{
+    handX:p.x+face*handX*s,handY:p.y-handY*s,
+    angle:face===1?angle:Math.PI-angle,length:reach*s
   };
-  const color=hot?'#f48123':night?'#66eeff':'#08b5cc';
   if(active){
     g.save();g.translate(a.handX,a.handY);g.scale(s*face,s);
-    drawBladeArc(g,style,t,color,night?'#edffff':hot?'#b44c0a':'#006c82',night,rotation);
-    g.restore()
+    if(cut)drawBladeArc(g,style,t,color,edge,night,rotation,air,reach);
+    else{
+      g.rotate(rotation);
+      drawThrust(g,t,down,color,edge,night);
+    }
+    g.restore();
   }
   if(charge!==null){
     const tip={x:a.handX+Math.cos(a.angle)*a.length,y:a.handY+Math.sin(a.angle)*a.length};
-    paintChargeGlyphs(g,tip,s,time,charge,hot?'#da6011':night?'#aff9ff':'#087399')
+    paintChargeGlyphs(g,tip,s,time,charge,hot?'#da6011':night?'#aff9ff':'#087399');
   }
   paintCursorSword(g,p,a,s,time,hot,active,night);
 }
@@ -742,7 +797,8 @@ const poses = {
     { ...dashPose, spread:6.8, lift:4.3 },
     { ...dashPose, spread:5.8, lift:3.65 }
   ],
-  // 5 distinct attack poses for clear combat silhouette & juice
+  // Anticipation, contact, follow-through. Air cuts get their own feet and
+  // weight distribution instead of planting a foot in empty space.
   slash1: [
     // Windup: coil back low
     { base:19.8, lean:-2.8, sway:1.4, spread:3.0, lift:1.4, compression:.91,
@@ -789,8 +845,54 @@ const poses = {
       steps:[[[4,21],[7,24]], [[-4,21],[-8,24]]] },
     { base:19.4, lean:3.8, sway:1.8, spread:4.4, lift:1.4, compression:.93,
       steps:[[[3,21],[5,24]], [[-4,21],[-7,24]]] }
-  ]
+  ],
+  slashAir: [
+    {base:17.6,lean:-3.5,sway:1.7,compression:.94,spread:2,lift:.5,steps:[[[4,17],[3,21]],[[-3,19],[-7,18]]]},
+    {base:17.1,lean:7.4,sway:3.6,compression:.86,spread:7,lift:3,steps:[[[6,18],[3,21]],[[-5,19],[-10,17]]]},
+    {base:18.5,lean:5,sway:2.1,compression:.87,spread:5,lift:5,steps:[[[5,19],[7,22]],[[-4,20],[-8,19]]]}
+  ],
+  slashAir2: [
+    {base:18.9,lean:5.3,sway:1,compression:.80,spread:3,lift:4,steps:[[[4,20],[6,23]],[[-6,19],[-7,17]]]},
+    {base:17,lean:-5.8,sway:2.6,compression:.98,spread:6,lift:1,steps:[[[6,17],[8,21]],[[-3,21],[-6,21]]]},
+    {base:18,lean:-2,sway:1.4,compression:1.01,spread:4,lift:0,steps:[[[4,18],[3,22]],[[-3,21],[-6,22]]]}
+  ],
+  vault: [
+    {base:19,lean:3,sway:1,compression:.81,spread:3,lift:5,steps:[[[3,18],[5,21]],[[-4,18],[-6,17]]]},
+    {base:17,lean:-4,sway:2.4,compression:1.06,spread:5,lift:-4,steps:[[[5,17],[4,20]],[[-4,20],[-7,23]]]},
+    {base:17,lean:-2,sway:.7,compression:1.01,spread:4,lift:-1,steps:[[[4,18],[3,21]],[[-4,20],[-6,22]]]}
+  ],
+  airCast: [
+    {base:17,lean:-4,sway:1.8,compression:.91,spread:4,lift:2,steps:[[[3,18],[5,21]],[[-4,18],[-5,21]]]},
+    {base:17,lean:4,sway:3.2,compression:.9,spread:6,lift:2,steps:[[[4,18],[2,21]],[[-4,19],[-8,18]]]},
+    {base:18,lean:-2,sway:.6,compression:.95,spread:4,lift:2,steps:[[[3,18],[4,22]],[[-3,20],[-5,21]]]}
+  ],
+  apex: [{base:17,lean:1.8,sway:.6,spread:4,lift:1,steps:[[[4,17],[3,21]],[[-4,19],[-7,18]]]}],
+  brace:[{base:20.9,lean:4.4,sway:1,compression:.78,spread:4,lift:2,steps:[[[4,21],[3,24]],[[-4,22],[-6,24]]]}],
+  flinch:[{base:19,lean:-5,sway:1,compression:.9,spread:2,lift:2,steps:[[[4,20],[6,23]],[[-2,21],[-4,23]]]}]
 };
+// Sample the joints before rasterizing the glyphs. Only the short strike
+// clips are tweened. Reuse the samples for both fighters and every replay.
+function between(a,b,t){
+ const out={};
+ const mix=(v,w,u)=>v+(w-v)*u;
+ for(const key of ['base','lean','sway','compression','spread','lift']){
+  const fallback=key==='compression'?1:0;
+  out[key]=mix(a[key]??fallback,b[key]??fallback,t);
+ }
+ out.steps=a.steps.map((leg,i)=>leg.map((joint,j)=>joint.map((v,k)=>mix(v,b.steps[i][j][k],t))));
+ return out;
+}
+for(const key of ['slash1','slash2','slashUp','slashAir','slashAir2','vault','castWave','airCast']){
+ const [pull,contact,finish=poses.idle[0]]=poses[key];
+ const rest=['slashAir','slashAir2','vault','airCast'].includes(key)?poses.fall[0]:poses.idle[0];
+ poses[key]=[pull,between(pull,contact,.43),contact,between(contact,finish,.29),finish,
+  between(finish,rest,.22),between(finish,rest,.56),between(finish,rest,.84)];
+}
+poses.slashDown=[
+ {base:16.6,lean:2.4,sway:2.8,compression:.72,spread:5,lift:4,steps:[[[4,16],[3,19]],[[-5,17],[-7,16]]]},
+ ...poses.slashDown,
+ {base:17.2,lean:1.7,sway:1.4,compression:.91,spread:5,lift:7,steps:[[[1,20],[-1,22]],[[-4,18],[-6,16]]]}
+];
 
 function dashFrameAt(remaining) {
   if (remaining > .105) return 0;
@@ -900,7 +1002,7 @@ function makeGlyphFrame(pose) {
   }));
 }
 
-const shapes = Object.fromEntries(Object.entries(poses).map(([name, frames]) => [name, frames.map(makeGlyphFrame)]));
+const shapes=Object.fromEntries(Object.keys(poses).map(name=>[name,[]]));
 const colors = { crown:"#f1e8d7", crownLight:"#f5dfbf", crownFace:"#ddc3a4", hair:"#ab98a9", hood:"#adc6c5", hoodBack:"#729fa2", hoodRim:"#c5ded4", hoodLining:"#8cb0ae", cloak:"#b8cbcb", cloakShade:"#8fa8ad", rim:"#a4ead8", near:"#c1d4d1", far:"#82999d" };
 
 // Sample the v13 hood, body and feet. The cape is attached at the shoulder
@@ -909,13 +1011,17 @@ const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc'
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
 function select(p){
+ if(p.stun>0&&!p.attackPose)return {name:'flinch',index:0,pose:poses.flinch[0]};
  if(p.attackPose&&poses[p.attackPose]){
-  const frames=poses[p.attackPose];
+  const air=p.ground<0;
+  const key=(air&&({slash1:'slashAir',slash2:'slashAir2',slashUp:'vault',castWave:'airCast'})[p.attackPose])||p.attackPose;
+  const frames=poses[key];
   const prog=clamp(p.attackProgress??.5,0,.999);
-  const index=Math.min(frames.length-1,Math.floor(prog*frames.length));
-  return {name:p.attackPose,index,pose:frames[index]};
+  const index=key==='slashDown'?Math.min(3,Math.floor(prog*4)):
+    prog<.1?0:prog<.17?1:prog<.33?2:prog<.46?3:prog<.59?4:prog<.72?5:prog<.86?6:7;
+  return {name:p.attackPose,key,index,pose:frames[index]};
  }
- const name=p.dash?'dash':p.ground<0?(p.vy<0?'jump':'fall'):p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
+ const name=p.dash?'dash':p.ground<0?(Math.abs(p.vy)<(p.apexSpeed||95)?'apex':p.vy<0?'jump':'fall'):p.land>=5?'brace':p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
  return {name,index,pose:poses[name][index]};
 }
@@ -975,26 +1081,26 @@ function step(p){
  }
 }
 function render(g,p,f,ghost=false,zoom=1){
- const {name,index,pose}=select(p);
+ const {name,key=name,index,pose}=select(p);
  const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
  const dir=p.face,ink=p.id===1?colors:warmPalette;
  const a=g.globalAlpha,t=Math.floor(clock*1000/(60*86));
  const squish=p.land?3*Math.sin(p.land*Math.PI/8):0;
  const bob=(name==='run'&&index===2?-1.6:0)+squish;
  const lean=p.recoil?-p.recoil*.34:p.stun?-3:0;
- const rows=shapes[name][index];
+ const rows=shapes[key][index]??=makeGlyphFrame(pose);
  const shine=p.flash>1;
  g.save();g.translate(x,y);g.scale(zoom,zoom);
  font(g,5.55);
  const draw=(col,row,shade,edge,id)=>{
-  const n=Math.abs((Math.round(id)*59)^(t*131))%51;
+  const n=Math.abs((Math.round(id)*59)^((edge?t:0)*131))%51;
   const foot=shade==='near'||shade==='far';
   const fade=name==='idle'&&edge&&!foot&&shade!=='rim';
   if(fade&&n<6)return;
   g.globalAlpha=a*(fade&&n<20?.51:1);
   const face=shade.startsWith('crown')||shade==='hair';
-  const mark=foot?'i;lj+'[Math.abs(id)%5]:fade&&n<20?'.':edge?';:+i'[n%4]:
-   face?'=#@'[n%3]:'=+#@m#0vx'[n%9];
+  const mark=foot?'ikW/M'[Math.abs(Math.round(id))%5]:fade&&n<20?'.':edge?'+=/i'[n%4]:
+   face?'=#@'[n%3]:'W+#@m#0Mv'[n%9];
   label(g,mark,col,row,shine?'#fffbee':ink[shade])
  };
  const nodes=p.cloth;
@@ -1023,9 +1129,28 @@ function render(g,p,f,ghost=false,zoom=1){
  }
  for(const cell of rows){
   const {x:cx,y:cy,shade,edge}=cell;
-  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-1)continue;
+  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-3)continue;
   const upper=clamp((24-cy)/11,0,1);
   draw((cx*2.84+lean*upper)*dir,(cy-24.45)*4.04+bob*upper,shade,edge,cx*13+cy*3);
+ }
+ // The dark visor and two small bracket eyes stay fixed to the hood.
+ if(!ghost){
+  const hx=((1.7+9/13*pose.lean+(pose.quarterView?.25:1))*2.84+lean)*dir;
+  const hy=(pose.base-9*(pose.compression||1)-3.25-24.45)*4.04+bob;
+  g.globalAlpha=a;
+  g.fillStyle=p.id===1?'#09283e':'#451f29';
+  g.beginPath();g.ellipse(hx,hy,pose.quarterView?11.6:10.3,8.9,-.1*dir,0,Math.PI*2);g.fill();
+  const eyes=p.id===1?'#8effff':'#ffc48c';
+  g.font='bold 8px Menlo,Consolas,monospace';
+  const blink=name==='idle'&&frame%210>201;
+  for(const side of [-1,1]){
+   g.fillStyle=shine?'#fff':eyes;
+   const ex=hx+dir*(side*(pose.quarterView?4.8:4.2)+(pose.quarterView?.3:1.1));
+   g.fillText(blink?'–':p.stun?'×':'[]',ex,hy+.6);
+  }
+  g.fillStyle=p.id===1?'#ffad36':'#fff0c6';
+  g.font='bold 9px Menlo,Consolas,monospace';
+  g.fillText('+',hx-3*dir,hy+13);
  }
  g.restore()
 }

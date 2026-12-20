@@ -213,12 +213,19 @@ function drawTraces(g,sub){
  if(!sound||!audio||audio.state==='closed')return;
  const cfg={wave:[.72,3800,210,.31],crack:[.41,6500,145,.35],slash:[.21,3800,640,.18],hit:[.19,740,93,.44],dash:[.29,1100,130,.22],clash:[.38,5200,510,.23],jump:[.17,260,910,.09],jump2:[.22,330,1570,.11],land:[.16,360,84,.22],bounce:[.24,2500,240,.15],brake:[.14,1700,430,.09]}[kind];
  if(!cfg)return;
- const [dur,a,b,vol]=cfg,t=audio.currentTime,d=audio.createBuffer(1,Math.ceil(audio.sampleRate*dur),audio.sampleRate),data=d.getChannelData(0);
- for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+ const [dur,a,b,vol]=cfg,t=audio.currentTime;
+ // Noise is immutable. Generate it once, not during every frame of a combo.
+ if(!whoosh.noise||whoosh.noise.sampleRate!==audio.sampleRate){
+  const buffer=audio.createBuffer(1,audio.sampleRate,audio.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  whoosh.noise=buffer;
+ }
+ const d=whoosh.noise,offset=Math.random()*(1-dur);
  const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),env=audio.createGain();
  src.buffer=d;filter.type='bandpass';filter.Q.value=.72;filter.frequency.setValueAtTime(a,t);filter.frequency.exponentialRampToValueAtTime(b,t+dur*.87);
- env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(vol,t+.018);env.gain.exponentialRampToValueAtTime(.0001,t+dur);
- src.connect(filter).connect(env).connect(audio.destination);src.start(t);
+ const attack=kind==='hit'||kind==='clash'||kind==='crack'?.003:.014;
+ env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(vol,t+attack);env.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ src.connect(filter).connect(env).connect(audio.destination);src.start(t,offset,dur);
  if(kind==='wave'||kind==='crack'){
   const w=kind==='wave';
   const wash=audio.createBufferSource(),band=audio.createBiquadFilter(),amp=audio.createGain();
@@ -227,7 +234,7 @@ function drawTraces(g,sub){
   band.frequency.exponentialRampToValueAtTime(w?1700:470,t+.085);
   band.frequency.exponentialRampToValueAtTime(120,t+dur);
   amp.gain.setValueAtTime(.001,t);amp.gain.exponentialRampToValueAtTime(w?.25:.32,t+(w?.06:.009));amp.gain.exponentialRampToValueAtTime(.001,t+dur);
-  wash.connect(band).connect(amp).connect(audio.destination);wash.start(t);
+  wash.connect(band).connect(amp).connect(audio.destination);wash.start(t,offset,dur);
  }
  if(['wave','hit','bounce','jump2','crack'].includes(kind)){
   const tone=audio.createOscillator(),gain=audio.createGain();
@@ -314,8 +321,77 @@ function drawFx(g){
 }
 
   const scale=()=>overlay?overlay.scale():Math.max(.66,Math.min(1.04,actorScale(),W/555));
+  const calm=matchMedia('(prefers-reduced-motion: reduce)');
+  let impacts=[],swingLife=0;
+  const colors={hit:'#f87824',parry:'#ec9d0a',block:'#487ba5',bounce:'#009ea5',slam:'#218caa',hurt:'#e53243'};
+  function impact(kind,x,y,dir,angle){
+    const heavy=kind==='parry'||kind==='bounce';
+    const landing=kind==='slam',guard=kind==='block';
+    const size=heavy?1.24:guard?.64:landing?.8:1;
+    // Coalesce simultaneous collisions on one target (sword or projectile).
+    if(impacts.some(a=>a.age<2&&a.kind===kind&&Math.hypot(a.x-x,a.y-y)<20))return;
+    impacts.push({kind,x,y,dir,angle,age:0,life:heavy?14:guard?8:11,size,ink:colors[kind]});
+    if(impacts.length>12)impacts.shift();
+    const count=calm.matches?4:heavy?21:guard?8:13;
+    for(let i=0;i<count;i++){
+      const theta=landing?-Math.PI*rand():angle+(rand()-.5)*2.3+(i%4===0?Math.PI:0);
+      const v=size*(3+rand()*6);
+      spray(x,y,Math.cos(theta)*v*dir,Math.sin(theta)*v,7+rand()*10,
+        kind==='hurt'||kind==='hit'||kind==='parry'?warm:cool,.17,'•+x*-/=',11);
+    }
+    if(overlay?.muted?.())return;
+    whoosh(guard?'brake':kind==='parry'?'clash':landing?'land':kind==='bounce'?'crack':'hit');
+    if(kind==='parry'){tone(1490,1980,.07);tone(3060,1320,.1,.025)}
+    else if(guard)tone(910,660,.05);
+    else if(!landing)tone(kind==='bounce'?197:145,48,.08);
+  }
+  function drawImpacts(g){
+    for(const a of impacts){
+      const u=a.age/a.life,fade=(1-u)**1.55,slam=a.kind==='slam';
+      g.save();g.translate(a.x,a.y);g.scale(a.dir*a.size,a.size);
+      if(!slam)g.rotate(a.angle);
+      const alpha=g.globalAlpha;
+      if(!calm.matches){
+        const radius=8+44*(1-(1-u)**3);
+        g.globalAlpha=alpha*fade*.78;
+        g.lineWidth=3*(1-u)+.7;g.strokeStyle=a.ink;
+        g.beginPath();g.ellipse(0,0,radius*1.14,radius*(slam?.19:.74),0,0,TAU);g.stroke();
+        // Strong near the contact, brief and directional at the far edge.
+        for(let j=0;j<8;j++){
+          const theta=slam?-Math.PI*(j+.5)/8:(j-3.5)*.35+(j%3===0?Math.PI:0);
+          const tip=(28+((j*19)%29))*(.55+u),start=tip*(.15+.85*u);
+          g.save();g.rotate(theta);
+          g.fillStyle=j%2?a.ink:'#ffb93b';
+          g.beginPath();g.moveTo(start,-2.3*fade);g.lineTo(tip,0);g.lineTo(start,2.3*fade);g.closePath();g.fill();
+          g.restore();
+        }
+      }
+      if(!slam){
+        g.globalAlpha=alpha*fade;
+        g.fillStyle=a.ink;
+        g.beginPath();g.arc(0,0,8*fade,0,TAU);g.fill();
+        drawImpactCross(g,{x:0,y:0,life:a.life-a.age,maxLife:a.life,ang:-.48,len:calm.matches?18:39,thick:6,ink:a.ink});
+      }
+      g.restore();
+    }
+  }
   function emit(kind,x,y,dir=1,d=0){
     const z=scale();
+    if(kind==='slash'){
+      // The ribbon is attached to the weapon. Only loose sparks stay here.
+      swingLife=10;
+      whoosh('slash');
+      const a=d*Math.PI/2;
+      for(let i=0;i<(calm.matches?2:7);i++){
+        const th=a+(rand()-.5)*1.15;
+        spray(x/z+dir*21*Math.cos(th),y/z+21*Math.sin(th),
+          dir*6*Math.cos(th),6*Math.sin(th),5+i*.7,cool,0,'+/-·',9);
+      }
+      return;
+    }
+    if(Object.hasOwn(colors,kind)){
+      impact(kind,x/z,y/z,dir<0?-1:1,d);return;
+    }
     effect(kind,x/z,y/z,dir,d);
   }
   function begin(w,silent=false){
@@ -337,11 +413,11 @@ function drawFx(g){
   function motion(p){
     const old=previous;
     const grounded=p.on!=null;
-    const speed=p.vx||0,vertical=p.vy||0,face=p.face||1;
+    const speed=p.vx||0,vertical=(p.vy||0)*(overlay?.verticalUnits||1),face=p.bladeFace&&p.swing?p.bladeFace:p.face||1;
     previous={x:p.x,y:p.y,grounded,speed,vertical,slash:p.slash||p.swing||0,dive:p.dive,burst:p.burst||0};
     if(!old||Math.hypot(p.x-old.x,p.y-old.y)>120)return;
     if(grounded&&!old.grounded&&old.vertical>0)
-      emit('land',p.x,p.y,face,clamp(old.vertical/650,.3,1));
+      emit(old.dive?'slam':'land',p.x,p.y,face,clamp(old.vertical/650,.3,1));
     if(!grounded&&vertical<0&&(old.grounded||vertical<old.vertical-190))
       emit(old.grounded?'jump':'jump2',p.x,p.y,face);
     if(grounded&&Math.abs(speed)>60&&clock%6===0)emit('foot',p.x,p.y,face);
@@ -349,10 +425,10 @@ function drawFx(g){
       emit('brake',p.x,p.y,Math.sign(old.speed));
     if(previous.burst>old.burst)emit('dash',p.x,p.y-30,face);
     if(previous.slash>old.slash||p.dive&&!old.dive)
-      emit('slash',p.x,p.y-32*scale(),face,p.dive||p.slashStyle==='slashDown'?1:p.slashStyle==='slashUp'?-1:0)
+      emit('slash',p.x,p.y-32*scale(),face,p.dive||p.slashStyle==='slashDown'?1:p.slashStyle==='slashUp'||p.swingStyle==='slashUp'?-1:0)
   }
   function clear(){
-    previous=null;
+    previous=null;impacts=[];swingLife=0;
     traces=[];particles=[];arcs=[];shadows=[];shakes=0;full=false;
     if(!overlay)for(const w of waves)begin(w,true);
   }
@@ -371,6 +447,8 @@ function drawFx(g){
   function step(){
     clock++;floor=(overlay?overlay.floor():layout.floor)/scale();
     updateEffects();
+    impacts=impacts.filter(a=>++a.age<a.life);
+    if(swingLife>0)swingLife--;
     traces=traces.filter(t=>t.ended===null||clock-t.ended<46);
     const windingUp=overlay?overlay.charging():charging!==null;
     if(!windingUp)full=false;
@@ -380,13 +458,15 @@ function drawFx(g){
     g.save();
     g.scale(scale(),scale());
     drawTraces(g,1);drawFx(g);
-    for(const a of arcs)if(a.kind==='hit'||a.kind==='clash'){
+    drawImpacts(g);
+    for(const a of arcs)if(a.kind==='clash'){
       drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:'#088fac'});
     }
     g.restore();
   }
   function state(){
-    return {full,particles:particles.length,arcs:arcs.length,
+    return {full,particles:particles.length,arcs:arcs.length+impacts.length+Number(swingLife>0),
+      contacts:impacts.map(a=>({kind:a.kind,age:a.age,x:Math.round(a.x*scale()),y:Math.round(a.y*scale())})),
       flying:traces.filter(t=>t.ended===null).length,
       fading:traces.filter(t=>t.ended!==null).length};
   }

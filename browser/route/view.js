@@ -71,9 +71,10 @@ function drawFighters(g){
     if(rival){
       c.save();c.translate(x+9*a.face,y-29);c.scale(a.face,1);
       const u=a.slash>0?clamp(1-a.slash/(a.slashDur||.21),0,1):0;
-      if(a.slash>0)drawBladeArc(c,'slash1',u,ink,deep,g.dark);
-      c.rotate(a.windup?-1.2:a.slash>0?-1.55+(1-(1-u)**3)*2.85:-.52);
-      const len=a.slash>0?46:35;
+      const track=bladeTrack('slash1',u,a.on===null);
+      if(a.slash>0)drawBladeArc(c,'slash1',u,ink,deep,g.dark,0,a.on===null,66);
+      c.rotate(a.windup?-1.2:a.slash>0?track.sweep*(1-track.settle)-.52*track.settle:-.52);
+      const len=a.slash>0?57:35;
       line(-6,0,len,0,deep,3.2);line(4,-5,4,5,ink,2.4);
       line(7,0,len-3,0,g.dark?'white':ink,1.5);
       path(`M${len-6} -4.5 L${len+9} 0 L${len-6} 4.5 ${len-3} 0 Z`,ink,deep,1);
@@ -85,7 +86,8 @@ function drawFighters(g){
     }
     c.restore();
     if(g.number===4)return;
-    const hx=clamp(y<97?x+53:x,32,1248),hy=Math.max(15,y-78);
+    const side=a.attackPose==='slashUp'?-a.face:y<97?1:0;
+    const hx=clamp(x+55*side,32,1248),hy=Math.max(15,y-(side?75:86));
     c.save();box(hx-27,hy-4,54,8,4,'#1d2638d9','#fff9',1);
     if(a.hp>0)box(hx-25,hy-2,50*a.hp/a.max,4,2,ink);
     if(a.hurt>0){c.globalAlpha=a.hurt/.11;dot(x,y-28,15,'#fff9')}
@@ -139,17 +141,20 @@ function drawFighters(g){
 function createRouteEffects(g){
   const fx=createBladeFx({scale:()=>1,floor:()=>660+(g.cameraY||0),charging:()=>false,power:()=>0});
   const tracks=new Map();
+  fx.motion(g.p);
+  function begin(b){
+    const w={x:b.x,y:b.y,vx:b.vx,vy:b.vy,undo:!!b.ultimate};
+    tracks.set(b,w);fx.begin(w);
+    g.p.waveAngle=Math.atan2(b.vy,Math.abs(b.vx));
+    g.p.ultimateWave=!!b.ultimate;
+  }
   function tick(){
     fx.step();fx.motion(g.p);
     for(const b of g.bullets){
       if(b.owner!=='p')continue;
-      let w=tracks.get(b);
-      if(!w){
-        w={x:b.x,y:b.y,vx:b.vx,vy:b.vy,undo:!!b.ultimate};
-        tracks.set(b,w);fx.begin(w);
-        g.p.waveAngle=Math.atan2(b.vy,Math.abs(b.vx));
-        g.p.ultimateWave=!!b.ultimate;
-      }else{
+      const w=tracks.get(b);
+      if(!w)begin(b);
+      else{
         Object.assign(w,{x:b.x,y:b.y,vx:b.vx,vy:b.vy});fx.sample(w)
       }
     }
@@ -158,9 +163,9 @@ function createRouteEffects(g){
       w.x=b.x;w.y=b.y;
       const hit=w.x>0&&w.x<1280&&w.y>(g.cameraY||0)&&w.y<650+(g.cameraY||0)&&!(b.life<=0);
       fx.end(w,hit?'hit':'fade');
-      if(hit)fx.emit('hit',w.x,w.y);
+      if(hit&&!b.contactHandled)fx.emit('hit',w.x,w.y,Math.sign(w.vx));
       tracks.delete(b)
     }
   }
-  return {tick,draw:fx.draw,state:fx.state,clear(){tracks.clear();fx.clear()}};
+  return {tick,begin,emit:fx.emit,draw:fx.draw,state:fx.state,clear(){tracks.clear();fx.clear()}};
 }

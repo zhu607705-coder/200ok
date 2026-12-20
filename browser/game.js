@@ -1,5 +1,29 @@
 'use strict';
 
+// One late press, in simulation time. Releasing a tap should not erase it.
+// Holding the key still repeats on its normal cooldown. The short lifetime
+// prevents an old click coming out after a cutscene or landing much later.
+function attackBuffer(){
+  let pending=null;
+  const maxAge=6/60;
+  return {
+    press(wait,action){
+      pending=null;
+      if(wait<=1e-6)action();
+      else if(wait<=maxAge+1e-6)pending={action,remaining:maxAge};
+    },
+    tick(dt,ready){
+      if(!pending)return false;
+      const token=pending;
+      token.remaining-=dt;
+      if(token.remaining < -1e-6){pending=null;return false}
+      if(!ready())return false;
+      pending=null;token.action();return true;
+    },
+    clear(){pending=null},
+    get armed(){return !!pending}
+  };
+}
 const dt = 1/60;
 const pressed = new Set();
 const OPENED_KEY = '200ok.opened-levels.v1';

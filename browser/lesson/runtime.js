@@ -293,7 +293,8 @@ const poses = {
     { ...dashPose, spread:6.8, lift:4.3 },
     { ...dashPose, spread:5.8, lift:3.65 }
   ],
-  // 5 distinct attack poses for clear combat silhouette & juice
+  // Anticipation, contact, follow-through. Air cuts get their own feet and
+  // weight distribution instead of planting a foot in empty space.
   slash1: [
     // Windup: coil back low
     { base:19.8, lean:-2.8, sway:1.4, spread:3.0, lift:1.4, compression:.91,
@@ -340,8 +341,54 @@ const poses = {
       steps:[[[4,21],[7,24]], [[-4,21],[-8,24]]] },
     { base:19.4, lean:3.8, sway:1.8, spread:4.4, lift:1.4, compression:.93,
       steps:[[[3,21],[5,24]], [[-4,21],[-7,24]]] }
-  ]
+  ],
+  slashAir: [
+    {base:17.6,lean:-3.5,sway:1.7,compression:.94,spread:2,lift:.5,steps:[[[4,17],[3,21]],[[-3,19],[-7,18]]]},
+    {base:17.1,lean:7.4,sway:3.6,compression:.86,spread:7,lift:3,steps:[[[6,18],[3,21]],[[-5,19],[-10,17]]]},
+    {base:18.5,lean:5,sway:2.1,compression:.87,spread:5,lift:5,steps:[[[5,19],[7,22]],[[-4,20],[-8,19]]]}
+  ],
+  slashAir2: [
+    {base:18.9,lean:5.3,sway:1,compression:.80,spread:3,lift:4,steps:[[[4,20],[6,23]],[[-6,19],[-7,17]]]},
+    {base:17,lean:-5.8,sway:2.6,compression:.98,spread:6,lift:1,steps:[[[6,17],[8,21]],[[-3,21],[-6,21]]]},
+    {base:18,lean:-2,sway:1.4,compression:1.01,spread:4,lift:0,steps:[[[4,18],[3,22]],[[-3,21],[-6,22]]]}
+  ],
+  vault: [
+    {base:19,lean:3,sway:1,compression:.81,spread:3,lift:5,steps:[[[3,18],[5,21]],[[-4,18],[-6,17]]]},
+    {base:17,lean:-4,sway:2.4,compression:1.06,spread:5,lift:-4,steps:[[[5,17],[4,20]],[[-4,20],[-7,23]]]},
+    {base:17,lean:-2,sway:.7,compression:1.01,spread:4,lift:-1,steps:[[[4,18],[3,21]],[[-4,20],[-6,22]]]}
+  ],
+  airCast: [
+    {base:17,lean:-4,sway:1.8,compression:.91,spread:4,lift:2,steps:[[[3,18],[5,21]],[[-4,18],[-5,21]]]},
+    {base:17,lean:4,sway:3.2,compression:.9,spread:6,lift:2,steps:[[[4,18],[2,21]],[[-4,19],[-8,18]]]},
+    {base:18,lean:-2,sway:.6,compression:.95,spread:4,lift:2,steps:[[[3,18],[4,22]],[[-3,20],[-5,21]]]}
+  ],
+  apex: [{base:17,lean:1.8,sway:.6,spread:4,lift:1,steps:[[[4,17],[3,21]],[[-4,19],[-7,18]]]}],
+  brace:[{base:20.9,lean:4.4,sway:1,compression:.78,spread:4,lift:2,steps:[[[4,21],[3,24]],[[-4,22],[-6,24]]]}],
+  flinch:[{base:19,lean:-5,sway:1,compression:.9,spread:2,lift:2,steps:[[[4,20],[6,23]],[[-2,21],[-4,23]]]}]
 };
+// Sample the joints before rasterizing the glyphs. Only the short strike
+// clips are tweened. Reuse the samples for both fighters and every replay.
+function between(a,b,t){
+ const out={};
+ const mix=(v,w,u)=>v+(w-v)*u;
+ for(const key of ['base','lean','sway','compression','spread','lift']){
+  const fallback=key==='compression'?1:0;
+  out[key]=mix(a[key]??fallback,b[key]??fallback,t);
+ }
+ out.steps=a.steps.map((leg,i)=>leg.map((joint,j)=>joint.map((v,k)=>mix(v,b.steps[i][j][k],t))));
+ return out;
+}
+for(const key of ['slash1','slash2','slashUp','slashAir','slashAir2','vault','castWave','airCast']){
+ const [pull,contact,finish=poses.idle[0]]=poses[key];
+ const rest=['slashAir','slashAir2','vault','airCast'].includes(key)?poses.fall[0]:poses.idle[0];
+ poses[key]=[pull,between(pull,contact,.43),contact,between(contact,finish,.29),finish,
+  between(finish,rest,.22),between(finish,rest,.56),between(finish,rest,.84)];
+}
+poses.slashDown=[
+ {base:16.6,lean:2.4,sway:2.8,compression:.72,spread:5,lift:4,steps:[[[4,16],[3,19]],[[-5,17],[-7,16]]]},
+ ...poses.slashDown,
+ {base:17.2,lean:1.7,sway:1.4,compression:.91,spread:5,lift:7,steps:[[[1,20],[-1,22]],[[-4,18],[-6,16]]]}
+];
 
 function dashFrameAt(remaining) {
   if (remaining > .105) return 0;
@@ -451,7 +498,7 @@ function makeGlyphFrame(pose) {
   }));
 }
 
-const shapes = Object.fromEntries(Object.entries(poses).map(([name, frames]) => [name, frames.map(makeGlyphFrame)]));
+const shapes=Object.fromEntries(Object.keys(poses).map(name=>[name,[]]));
 const colors = { crown:"#f1e8d7", crownLight:"#f5dfbf", crownFace:"#ddc3a4", hair:"#ab98a9", hood:"#adc6c5", hoodBack:"#729fa2", hoodRim:"#c5ded4", hoodLining:"#8cb0ae", cloak:"#b8cbcb", cloakShade:"#8fa8ad", rim:"#a4ead8", near:"#c1d4d1", far:"#82999d" };
 
 // Sample the v13 hood, body and feet. The cape is attached at the shoulder
@@ -460,13 +507,17 @@ const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc'
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
 function select(p){
+ if(p.stun>0&&!p.attackPose)return {name:'flinch',index:0,pose:poses.flinch[0]};
  if(p.attackPose&&poses[p.attackPose]){
-  const frames=poses[p.attackPose];
+  const air=p.ground<0;
+  const key=(air&&({slash1:'slashAir',slash2:'slashAir2',slashUp:'vault',castWave:'airCast'})[p.attackPose])||p.attackPose;
+  const frames=poses[key];
   const prog=clamp(p.attackProgress??.5,0,.999);
-  const index=Math.min(frames.length-1,Math.floor(prog*frames.length));
-  return {name:p.attackPose,index,pose:frames[index]};
+  const index=key==='slashDown'?Math.min(3,Math.floor(prog*4)):
+    prog<.1?0:prog<.17?1:prog<.33?2:prog<.46?3:prog<.59?4:prog<.72?5:prog<.86?6:7;
+  return {name:p.attackPose,key,index,pose:frames[index]};
  }
- const name=p.dash?'dash':p.ground<0?(p.vy<0?'jump':'fall'):p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
+ const name=p.dash?'dash':p.ground<0?(Math.abs(p.vy)<(p.apexSpeed||95)?'apex':p.vy<0?'jump':'fall'):p.land>=5?'brace':p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
  return {name,index,pose:poses[name][index]};
 }
@@ -526,26 +577,26 @@ function step(p){
  }
 }
 function render(g,p,f,ghost=false,zoom=1){
- const {name,index,pose}=select(p);
+ const {name,key=name,index,pose}=select(p);
  const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
  const dir=p.face,ink=p.id===1?colors:warmPalette;
  const a=g.globalAlpha,t=Math.floor(clock*1000/(60*86));
  const squish=p.land?3*Math.sin(p.land*Math.PI/8):0;
  const bob=(name==='run'&&index===2?-1.6:0)+squish;
  const lean=p.recoil?-p.recoil*.34:p.stun?-3:0;
- const rows=shapes[name][index];
+ const rows=shapes[key][index]??=makeGlyphFrame(pose);
  const shine=p.flash>1;
  g.save();g.translate(x,y);g.scale(zoom,zoom);
  font(g,5.55);
  const draw=(col,row,shade,edge,id)=>{
-  const n=Math.abs((Math.round(id)*59)^(t*131))%51;
+  const n=Math.abs((Math.round(id)*59)^((edge?t:0)*131))%51;
   const foot=shade==='near'||shade==='far';
   const fade=name==='idle'&&edge&&!foot&&shade!=='rim';
   if(fade&&n<6)return;
   g.globalAlpha=a*(fade&&n<20?.51:1);
   const face=shade.startsWith('crown')||shade==='hair';
-  const mark=foot?'i;lj+'[Math.abs(id)%5]:fade&&n<20?'.':edge?';:+i'[n%4]:
-   face?'=#@'[n%3]:'=+#@m#0vx'[n%9];
+  const mark=foot?'ikW/M'[Math.abs(Math.round(id))%5]:fade&&n<20?'.':edge?'+=/i'[n%4]:
+   face?'=#@'[n%3]:'W+#@m#0Mv'[n%9];
   label(g,mark,col,row,shine?'#fffbee':ink[shade])
  };
  const nodes=p.cloth;
@@ -574,9 +625,28 @@ function render(g,p,f,ghost=false,zoom=1){
  }
  for(const cell of rows){
   const {x:cx,y:cy,shade,edge}=cell;
-  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-1)continue;
+  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-3)continue;
   const upper=clamp((24-cy)/11,0,1);
   draw((cx*2.84+lean*upper)*dir,(cy-24.45)*4.04+bob*upper,shade,edge,cx*13+cy*3);
+ }
+ // The dark visor and two small bracket eyes stay fixed to the hood.
+ if(!ghost){
+  const hx=((1.7+9/13*pose.lean+(pose.quarterView?.25:1))*2.84+lean)*dir;
+  const hy=(pose.base-9*(pose.compression||1)-3.25-24.45)*4.04+bob;
+  g.globalAlpha=a;
+  g.fillStyle=p.id===1?'#09283e':'#451f29';
+  g.beginPath();g.ellipse(hx,hy,pose.quarterView?11.6:10.3,8.9,-.1*dir,0,Math.PI*2);g.fill();
+  const eyes=p.id===1?'#8effff':'#ffc48c';
+  g.font='bold 8px Menlo,Consolas,monospace';
+  const blink=name==='idle'&&frame%210>201;
+  for(const side of [-1,1]){
+   g.fillStyle=shine?'#fff':eyes;
+   const ex=hx+dir*(side*(pose.quarterView?4.8:4.2)+(pose.quarterView?.3:1.1));
+   g.fillText(blink?'–':p.stun?'×':'[]',ex,hy+.6);
+  }
+  g.fillStyle=p.id===1?'#ffad36':'#fff0c6';
+  g.font='bold 9px Menlo,Consolas,monospace';
+  g.fillText('+',hx-3*dir,hy+13);
  }
  g.restore()
 }
@@ -590,7 +660,7 @@ return {init,step,render,select};
       land:0,brake:0,face:1,vx:0,vy:0,ground:0,dash:0};
     cursorV13.init(actor);
   }
-  function step(playerModel=player){
+  function step(playerModel=player,verticalUnits=1){
     const p=playerModel;
     frame++;clock++;
     const a=actor;
@@ -598,23 +668,32 @@ return {init,step,render,select};
     a.land=a.ground<0&&p.on!==null?8:Math.max(0,a.land-1);
     a.brake=Math.abs(a.vx)>100&&Math.abs(p.vx)<60?6:Math.max(0,a.brake-1);
     a.ground=p.on===null?-1:0;
-    a.face=p.face;a.vx=p.vx;a.vy=p.vy;
+    a.face=p.face;a.vx=p.vx;a.vy=p.vy*verticalUnits;
+    a.stun=p.stun||0;a.flash=p.hitFlash||0;
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
-    if(p.diving||p.dive){a.attackPose='slashDown';a.attackProgress=.4;}
+    a.plunge=p.diving||p.dive?(a.plunge||0)+1:0;
+    if(a.plunge){a.attackPose='slashDown';a.attackProgress=Math.min(1,a.plunge/7);}
     else if(p.wavePose>0){
       a.attackPose='castWave';a.attackProgress=1-p.wavePose/12;a.face=p.waveFace;
     }else if(p.swing>0){
       // The tutorial and waterfall count the swing down in simulation frames.
-      if(!a.swingFrames||!a.swingLeft||p.swing>a.swingLeft)a.swingFrames=p.swing+1;
+      if(!a.swingFrames||!a.swingLeft||p.swing>a.swingLeft)a.swingFrames=p.swingFrames||p.swing+1;
       a.face=p.bladeFace||p.face;
       a.attackPose=p.swingStyle||'slash1';
       a.attackProgress=clamp(1-p.swing/a.swingFrames,0,1);
     }else if(p.cast>0){
       a.attackPose=p.slashStyle||(p.melee?(p.comboSwing?'slash2':'slash1'):'castWave');
-      a.attackProgress=clamp(1-p.cast/(p.castDuration||.24),0,1);
+      a.attackProgress=clamp(1-p.cast/(p.castDuration||(p.melee?.24:.22)),0,1);
     }else{a.attackPose=null;a.attackProgress=0;}
+    // Impact is sampled before the rebound. The simulation already has
+    // upward speed, but the blade must stay on the target during hitstop.
+    if(p.impactPose){
+      a.attackPose=p.impactPose;
+      a.attackProgress=p.impactPose==='slashDown'?.96:Math.max(.27,a.attackProgress);
+      p.impactPose=null;
+    }
     a.swingLeft=p.swing||0;
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
@@ -633,7 +712,10 @@ return {init,step,render,select};
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }
-  return {init,step,render,pose:()=>cursorV13.select(actor).name};
+  return {init,step,render,pose:()=>cursorV13.select(actor).name,
+    get attack(){return actor.attackPose},
+    get progress(){return actor.attackProgress||0},
+    get frame(){const clip=cursorV13.select(actor);return {pose:clip.key||clip.name,frame:clip.index}}};
 })();
 
 'use strict';

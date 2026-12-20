@@ -19,7 +19,7 @@ const tabCursor=(()=>{
       land:0,brake:0,face:1,vx:0,vy:0,ground:0,dash:0};
     cursorV13.init(actor);
   }
-  function step(playerModel=player){
+  function step(playerModel=player,verticalUnits=1){
     const p=playerModel;
     frame++;clock++;
     const a=actor;
@@ -27,23 +27,32 @@ const tabCursor=(()=>{
     a.land=a.ground<0&&p.on!==null?8:Math.max(0,a.land-1);
     a.brake=Math.abs(a.vx)>100&&Math.abs(p.vx)<60?6:Math.max(0,a.brake-1);
     a.ground=p.on===null?-1:0;
-    a.face=p.face;a.vx=p.vx;a.vy=p.vy;
+    a.face=p.face;a.vx=p.vx;a.vy=p.vy*verticalUnits;
+    a.stun=p.stun||0;a.flash=p.hitFlash||0;
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
-    if(p.diving||p.dive){a.attackPose='slashDown';a.attackProgress=.4;}
+    a.plunge=p.diving||p.dive?(a.plunge||0)+1:0;
+    if(a.plunge){a.attackPose='slashDown';a.attackProgress=Math.min(1,a.plunge/7);}
     else if(p.wavePose>0){
       a.attackPose='castWave';a.attackProgress=1-p.wavePose/12;a.face=p.waveFace;
     }else if(p.swing>0){
       // The tutorial and waterfall count the swing down in simulation frames.
-      if(!a.swingFrames||!a.swingLeft||p.swing>a.swingLeft)a.swingFrames=p.swing+1;
+      if(!a.swingFrames||!a.swingLeft||p.swing>a.swingLeft)a.swingFrames=p.swingFrames||p.swing+1;
       a.face=p.bladeFace||p.face;
       a.attackPose=p.swingStyle||'slash1';
       a.attackProgress=clamp(1-p.swing/a.swingFrames,0,1);
     }else if(p.cast>0){
       a.attackPose=p.slashStyle||(p.melee?(p.comboSwing?'slash2':'slash1'):'castWave');
-      a.attackProgress=clamp(1-p.cast/(p.castDuration||.24),0,1);
+      a.attackProgress=clamp(1-p.cast/(p.castDuration||(p.melee?.24:.22)),0,1);
     }else{a.attackPose=null;a.attackProgress=0;}
+    // Impact is sampled before the rebound. The simulation already has
+    // upward speed, but the blade must stay on the target during hitstop.
+    if(p.impactPose){
+      a.attackPose=p.impactPose;
+      a.attackProgress=p.impactPose==='slashDown'?.96:Math.max(.27,a.attackProgress);
+      p.impactPose=null;
+    }
     a.swingLeft=p.swing||0;
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
@@ -62,5 +71,8 @@ const tabCursor=(()=>{
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }
-  return {init,step,render,pose:()=>cursorV13.select(actor).name};
+  return {init,step,render,pose:()=>cursorV13.select(actor).name,
+    get attack(){return actor.attackPose},
+    get progress(){return actor.attackProgress||0},
+    get frame(){const clip=cursorV13.select(actor);return {pose:clip.key||clip.name,frame:clip.index}}};
 })();

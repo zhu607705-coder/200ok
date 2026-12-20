@@ -321,7 +321,7 @@ function makeLiveSkin() {
       for(let i=0;i<3;i++)box(x-24+i*17,327,14,5,2,i<g.likes?pink:'#5e4558');
       label('点赞  '+g.likes+'/3',x,346,13,'#ff98aa','center',700);
     }else{
-      glyph(heart,x,290,37,white,true);label(data.stats[0],x,317,14,white,'center',600);
+      glyph(heart,x,290,37,white,true);label(boss?'点赞':data.stats[0],x,317,14,white,'center',600);
     }
     if(boss){
       glyph(star,x,476,35,'#ffcc44',true);
@@ -355,6 +355,26 @@ function makeLiveSkin() {
       dot(0,0,10,boss?pink:'#444655');mark(0,0,13);
     });
   }
+  const comments=[
+        ['凌晨两点半','刚刚那段必须再看一遍！','1.3万',3],
+        ['西湖边吹风','暂停才发现这么多细节','8921',1],
+        ['一颗小栗子','有谁也跟着节奏跳起来了','6114',0]
+      ];
+  function belowPlayer(g,width,y){
+    const data=titles[g.theme];
+    left('@'+data.name,20,y+34,17,white,600);
+    left(data.caption,20,y+65,14,'#e4e5ed',400,width-40);
+    line(20,y+89,width-20,y+89,stroke,1);
+    left('热门评论  '+data.stats[1],20,y+118,15,white,600);
+    comments.forEach(([author,text,likes,pic],i)=>{
+      const top=y+148+i*75;
+      g.image('pic'+pic+'.jpg',20,top,34,34,17);
+      left(author,66,top+7,13,muted);
+      left(text,66,top+33,14,white,400,width-150);
+      glyph(heart,width-58,top+10,16,muted);
+      left(likes,width-44,top+10,12,muted);
+    });
+  }
   function drawer(g,data,edge) {
     if(g.drawer<=0)return;
     const x=890+287*(1-g.drawer);
@@ -365,11 +385,6 @@ function makeLiveSkin() {
       left('热门',x,188,14,white,600);left('最新',x+59,188,14,muted);
       box(x+6,203,17,3,2,pink);
       line(x,207,x+226,207,'#393c4b');
-      const comments=[
-        ['凌晨两点半','刚刚那段必须再看一遍！','1.3万',3],
-        ['西湖边吹风','暂停才发现这么多细节','8921',1],
-        ['一颗小栗子','有谁也跟着节奏跳起来了','6114',0]
-      ];
       comments.forEach(([author,text,likes,pic],i)=>{
         const y=250+i*110;
         dot(x+13,y-20,13,'#515466');
@@ -395,7 +410,7 @@ function makeLiveSkin() {
     dot(x,y,24,paused?'#2575c2':ready?blue:'#232534bf');
     ring(x,y,24,ready?'#8fc6ff':'#ffffff5c',1.8);
     if(paused||g.cool>0){
-      const duration=paused?(g.phase==='boss'?2:4):(g.phase==='boss'?15:5);
+      const duration=paused?4:5;
       const secs=paused?g.frozen:g.cool;
       ring(x,y,24,paused?mint:'#6ba3ff',3,clamp(secs/duration,0,1));
       label(paused?secs.toFixed(1):Math.ceil(secs)+'s',x,y+1,16,white,'center',700);
@@ -403,14 +418,11 @@ function makeLiveSkin() {
       for(const dx of [-7,2])box(x+dx,y-9,5,18,1,white);
       if(ready)ring(x,y,26+Math.sin(g.time*5),blue,1.5);
     }
-    if(g.phase==='boss'){
-      label('定格',215,590,15,white,'left',550);
-      return;
-    }
+
     left('@'+data.name,217,573,18,white,700);
     left(data.caption,217,601,15,'#f2f3f5',500,edge-246);
     const auto=Number.isFinite(g.next);
-    const length=g.phase==='boss'?8:g.phase==='climb'?3.5:15;
+    const length=g.phase==='climb'?3.5:15;
     const frac=auto?clamp(1-g.next/length,0,1):(g.video%length)/length;
     const end=X+(edge-X)*frac;
     line(X,bottom,edge,bottom,'#747584',3);
@@ -454,12 +466,35 @@ function makeLiveSkin() {
     left(text,x+32,y+17,14,fg,700);
     label((paused?g.frozen:Math.ceil(secs*10)/10).toFixed(1)+'s',x+w-14,y+17,15,fg,'right',700,mono);
   }
+  function broadcast(g){
+    // Keep the same video running behind all three patterns, including cuts.
+    box(0,0,1280,660,0,'#090c14');
+    g.image('earth.mp4',0,0,1280,660,0);
+    box(0,0,1280,660,0,grad(0,0,0,660,'#060911a0','#06071432','#02040acc'));
+    if(g.frozen>0)box(0,0,1280,660,0,'#438bdb28');
+    const paused=g.frozen>0,available=g.cool<=0;
+    if(paused||available){
+      for(const dx of [-6,3])box(177+dx,580,4,19,1,white);
+      if(paused)ring(177,590,22,mint,2,g.frozen/2);
+    }else{
+      ring(177,590,20,'#ffffff80',2,g.cool/15);
+      label(Math.ceil(g.cool)+'s',177,590,14,white,'center',600);
+    }
+    left(paused?'画面已定格':'定格',206,590,16,white,500);
+    const part={beat:'节拍',chat:'弹幕',food:'礼物连击'}[g.theme];
+    left('夜航电台  ·  '+part,287,590,18,white,600);
+    const sec=Math.max(0,Math.ceil(g.next));
+    label('下一段  00:'+String(sec).padStart(2,'0'),1048,590,16,sec<=1?mint:'#ffffffdc','right',500);
+  }
   const film={food:kitchen,beat:dance,chat:street};
   let current=null,previous=null,stamp=0;
   return {
+    belowPlayer,
+    playerChrome(g){if(g.phase==='boss')railIcons(g,titles[g.theme])},
     draw(g){
       c.save();c.lineCap='round';c.lineJoin='round';
-      if(g.phase!=='boss')shell();
+      if(g.phase==='boss'){broadcast(g);c.restore();return}
+      shell();
       const edge=typeof g.edge==='number'?g.edge:right-1024*.28*g.drawer;
       const w=edge-X,data=titles[g.theme];
       if(current!==g.theme){
@@ -467,17 +502,7 @@ function makeLiveSkin() {
         current=g.theme;
       }
       const shift=previous?H*clamp(g.slide,0,1)**2:0;
-      if(g.phase==='boss'){
-        const paint=(y,kind,t)=>at(0,y,1,()=>{c.scale(1280/1024,660/H);clip(0,0,1024,H,0,()=>film[kind](t))});
-        box(0,0,1280,660,0,'#10101b');
-        if(shift>0&&previous)paint((shift/H-1)*660,previous,stamp);
-        paint(shift/H*660,current,g.video);
-        box(0,0,1280,660,0,grad(0,0,0,660,'#080817ae','#07081855','#07081786'));
-        box(0,0,128,660,0,'#09091d44');
-        box(1152,0,128,660,0,'#09091d44');
-        if(g.frozen>0)box(0,0,1280,660,0,'#438bdb3d','#8fe4ff',5);
-        countdown(g,data,edge);
-      }else clip(X,Y,w,H,10,()=>{
+      clip(X,Y,w,H,10,()=>{
         const frame=(top,type,time)=>at(X+(w-1024)/2,top,1,()=>{
           if(shift>0)clip(0,0,1024,H,0,()=>film[type](time));
           else film[type](time);

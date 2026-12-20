@@ -9,12 +9,19 @@ function whoosh(kind){
  if(!sound||!audio||audio.state==='closed')return;
  const cfg={wave:[.72,3800,210,.31],crack:[.41,6500,145,.35],slash:[.21,3800,640,.18],hit:[.19,740,93,.44],dash:[.29,1100,130,.22],clash:[.38,5200,510,.23],jump:[.17,260,910,.09],jump2:[.22,330,1570,.11],land:[.16,360,84,.22],bounce:[.24,2500,240,.15],brake:[.14,1700,430,.09]}[kind];
  if(!cfg)return;
- const [dur,a,b,vol]=cfg,t=audio.currentTime,d=audio.createBuffer(1,Math.ceil(audio.sampleRate*dur),audio.sampleRate),data=d.getChannelData(0);
- for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+ const [dur,a,b,vol]=cfg,t=audio.currentTime;
+ // Noise is immutable. Generate it once, not during every frame of a combo.
+ if(!whoosh.noise||whoosh.noise.sampleRate!==audio.sampleRate){
+  const buffer=audio.createBuffer(1,audio.sampleRate,audio.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  whoosh.noise=buffer;
+ }
+ const d=whoosh.noise,offset=Math.random()*(1-dur);
  const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),env=audio.createGain();
  src.buffer=d;filter.type='bandpass';filter.Q.value=.72;filter.frequency.setValueAtTime(a,t);filter.frequency.exponentialRampToValueAtTime(b,t+dur*.87);
- env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(vol,t+.018);env.gain.exponentialRampToValueAtTime(.0001,t+dur);
- src.connect(filter).connect(env).connect(audio.destination);src.start(t);
+ const attack=kind==='hit'||kind==='clash'||kind==='crack'?.003:.014;
+ env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(vol,t+attack);env.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ src.connect(filter).connect(env).connect(audio.destination);src.start(t,offset,dur);
  if(kind==='wave'||kind==='crack'){
   const w=kind==='wave';
   const wash=audio.createBufferSource(),band=audio.createBiquadFilter(),amp=audio.createGain();
@@ -23,7 +30,7 @@ function whoosh(kind){
   band.frequency.exponentialRampToValueAtTime(w?1700:470,t+.085);
   band.frequency.exponentialRampToValueAtTime(120,t+dur);
   amp.gain.setValueAtTime(.001,t);amp.gain.exponentialRampToValueAtTime(w?.25:.32,t+(w?.06:.009));amp.gain.exponentialRampToValueAtTime(.001,t+dur);
-  wash.connect(band).connect(amp).connect(audio.destination);wash.start(t);
+  wash.connect(band).connect(amp).connect(audio.destination);wash.start(t,offset,dur);
  }
  if(['wave','hit','bounce','jump2','crack'].includes(kind)){
   const tone=audio.createOscillator(),gain=audio.createGain();

@@ -367,7 +367,7 @@ const siteUI = (() => {
         switchTo(id,true);
       };
     },
-    asset,
+    asset, ico,
     standalone(key, element) {
       active = key;
       const p = pages[key];

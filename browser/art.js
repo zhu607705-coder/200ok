@@ -125,9 +125,15 @@ function keyboardNote(text,x,y,w,accent='#536984'){
 // One set of v13 glyphs for the new tab, workbench, tutorial and arenas.
 // Bright pages need dark lettering. Dark pages keep the native luminous ink.
 const cursorGlyphs=(()=>{
-  const paper=new Map();
+  // Keep the hood legible on the pale article panels and retain the
+  // luminous palette on dark video. Colours are from the shared v13 rig.
+  const paper=new Map(Object.entries({
+    '#adc6c5':'#174766','#729fa2':'#0f2544','#c5ded4':'#1284a0','#8cb0ae':'#134363',
+    '#ab98a9':'#15263e','#b8cbcb':'#095775','#8fa8ad':'#122e53','#a4ead8':'#00a391',
+    '#c1d4d1':'#123851','#82999d':'#0c243e','#fffbee':'#bd3b22'
+  }));
   function font(ctx,size){
-    ctx.font='bold '+(size*1.07)+'px '+mono;
+    ctx.font='bold '+(size*1.15)+'px '+mono;
     ctx.textAlign='center';ctx.textBaseline='middle';
   }
   function paint(ctx,mark,x,y,color,night){
@@ -173,44 +179,84 @@ function asciiSword(len,time,{hot=false,attack=false,night=false,ctx=c}={}){
   ctx.restore();
 }
 
-// The route and the article overlay use the same attack silhouettes.
-function drawBladeArc(c,style,prog,ink,glow,dark,rotation){
-  const fadeOut=clamp((1-prog)*1.7,0,1);
-  c.save();
-  const flipY=style==='slash2'||style==='slashUp'?-1:1;
-  const baseRot=rotation??(style==='slashUp'?-Math.PI/2:style==='slashDown'?Math.PI/2:0);
-  c.rotate(baseRot);
-  c.scale(1,flipY);
-  const R=style==='slashUp'||style==='slashDown'?64:74;
-  const startA=-1.35+prog*.35;
-  const endA=startA+1.85+prog*.45;
-  // Outer glowing crescent body
-  c.globalAlpha=fadeOut*.32;
-  c.fillStyle=ink;
-  c.beginPath();
-  c.arc(0,0,R+10,startA,endA);
-  c.arc(-10,0,R-14,endA,startA,true);
-  c.closePath();c.fill();
-  // Razor white-hot inner edge
-  c.globalAlpha=fadeOut*.92;
-  c.fillStyle=dark?'#ffffff':'#e8fdff';
-  c.beginPath();
-  c.arc(0,0,R+4,startA+.15,endA);
-  c.arc(-5,0,R-5,endA,startA+.15,true);
-  c.closePath();c.fill();
-  // Sharp outer stroke
-  c.globalAlpha=fadeOut*.85;
-  c.strokeStyle=glow;c.lineWidth=2.6;
-  c.beginPath();c.arc(0,0,R+4,startA+.1,endA);c.stroke();
-  // Layered ASCII blade marks riding the crescent
-  const marks=['/','=','>','*','+'];
-  for(let j=0;j<6;j++){
-    const ma=startA+.25+(endA-startA-.3)*(j/5);
-    c.globalAlpha=fadeOut*(.35+.65*(j/5));
-    c.font='800 13px '+mono;c.fillStyle=glow;c.textAlign='center';c.textBaseline='middle';
-    c.fillText(marks[j%marks.length],Math.cos(ma)*(R-2),Math.sin(ma)*(R-2));
+// Blade and trail use the same timing curve. The tip reaches the attack
+// direction first, the ribbon catches up, then the wrist returns to guard.
+function bladeTrack(style,t,air=false){
+  const back=style==='slash2'||style==='slashUp';
+  const cut=clamp((t-.075)/.32,0,1);
+  const arc=cut*cut*(3-2*cut);
+  const first=style==='slashUp'?1.54:back?(air?1.16:.68):(air?-1.47:-1.24);
+  const last=style==='slashUp'?-.79:back?-1.26:(air?1.12:.59);
+  const sweep=first+(last-first)*arc;
+  const recovery=clamp((t-.54)/.46,0,1);
+  const settle=recovery*recovery*(3-2*recovery);
+  return {first,sweep,cut,settle};
+}
+function drawBladeArc(g,style,t,ink,edge,night,rotation=0,air=false,length=67){
+  if(t<.08||t>=.78)return;
+  const {first,sweep,cut}=bladeTrack(style,t,air);
+  const life=clamp((.78-t)/.38,0,1);
+  const tail=first+(sweep-first)*clamp((t-.235)/.53,0,1);
+  if(Math.abs(sweep-tail)<.035)return;
+  g.save();g.rotate(rotation);
+  const opacity=g.globalAlpha;
+  function strip(radius,thickness,tint,alpha,from=tail,to=sweep){
+    g.beginPath();
+    for(let pass=0;pass<=1;pass++)for(let i=0;i<=22;i++){
+      const u=pass?1-i/22:i/22,angle=from+(to-from)*u;
+      const bow=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)));
+      const r=radius-13*(1-u)-(pass?thickness:.3)*bow*(.3+.7*u);
+      const x=Math.cos(angle)*r,y=Math.sin(angle)*r;
+      if(i===0&&!pass)g.moveTo(x,y);else g.lineTo(x,y);
+    }
+    g.closePath();g.fillStyle=tint;g.globalAlpha=opacity*life*alpha;g.fill();
   }
-  c.restore();
+  strip(length+9,26,ink,.16);
+  strip(length+3,21,edge,.94);
+  strip(length+1,15,ink,1);
+  strip(length,7,'#f5ffff',1);
+  strip(length-15,2.8,night?'#a7f9ff':edge,.82,tail,tail+(sweep-tail)*.86);
+  // Fragments peel off the trailing edge. They follow the hand, not the floor.
+  g.font='bold 9px '+mono;g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle=night?'#deffff':edge;
+  for(let i=0;i<9;i++){
+    const u=(i+1)/10,angle=tail+(sweep-tail)*u;
+    const r=length+5+((i*17)%9)+5*(1-life)-10*(1-u);
+    g.globalAlpha=opacity*life*(.24+.63*u);
+    g.fillText('/·+·:=>*+'[i],r*Math.cos(angle),r*Math.sin(angle));
+  }
+  if(cut<1){
+    g.translate(Math.cos(sweep)*length,Math.sin(sweep)*length);
+    g.rotate(-sweep-rotation);g.globalAlpha=opacity*life;
+    g.fillStyle='white';
+    g.fill(new Path2D('M-9 0L-2 -1L0 -8L2 -1L9 0L2 1L0 8L-2 1Z'));
+  }
+  g.restore();
+}
+function drawThrust(g,t,down,ink,edge,night){
+  // Local x is along the blade. A plunge leaves two thin slipstreams,
+  // while a projectile cast has a short expanding pulse at the muzzle.
+  g.save();const alpha=g.globalAlpha;
+  g.strokeStyle=edge;g.fillStyle=ink;
+  if(down){
+    for(const d of [-1,1]){
+      g.beginPath();g.moveTo(-30,d*19);g.quadraticCurveTo(29,d*11,57,0);
+      g.quadraticCurveTo(19,d*15,-30,d*19);
+      g.globalAlpha=alpha*(.45+.46*t);g.fill();
+      g.globalAlpha=.68*alpha;g.beginPath();g.moveTo(-10,d*21);
+      g.lineTo(34,d*10);g.lineWidth=1.25;g.stroke();
+    }
+  }else{
+    g.globalAlpha=alpha*Math.max(0,1-t);
+    g.lineWidth=2;
+    g.beginPath();g.ellipse(36+t*34,0,4+7*t,13+t*25,0,0,Math.PI*2);g.stroke();
+    g.fillStyle=night?'#eaffff':ink;
+    for(const side of [-1,1])for(let i=0;i<3;i++){
+      const x=27+i*6+t*12;
+      g.fillRect(x,side*(9+i*5+t*8),22-i*4,1.6);
+    }
+  }
+  g.restore();
 }
 function drawImpactCross(c,im){
   const k=clamp(im.life/im.maxLife,0,1);
@@ -258,32 +304,41 @@ function paintCursorSword(g,p,a,s,time,hot,attack,night){
   g.restore();
 }
 // One gesture and blade renderer for every canvas, including the HTML overlay.
-// Each scene supplies feet in its own world coordinates. This has no hitboxes.
+// Units are local to the actor, anchored at the feet. Aimed casts keep their
+// physics anchor so the spark at release coincides with the projectile.
 function drawCursorWeapon(g,p,s,time,options={}){
   const {style='idle',progress=0,hot=false,night=false,charge=null,anchor=null}=options;
   const active=style!=='idle',face=anchor?.face||p.face||1;
   const up=style==='slashUp',down=style==='slashDown',wave=style==='castWave';
-  const rotation=options.rotation??(up?-Math.PI/2:down?Math.PI/2:0);
+  const air=p.on===null,rotation=up?-Math.PI/2:down?Math.PI/2:options.rotation??0;
   const t=clamp(progress,0,1);
-  const swing=1-(1-t)**3;
-  let angle=-.46+.07*Math.sin(time*3);
-  if(charge!==null||wave||down)angle=rotation;
-  else if(active)angle=rotation+(style==='slash2'?1:-1)*(1.25-2.45*swing);
-  if(!active&&options.rest!==undefined)angle=options.rest;
-  const a=anchor||{
-    handX:p.x+face*(up?4:down?2:13)*s,handY:p.y-(up?40:down?31:34)*s,
-    angle:face===1?angle:Math.PI-angle,
-    length:(down?42:charge!==null?58:active?56:47)*s
+  const rest=options.rest??(air?-.83:-.46+.07*Math.sin(time*3));
+  const color=hot?'#ffae3a':night?'#56eaff':'#0ab6d5';
+  const edge=hot?'#bd520d':night?'#008daa':'#005275';
+  const {sweep,settle}=bladeTrack(style,t,air);
+  const drive=active&&!down?Math.sin(Math.PI*clamp((t-.04)/.55,0,1)):0;
+  const cut=active&&!down&&!wave;
+  const angle=cut?(rotation+sweep)*(1-settle)+rest*settle:
+    wave||charge!==null||down?rotation:rest;
+  const reach=cut?47+21*(1-settle):down?49:wave?54:47;
+  const handX=down?3:up?6:13+(style==='slash2'?-1:7)*drive;
+  const handY=down?29:up?42+drive*5:34+4*drive;
+  const a=anchor&&!cut&&!down?anchor:{
+    handX:p.x+face*handX*s,handY:p.y-handY*s,
+    angle:face===1?angle:Math.PI-angle,length:reach*s
   };
-  const color=hot?'#f48123':night?'#66eeff':'#08b5cc';
   if(active){
     g.save();g.translate(a.handX,a.handY);g.scale(s*face,s);
-    drawBladeArc(g,style,t,color,night?'#edffff':hot?'#b44c0a':'#006c82',night,rotation);
-    g.restore()
+    if(cut)drawBladeArc(g,style,t,color,edge,night,rotation,air,reach);
+    else{
+      g.rotate(rotation);
+      drawThrust(g,t,down,color,edge,night);
+    }
+    g.restore();
   }
   if(charge!==null){
     const tip={x:a.handX+Math.cos(a.angle)*a.length,y:a.handY+Math.sin(a.angle)*a.length};
-    paintChargeGlyphs(g,tip,s,time,charge,hot?'#da6011':night?'#aff9ff':'#087399')
+    paintChargeGlyphs(g,tip,s,time,charge,hot?'#da6011':night?'#aff9ff':'#087399');
   }
   paintCursorSword(g,p,a,s,time,hot,active,night);
 }

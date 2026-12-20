@@ -1,21 +1,26 @@
 'use strict';
+// Keep the game projectiles, gift tray and chat names in sync.
+const liveGifts = [
+  ['人气票','🎟️'], ['小心心','💗'], ['鲜花','💐'], ['棒棒糖','🍭'],
+  ['热气球','🎈'], ['火箭','🚀'], ['大火箭','🚀'], ['舰长','⚓'], ['烟花','🎆'],
+];
 // Shared local broadcast UI. All engagement is scoped to the current room.
 function makeStreamRoom(
   host,
-  { battle = false, asset = siteUI.asset, onLayout = () => {}, onFocus = () => {} } = {},
+  { battle = false, onGift, asset = siteUI.asset, onLayout = () => {}, onFocus = () => {} } = {},
 ) {
   const el = document.createElement('section');
   el.className = 'stream-room' + (battle ? ' battle-room' : '');
   el.setAttribute('aria-label', '抖音直播间');
   const streams = battle
-    ? [['无限刷屏机', '失控算法核心 · 现场挑战', 3, null]]
+    ? [['夜航电台', '看见地球 · 一起听歌看日出', 3, 'earth']]
     : [
         ['看见星球', '地球慢直播 · 等一场太空日出', 3, 'earth'],
         ['江畔第一排', '江畔剧场 · 灯光秀现场', 4, 'river-theatre-lights-0718'],
         ['山野的风', '雨后花园 · 微距慢直播', 5, 'flower'],
         ['风隙', '像素山谷 · 对战实况', 3, 'wind'],
       ];
-  const gifts = [
+  const gifts = battle ? liveGifts : [
     ['人气票', '🎟️'],
     ['小心心', '💗'],
     ['鲜花', '💐'],
@@ -48,14 +53,14 @@ function makeStreamRoom(
         '这个节奏我好喜欢',
         '我也到这里了！',
         '等一下，画面中间那个音符会动',
-        '刚才那一刀好帅',
+        '今晚的歌单可以分享一下吗',
         '怎么突然切了',
         '弹幕护体！',
         '这个转场卡得刚刚好',
         '又见面啦',
         '打到这里不容易啊',
         '加油加油！',
-        '这速度看得我手心冒汗',
+        '蓝色的那条线是大气层吗',
       ]
     : [
         '刚刚那一帧好漂亮',
@@ -89,6 +94,8 @@ function makeStreamRoom(
     audio: 'M3 9h4l5-5v16l-5-5H3ZM16 8q3 4 0 8m3-11q6 7 0 14',
     play: 'M6 4v16l14-8Z',
     pause: 'M6 4h3v16H6Zm9 0h3v16h-3Z',
+    search: 'M17 17L22 22M19 10.5A8.5 8.5 0 1 1 2 10.5A8.5 8.5 0 1 1 19 10.5',
+    broadcast: 'M5 4H19Q22 4 22 7V17Q22 20 19 20H5Q2 20 2 17V7Q2 4 5 4ZM8 10V14M12 7V17M16 10V14',
     heart: 'M12 21C7 17 2 13 2 8a5.4 5.4 0 0 1 10-2.2A5.4 5.4 0 0 1 22 8q0 6-10 13Z',
     full: 'M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5',
     chat: 'M3 4h18v14H9l-4 3v-3H3ZM7 9h10M7 13h6',
@@ -109,7 +116,7 @@ function makeStreamRoom(
       <div class="sr-top">
         <div class="sr-host"><img alt=""><div><strong></strong><small></small></div><button data-room="follow" type="button" aria-pressed="false">＋ 关注</button></div>
         <div class="sr-live"><i></i><i></i><i></i>直播中</div>
-        ${battle ? '' : btn('switch', '换一间', 'swap', '换一间')}
+        ${battle ? '<div class="sr-heat"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="#ff4664" d="M13 1Q21 8 21 14A9 9 0 1 1 3 14L7 8L9 12Q14 7 13 1Z"/></svg><span>直播间热度</span><b>999,999</b></div>' : btn('switch', '换一间', 'swap', '换一间')}
         ${btn('chat', '收起互动区', 'chat')}
       </div>
       <div class="sr-float" aria-hidden="true"></div>
@@ -154,6 +161,52 @@ function makeStreamRoom(
   let timer,
     toastTimer,
     emoji = 0;
+  if(battle){
+    // Keep these controls in the live room, outside the collision surface.
+    const chrome=document.createElement('div');
+    chrome.className='sr-site';
+    chrome.innerHTML=`
+      <img class="sr-logo" alt="抖音" src="${asset('douyin.ico')}">
+      <form role="search" class="sr-find">
+        <input type="search" maxlength="40" aria-label="搜索直播间弹幕" placeholder="搜索直播间弹幕">
+        <button type="submit">${icon('search',17)}搜索</button>
+      </form>
+      <button type="button" data-room="clean">清屏</button>
+      <div class="sr-nav">
+        ${btn('audience','查看在线榜单','people','榜单')}
+        ${btn('focusChat','发弹幕','chat','弹幕')}
+        ${btn('favorite','关注主播','heart','关注')}
+        ${btn('widen','切换宽屏','full','宽屏')}
+        ${btn('showRoom','直播间','broadcast','直播')}
+      </div>`;
+    el.append(chrome);
+    const search=chrome.querySelector('input');
+    search.onfocus=()=>onFocus(true);
+    search.onblur=()=>onFocus(false);
+    search.onkeydown=e=>{
+      if(e.key==='Escape'){
+        e.preventDefault();search.value='';applyFilter('');search.blur()
+      }
+    };
+    search.oninput=()=>{if(!search.value)applyFilter('')};
+    chrome.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      toggleChat(true);el.classList.remove('rank-open');rank();
+      applyFilter(search.value.trim());
+      search.blur();
+    };
+  }
+  let filter='';
+  function applyFilter(text){
+    filter=text.toLowerCase();
+    let count=0;
+    for(const row of log.children){
+      row.hidden=!!filter&&!row.textContent.toLowerCase().includes(filter);
+      if(!row.hidden)count++;
+    }
+    if(filter)announce('找到 '+count+' 条弹幕');
+    log.scrollTop=log.scrollHeight;
+  }
   function rank() {
     const expanded = el.classList.contains('rank-open');
     const scores = [2897, 1732, 1278, 956, 729, 541, 413, 327, 298];
@@ -198,6 +251,7 @@ function makeStreamRoom(
     const msg = document.createElement('span');
     msg.textContent = txt;
     row.append(msg);
+    if(filter)row.hidden=!row.textContent.toLowerCase().includes(filter);
     log.append(row);
     if (log.children.length > 65) log.firstElementChild.remove();
     if (bottom || i === 13) {
@@ -258,6 +312,7 @@ function makeStreamRoom(
     count();
     add(0, '欢迎来到「' + user + '」的直播间', 'event');
     for (let i = 0; i < 12; i++) activity();
+    if(battle)add(3,'看见那张唱片了吗？打中它，热度就会降下来');
     log.scrollTop = log.scrollHeight;
     control('latest').hidden = true;
   }
@@ -269,6 +324,7 @@ function makeStreamRoom(
     activity();
     if (serial % 5 === 0) rank();
   }
+  let lastCast=null;
   function sync(g) {
     if (!battle) return;
     if (!gameTime || gameTime > g.time) {
@@ -280,13 +336,23 @@ function makeStreamRoom(
       oldLikes = 0;
     }
     if (g.time === gameTime) return;
+    const meter=$('.sr-heat b');
+    if(g.heat!==oldHeat||!oldTheme){
+      meter.textContent=g.heat.toLocaleString('zh-CN');
+      meter.classList.toggle('low',g.heat<250000);
+    }
+    if(g.giftCast && g.giftCast!==lastCast){
+      lastCast=g.giftCast;
+      const {sender,name,count}=lastCast;
+      add(sender,'送出了 '+name+' × '+count,'gift');
+    }
     gameTime = g.time;
     tick(g.time);
     if (g.theme !== oldTheme) {
       if (oldTheme)
         add(
           0,
-          { beat: '现场切回了电音舞台', chat: '弹幕挑战开始了', food: '厨房的热油又来了' }[g.theme],
+          { beat: '下一首，跟上节拍', chat: '弹幕时间到了', food: '礼物连击！躲开红线，定格后能踩' }[g.theme],
           'event',
         );
       oldTheme = g.theme;
@@ -315,8 +381,13 @@ function makeStreamRoom(
     control('play').title = running ? '暂停直播画面' : '播放直播画面';
     control('play').setAttribute('aria-label', control('play').title);
   }
+  function compactRoom() {
+    const layout = $('.sr-layout');
+    if(el.closest(".live-stack"))return false;
+    return layout.clientWidth < 810 || layout.clientHeight < 398;
+  }
   function toggleChat(force) {
-    const compact = el.clientWidth < 810 || el.clientHeight < 398;
+    const compact = compactRoom();
     if (compact) el.classList.toggle('drawer-open', force ?? !el.classList.contains('drawer-open'));
     else el.classList.toggle('no-chat', force === undefined ? !el.classList.contains('no-chat') : !force);
     const showing = compact ? el.classList.contains('drawer-open') : !el.classList.contains('no-chat');
@@ -357,12 +428,28 @@ function makeStreamRoom(
     if (battle && !b.closest('form')) canvas.focus({ preventScroll: true });
     if (b.dataset.gift !== undefined) {
       const [name, glyph] = gifts[+b.dataset.gift];
+      if(battle&&!onGift?.(+b.dataset.gift)){
+        announce('礼物冷却中，稍后再送');
+        return;
+      }
       add(13, '送出了 ' + glyph + ' ' + name + ' × 1', 'gift');
       burst(glyph, 4);
       announce('我  送出 ' + name + '  × 1');
       return;
     }
     switch (b.dataset.room) {
+      case 'favorite':
+        follow.click();break;
+      case 'audience':
+        toggleChat(true);control('rank').click();break;
+      case 'focusChat':
+        toggleChat(true);el.classList.remove('rank-open');rank();input.focus();break;
+      case 'widen':
+        toggleChat();break;
+      case 'showRoom':
+        toggleChat(true);el.classList.remove('rank-open');rank();
+        el.classList.remove('quiet');control('clean').textContent='清屏';
+        $('.sr-find input').value='';applyFilter('');break;
       case 'follow':
         if (follows.has(active)) follows.delete(active);
         else follows.add(active);
@@ -439,7 +526,7 @@ function makeStreamRoom(
     if (e.target === input) e.stopPropagation();
   });
   const resize = new ResizeObserver(() => {
-    const small = el.clientWidth < 810 || el.clientHeight < 398;
+    const small = compactRoom();
     const open = small ? el.classList.contains('drawer-open') : !el.classList.contains('no-chat');
     control('chat').setAttribute('aria-expanded', open);
     control('chat').title = open ? '收起互动区' : '展开互动区';
