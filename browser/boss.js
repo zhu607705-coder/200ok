@@ -61,7 +61,7 @@ function changePhase(name){
   boss.phase=name;boss.time=0;
 }
 function fightOver(){return boss&&['lost','won'].includes(boss.phase);}
-function bossAction(strong,target){
+function bossAction(strong,target,up=false){
   if(!inBattle()||boss.cool>0||player.diving||player.recovery>0)return;
   if(strong){
     boss.cool=.55;
@@ -70,8 +70,11 @@ function bossAction(strong,target){
   }
   // Direction is sampled once. The forward edge is live for six frames.
   const dir=target.x>=player.x?1:-1;
-  player.face=dir;player.lastAim={x:player.x+dir*150,y:player.y-36*actorScale()};
-  player.cast=.3;player.melee=true;
+  player.face=dir;player.lastAim={x:player.x+dir*(up?.1:150),y:player.y-(up?125:36)*actorScale()};
+  player.cast=player.castDuration=.3;player.melee=true;
+  player.comboSwing=!up&&gameTime-(player.lastCut??-1)<.64&&player.comboSwing===false;
+  player.slashStyle=up?'slashUp':player.comboSwing?'slash2':'slash1';
+  player.lastCut=gameTime;boss.rising=up;
   boss.slash=.3;boss.direction=dir;boss.cool=.32;boss.hit=false;
   if((boss.x-player.x)*dir>98*arenaScale())boss.tip=gameTime+1.4;
 }
@@ -87,7 +90,7 @@ function hurt(){
   if(boss.inv>0||fightOver())return;
   boss.life--;boss.inv=1.25;boss.shake=.13;
   charging=null;heavy=false;
-  bladeFx.emit('hit',player.x,player.y-26*actorScale());
+  bladeFx.emit('hurt',player.x,player.y-26*actorScale());
   grit(player.x,player.y-25*arenaScale(),15,alarm);
   tone(165,45,.2);
   if(boss.life<=0){
@@ -197,7 +200,7 @@ function tickBoss(oldY){
   b.floor=floor;b.age+=dt;b.time+=dt;
   const previousSlash=b.slash;
   for(const prop of ['inv','cool','flash','slash','shake'])b[prop]=Math.max(0,b[prop]-dt);
-  if(previousSlash>.23 && b.slash<=.23)bladeFx.emit('slash',p.x,p.y-34*actorScale(),b.direction);
+  if(previousSlash>.26 && b.slash<=.26)bladeFx.emit('slash',p.x,p.y-34*actorScale(),b.direction,b.rising?-1:0);
   b.trail=b.trail.filter(t=>(t.life-=dt)>0);
   b.fx=b.fx.filter(f=>(f.life-=dt)>0);
   for(const f of b.fx){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=900*s*dt;}
@@ -282,11 +285,12 @@ function tickBoss(oldY){
   const bounce=p.diving&&p.vy>0&&gap<31*s&&oldY<=head+4*s&&p.y>=head;
   if(bounce){
     p.y=head;p.vy=-(p.gravity||1800)*dt*19;p.diving=false;p.diveTime=0;p.on=null;
-    bladeFx.emit('bounce',p.x,p.y);damageBoss(4);
-  }else if(b.slash<=.23&&b.slash>.13&&!b.hit&&(b.x-p.x)*b.direction>=-5*s&&gap<90*actorScale()+21*s&&
-      p.y>head-10*s&&p.y-50*actorScale()<b.y){
+    p.impactPose='slashDown';bladeFx.emit('bounce',p.x,p.y,p.face,Math.PI/2);b.hitstop=4;damageBoss(4);
+  }else if(b.slash<=.25&&b.slash>.15&&!b.hit&&(b.rising?
+      gap<44*s&&p.y>=head&&p.y-b.y<102*actorScale():
+      (b.x-p.x)*b.direction>=-5*s&&gap<90*actorScale()+21*s&&p.y>head-10*s&&p.y-50*actorScale()<b.y)){
     b.hit=true;
-    bladeFx.emit('hit',b.x,b.y-38*s);damageBoss(2);
+    bladeFx.emit('hit',b.x,b.y-38*s,b.direction,b.rising?-Math.PI/2:-.3);b.hitstop=3;damageBoss(2);
   }
   if(p.on==='floor')p.diving=false;
   if(!bounce&&gap<43*s&&p.y>head+7*s&&p.y-46*actorScale()<b.y &&

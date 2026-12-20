@@ -3,7 +3,10 @@
 // renderer globals are scoped here, so the Google tab keeps its own clock.
 function createBladeFx(overlay=null){
   const mix=(x,y,t)=>x+(y-x)*t,rand=Math.random,TAU=2*Math.PI;
-  const sound=true;
+  let sound=true;
+  function syncAudio(){
+    sound=overlay?!overlay.muted?.():typeof valley==='undefined'||!valley.active||valley.sound;
+  }
   let clock=0,floor=0,shakes=0,particles=[],arcs=[],shadows=[],serial=0,full=false;
   // The original palette is for a night sky. Preserve separate hot cores and
   // dark strokes against white without recolouring the rest of the page.
@@ -44,7 +47,7 @@ function createBladeFx(overlay=null){
       spray(x,y,Math.cos(theta)*v*dir,Math.sin(theta)*v,7+rand()*10,
         kind==='hurt'||kind==='hit'||kind==='parry'?warm:cool,.17,'•+x*-/=',11);
     }
-    if(overlay?.muted?.())return;
+    if(!sound)return;
     whoosh(guard?'brake':kind==='parry'?'clash':landing?'land':kind==='bounce'?'crack':'hit');
     if(kind==='parry'){tone(1490,1980,.07);tone(3060,1320,.1,.025)}
     else if(guard)tone(910,660,.05);
@@ -81,6 +84,7 @@ function createBladeFx(overlay=null){
     }
   }
   function emit(kind,x,y,dir=1,d=0){
+    syncAudio();
     const z=scale();
     if(kind==='slash'){
       // The ribbon is attached to the weapon. Only loose sparks stay here.
@@ -100,6 +104,7 @@ function createBladeFx(overlay=null){
     effect(kind,x/z,y/z,dir,d);
   }
   function begin(w,silent=false){
+    syncAudio();
     w.id=++serial;
     const z=scale();
     beginTrace({...w,x:w.x/z,y:w.y/z,owner:w.undo?2:1});

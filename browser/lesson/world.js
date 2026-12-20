@@ -130,17 +130,22 @@ function drop(){
  if(!p.on||p.on==='floor')return;
  p.drop=p.on;p.on=null;p.y+=2;p.vy=2;p.gravity=.62*layout.scale;p.coyote=p.jumpBuffer=0;
 }
-function strike(down=false){
+function strike(down=false,up=false,face=player.face){
  const p=player,L=level;
- if(L.stage==='reflow'||L.stage==='airdrop'||L.finished)return;
+ if(L.stage==='reflow'||L.stage==='airdrop'||L.finished||lockedInTrain())return;
  if(down&&p.on==='search'&&L.stage==='links')drop();
  if(down&&!p.on&&!p.dive){
-  p.dive=true;p.swing=0;p.vy=Math.max(16*layout.scale,geometry().gap/19);p.jumpBuffer=0;
+  queued=null;shots.cancelPose();p.bladeFace=p.face=face;
+  p.dive=true;p.swing=0;p.hit=false;p.vy=Math.max(16*layout.scale,geometry().gap/19);p.jumpBuffer=0;
   tone(540,100,.12);return;
  }
  if(p.dive||p.swing>0)return;
- p.swing=L.feed?feedSwingFrames:12;p.hit=false;p.bladeFace=p.face;L.slashId++;p.swingStyle=L.slashId%2?'slash1':'slash2';
- tone(670,185,L.feed?.145:.088,0,.03);
+ shots.cancelPose();
+ p.swing=p.swingFrames=L.feed?feedSwingFrames:12;
+ p.hit=false;p.bladeFace=p.face=face;L.slashId++;
+ p.swingStyle=up?'slashUp':clock-(p.lastSlash??-100)>36||p.swingStyle!=='slash1'?'slash1':'slash2';
+ p.lastSlash=clock;
+ tone(up?440:670,up?890:185,L.feed?.105:.078,0,.023);
 }
 function damage(from,amount=1){
  const p=player;
@@ -150,16 +155,21 @@ function damage(from,amount=1){
  if(!level.feed&&p.hp===1&&!level.protection){
   level.protection=true;hint('新手保护已开启，保留最后一格血。',100);dispatch('protection');
  }
- level.healthGlow=17;tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
+ level.healthGlow=17;p.hitFlash=5;
+ shots.emit('hurt',p.x,p.y-30*layout.scale,Math.sign(p.x-from)||1);
+ tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
  if(p.hp===0){level.finished=true;level.feed.lost=true}
 }
-function hitBug(b){
+function hitBug(b,source='blade'){
  const p=player;
  b.hp--;b.hurt=10;b.flash=2;b.hitBy=level.slashId;
  b.x=clamp(b.x+Math.sign(b.x-p.x||p.face)*5*layout.scale,16,W-16);
- if(!p.hit)clickSound();level.stop=.035;p.hit=true;
+ const plunge=source==='dive';
+ if(source!=='wave')p.impactPose=plunge?'slashDown':p.swingStyle;
+ if(!p.hit)clickSound();level.stop=plunge?.062:.035;p.hit=true;
  p.cache=Math.min(3,p.cache+1);level.cacheGlow=17;
- shots.emit('hit',b.x,b.y-11*layout.scale);
+ shots.emit(plunge?'bounce':'hit',b.x,b.y-11*layout.scale,p.bladeFace||p.face,
+   plunge?Math.PI/2:p.swingStyle==='slashUp'?-Math.PI/2:-.18);
  burst(b.x,b.y-11*layout.scale,'#6d44c6',9);
  if(!b.hp){if(b===level.bug)releasePack();fracture('bug',b.x,b.y-11*layout.scale);tone(680,1310,.17,.05)}
  dispatch('bug-hit',{hp:b.hp,cache:p.cache})
@@ -215,8 +225,22 @@ function fightBug(b,lo,hi,swarm=false){
  const dx=b.x-p.x;
  const extra=swarm?4:0;
  const vertical=p.y>=b.y-(16+extra)*s&&p.y<=b.y+46*s;
- if(vertical&&p.swing>=6&&b.hitBy!==level.slashId&&dx*p.bladeFace>=-18*s&&Math.abs(dx)<=geometry().reach)hitBug(b);
+ const reach=p.swingStyle==='slashUp'?Math.abs(dx)<35*s:dx*p.bladeFace>=-14*s&&Math.abs(dx)<=geometry().reach;
+ const swing=p.swing>0&&p.swing<p.swingFrames&&p.swing>=p.swingFrames-6;
+ if(vertical&&swing&&b.hitBy!==level.slashId&&reach)hitBug(b);
  else if(!incognito.active()&&b.hp&&!b.hurt&&vertical&&Math.abs(dx)<(21+extra)*s)damage(b.x)
+}
+// Intersect the path of the feet before resolving the floor. This also
+// catches the exact frame in which a fast downward strike would land.
+function diveOnBug(lastY){
+ const p=player,L=level,s=layout.scale;
+ if(!p.dive||p.vy<=0||L.age<30||lastY>layout.floor-12*s)return;
+ const b=[L.bug,...L.pack].find(b=>b.hp&&!b.hurt&&Math.abs(b.x-p.x)<21*s&&p.y>=b.y-33*s);
+ if(!b)return;
+ p.y=b.y-25*s;hitBug(b,'dive');
+ lift(Math.min(77*s,geometry().jump*.55),16);
+ p.inv=Math.max(p.inv,10);p.push=0;
+ dispatch('pogo',{target:'bug'});
 }
 function combat(lastY){
  const m=geometry(),L=level,p=player,b=L.bug,a=L.ad;
@@ -233,7 +257,9 @@ function combat(lastY){
  const d=Math.abs(p.x-a.x);
  if(p.dive&&d<16*m.s&&lastY<=a.y+3*m.s&&p.y+18*m.s>=a.y){
   a.alive=false;L.adPogo=true;L.attempt=false;
+  p.impactPose='slashDown';
   fracture('ad',a.x,a.y+11*m.s);chime();
+  shots.emit('bounce',a.x,a.y,p.face,Math.PI/2);
   p.y=a.y-6*m.s;lift(p.y-layout.searchTop+21*m.s,23);
   p.inv=Math.max(40,p.inv);p.push=0;
   dispatch('pogo',{target:'ad'});return;
@@ -272,7 +298,7 @@ function tickPlayer(){
  const p=player,L=level,s=layout.scale;
  const axis=Number(held('right'))-Number(held('left'));
  const speed=L.feed?feedSpeed():clamp(W/2,252,406)*s;
- if(axis)p.face=axis;
+ if(axis&&!p.dive&&p.swing<=0)p.face=axis;
  p.vx+=clamp(axis*speed-p.vx,-speed*.28,speed*.28);
  p.x=clamp(p.x+p.vx*dt+p.push,15*s,W-15*s);p.push*=.74;
  if(L.stage==='approach'&&p.x>=geometry().trigger)trigger();
@@ -292,6 +318,7 @@ function tickPlayer(){
   p.vy+=p.gravity||.65*s;p.y+=p.vy;
   const ceiling=L.feed?-Infinity:layout.shell+75*s;
   if(p.y<ceiling){p.y=ceiling;p.vy=Math.max(0,p.vy)}
+  if(L.stage==='combat')diveOnBug(lastY);
   if(p.vy>0){
    const b=platforms.filter(a=>lastY<=a.y+.01&&p.y>=a.y&&a.id!==p.drop&&
     Math.abs(p.x-a.x)<=a.w/2+6*s).sort((a,b)=>a.y-b.y)[0];
@@ -309,7 +336,7 @@ function tickPlayer(){
   if(L.age>=32){setStage('links');tone(260,650,.16)}
  }
  if(L.feed)tickFeed();
- for(const key of ['jumpBuffer','coyote','swing','inv'])if(p[key])p[key]--;
+ for(const key of ['jumpBuffer','coyote','swing','inv','hitFlash'])if(p[key])p[key]--;
 }
 function tick(){
  const L=level;
@@ -328,5 +355,6 @@ function tick(){
    else tickPlayer()
   }
  }
- tabCursor.step()
+ shots.observe();
+ tabCursor.step(player,60)
 }

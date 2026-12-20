@@ -16,7 +16,7 @@ const tabCursor=(()=>{
     const p=playerModel;
     frame=clock=0;motes.length=0;
     actor={id:1,x:p.x,y:p.y,px:p.x,py:p.y,
-      land:0,brake:0,face:1,vx:0,vy:0,ground:0,dash:0};
+      land:0,brake:0,face:p.face||1,vx:0,vy:0,ground:p.on===null?-1:0,dash:0};
     cursorV13.init(actor);
   }
   function step(playerModel=player,verticalUnits=1){
@@ -29,6 +29,7 @@ const tabCursor=(()=>{
     a.ground=p.on===null?-1:0;
     a.face=p.face;a.vx=p.vx;a.vy=p.vy*verticalUnits;
     a.stun=p.stun||0;a.flash=p.hitFlash||0;
+    a.winding=p.winding||0;
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
@@ -50,9 +51,11 @@ const tabCursor=(()=>{
     // upward speed, but the blade must stay on the target during hitstop.
     if(p.impactPose){
       a.attackPose=p.impactPose;
-      a.attackProgress=p.impactPose==='slashDown'?.96:Math.max(.27,a.attackProgress);
+      a.attackProgress=p.impactPose==='slashDown'?.96:Math.max(.255,a.attackProgress);
+      a.hitPose=p.impactPose;
       p.impactPose=null;
-    }
+    }else if(a.hitPose&&a.hitPose===a.attackPose&&a.attackProgress<.255)a.attackProgress=.255;
+    else a.hitPose=null;
     a.swingLeft=p.swing||0;
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
@@ -71,8 +74,8 @@ const tabCursor=(()=>{
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }
-  return {init,step,render,pose:()=>cursorV13.select(actor).name,
+  return {init,step,render,pose:()=>actor.attackPose||cursorV13.select(actor).name,
     get attack(){return actor.attackPose},
     get progress(){return actor.attackProgress||0},
-    get frame(){const clip=cursorV13.select(actor);return {pose:clip.key||clip.name,frame:clip.index}}};
+    get frame(){const clip=cursorV13.select(actor);return {pose:clip.name,frame:clip.index}}};
 })();

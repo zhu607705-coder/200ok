@@ -25,7 +25,7 @@ const feedStories=[
  ['音乐','在第四声鼓点后，灯光恢复','pulse',4,5],
  ['视频','接住四帧遗失的画面','catch',4,2],
  ['追踪','拦截最后四道异常信号','intercept',4,6],
- ['置顶','修复信息流，打开现场报道','pin',1,2]
+ ['置顶','击碎封印，修复置顶信息','pin',1,2]
 ].map(([category,title,key,goal,art],i)=>({category,title,key,goal,art,index:i+1}));
 // Different book routes, reproducible on restart.
 const deliveryOrder={6:[0,2,1,0],11:[2,1,0,2,1]};

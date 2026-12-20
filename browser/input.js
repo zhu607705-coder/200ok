@@ -225,6 +225,7 @@ function release(e){
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release);
 canvas.addEventListener('pointerleave',()=>hover=null);
 function releaseAll(){
+  meleeBuffer.clear();tileCut=null;
   charging=null;keyCharging=null;heavy=false;
   moveStick.clear();fingers.clear();
   pressed.clear();
@@ -270,9 +271,7 @@ function frame(now) {
 resize();
 if(location.hash==="#boss")startBoss();
 draw();
-if(lessonRun.preview[location.hash])lessonRun.start(true,location.hash);
-if(location.hash==='#tutorial')lessonRun.start(false);
-if(location.hash==='#waterfall')lessonRun.start(true,'waterfall');
+lessonRun.preview();
 siteBridge.preview();
 networkControls.route();
 routePlay.preview();

@@ -25,7 +25,7 @@ function sheet(t){
  label('200',62,58,28,WHITE,'left',900,mono);
  label('OK',121,58,28,'#82e5c4','left',900,mono);
  label(' /  小怪图鉴',172,58,21,'#c9cddd','left',650);
- label('新标签页   /   输入框劫持',1145,58,17,soft,'right',500);
+ label('热榜小怪图鉴  →',1145,58,18,'#9bf4db','right',650);
  box(1180,34,195,48,7,'#222837','#41475b');
  label(inspect?'−  恢复缩小版':'+  放大查看细节',1277,58,16,'#9bf4db','center',600);
  line(62,102,1378,102,faint);
@@ -81,10 +81,14 @@ function sheet(t){
  previewPlayer(t);
  label('- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -',854,806,15,'#575374','center',400,mono)
 }
+const onMarks=()=>location.hash!=='#tutorial';
 let first=null;
-function animate(now){if(first===null)first=now;sheet((now-first)/1000);requestAnimationFrame(animate)}
+function animate(now){if(first===null)first=now;(onMarks()?markSheet.draw:sheet)((now-first)/1000);requestAnimationFrame(animate)}
 canvas.onclick=e=>{
+ if(onMarks())return markSheet.click(e);
+ const x=1440*e.offsetX/canvas.clientWidth,y=900*e.offsetY/canvas.clientHeight;
+ if(x>960&&x<1164&&y>25&&y<92){location.hash='marks';return}
  if(e.offsetY/canvas.clientHeight<=.71){inspect=!inspect;return}
  if(e.offsetY/canvas.clientHeight>.71)location.href='序章·输入框劫持.html#swarm'};
-canvas.onpointermove=e=>browserPointer.set(canvas,'link');
+canvas.onpointermove=e=>onMarks()?markSheet.point(e):browserPointer.set(canvas,'link');
 requestAnimationFrame(animate);

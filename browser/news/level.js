@@ -471,7 +471,6 @@ const newsLevel=(()=>{
     if(location.hash!=='#search')hideSearch();
     if(!siteUI.active&&!valley.active&&!routePlay.active){
       if(location.hash==='#search')showSearch(true);
-      else if(location.hash==='#level1')routePlay.start(1);
     }
   });
   function view(key,site,mode){
@@ -559,9 +558,7 @@ const newsLevel=(()=>{
     if(typeof openedLevels!=='undefined')openedLevels.unlock('toutiao');
     hideSearch();
     if(location.hash==='#search'){lessonRun.start(true);return;}
-    if(!routePlay.active){
-      routePlay.start(1);
-    }
+    if(!routePlay.active)lessonRun.start(true,'main');
   }
   function enter(){
     if(siteUI.active)return;

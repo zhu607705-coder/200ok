@@ -20,6 +20,9 @@ async function check(browser, file, width, height) {
     if (/^https?:/.test(r.url())) errors.push(r.url());
   });
   p.setDefaultTimeout(5000);
+  // The return flow only shows pages that the player has already visited.
+  await p.addInitScript(()=>localStorage.setItem('200ok.opened-levels.v1',
+    JSON.stringify(['toutiao','doubao','douyin'])));
   const tab = (name) => p.locator(`.tabs [data-action="open"][data-key="${name}"]`).click();
   const state = () => p.evaluate(() => JSON.parse(render_game_to_text()));
   const step = (ms) => p.evaluate((t) => advanceTime(t), ms);
@@ -135,14 +138,20 @@ async function check(browser, file, width, height) {
     await check(browser, 'prologue.html', 1280, 720);
     await check(browser, 'prologue.html', 390, 844);
     for (const [file, key] of [
-      ['今日头条', 'toutiao'],
+      ['今日头条', 'level1'],
       ['豆包工作', 'doubao'],
       ['抖音', 'douyin'],
     ]) {
       const p = await browser.newPage({ offline: true });
       await p.goto(url(file + '.html'));
-      await p.locator('.site-page.' + key).waitFor({ timeout: 5000 });
-      assert.equal(await p.evaluate(() => siteUI.active), key);
+      if(key==='level1'){
+        await p.waitForURL('**/prologue.html#level1');
+        await p.waitForFunction(()=>JSON.parse(render_game_to_text()).stage==='feed');
+        assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).feed.cleared),0);
+      }else{
+        await p.locator('.site-page.' + key).waitFor({ timeout: 5000 });
+        assert.equal(await p.evaluate(() => siteUI.active), key);
+      }
       await p.close();
     }
     console.log('Direct entries OK');

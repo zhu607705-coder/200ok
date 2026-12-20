@@ -3,7 +3,7 @@
 // platform scene and its physics while the reader is open.
 const newsActor=(()=>{
   let zone,layer,ctx,hero,active=false,raf=0,last=0,dtRest=0,axis=0,onHand;
-  const keys=new Set(),touch=new Map();
+  const keys=new Set(),touch=new Map(),buffer=attackBuffer();
   let hitCount=0,control='player',wasdFloor;
   const compact=()=>innerWidth<680||innerHeight<475;
   const hasStick=()=>navigator.maxTouchPoints>0||innerWidth<650;
@@ -12,9 +12,11 @@ const newsActor=(()=>{
   const scale=()=>innerHeight<475?.56:compact()?.72:.90;
   const typing=el=>el?.matches?.('input,textarea,select,[contenteditable=true]');
   function setHandoff(busy){control=busy?'doubao':'player';cancelShot();}
-  function release(){charge=null;keys.clear();axis=0;touch.clear();stick.clear();}
+  function release(){charge=null;keys.clear();axis=0;touch.clear();stick.clear();buffer.clear();if(hero)hero.jumpBuffer=0}
   function jump(){
-    if(hero?.on==='base'){hero.vy=-(compact()?370:462);hero.on=null;fx.emit('jump',hero.x,hero.y,hero.face);}
+    if(!hero)return;
+    if(hero.on!=='base'){hero.jumpBuffer=6;return}
+    hero.jumpBuffer=0;hero.vy=-(compact()?370:462);hero.on=null;fx.emit('jump',hero.x,hero.y,hero.face);
   }
   let wave=null,aim=null,charge=null,time=0,freeze=0;
   const power=()=>charge===null?0:clamp((time-charge)/HOLD,0,1);
@@ -22,6 +24,7 @@ const newsActor=(()=>{
   const fx=createBladeFx({scale,floor,power,pose,charging:()=>charge!==null});
   const focusPoint=()=>aim||{x:hero.x+hero.face*innerWidth,y:hero.y-36*scale()};
   function cancelShot(){
+    buffer.clear();
     if(wave?.trace)fx.end(wave.trace,'fade');
     wave=null;charge=null;
     if(hero){hero.cast=0;hero.diving=false;hero.slashStyle=null;}
@@ -39,7 +42,7 @@ const newsActor=(()=>{
     const near=kind==='melee'||(kind==='auto'&&Math.hypot(x-h.x,y-h.y+30*k)<82*k);
     const tip=pose({x,y});
     h.face=tip.face;h.melee=near;
-    if(near)h.comboSwing=h.comboSwing===false;
+    if(near){h.comboSwing=time-(h.lastCut??-1)<.6&&h.comboSwing===false;h.lastCut=time}
     h.slashStyle=near?(y<tip.handY-42*k?'slashUp':h.comboSwing?'slash2':'slash1'):'castWave';
     h.cast=h.castDuration=near?.30:.24;
     h.lastAim={x,y};
@@ -85,7 +88,7 @@ const newsActor=(()=>{
     }
     drawCursorWeapon(g,h,k,time,{anchor:a,hot,charge:charge===null?null:power(),
       style:h.diving?'slashDown':h.cast>0?h.slashStyle:'idle',
-      progress:h.diving?.35:1-h.cast/(h.castDuration||.24),rotation:h.diving?Math.PI/2:h.arcAngle});
+      progress:tabCursor.progress,rotation:h.diving?Math.PI/2:h.arcAngle});
   }
   const stick=makeStick(v=>axis=v,jump,leapDown);
   function fit(){
@@ -104,6 +107,11 @@ const newsActor=(()=>{
     const t=1/60,h=hero;
     if(freeze>0){freeze-=t;return}
     time+=t;fx.step();
+    h.winding=power();
+    if(h.jumpBuffer>0){
+      if(h.on)jump();
+      else h.jumpBuffer--;
+    }
     const dir=axis||Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
     if(charge!==null)h.face=focusPoint().x>=h.x?1:-1;
     else if(dir&&!h.cast&&!wave)h.face=Math.sign(dir);
@@ -117,12 +125,13 @@ const newsActor=(()=>{
     if(!h.on){
       h.vy+=1340*t;h.y+=h.vy*t;
       if(h.y>=floor()){
-        h.on='base';h.y=floor();fx.emit('land',h.x,h.y,h.face,clamp(h.vy/880,0,1));
-        if(h.diving){fx.emit('clash',h.x,h.y);freeze=.035}
+        h.on='base';h.y=floor();fx.emit(h.diving?'slam':'land',h.x,h.y,h.face,clamp(h.vy/880,0,1));
         h.vy=0;h.diving=false;
       }
     }
-    h.cast=Math.max(0,h.cast-t);tabCursor.step(h);
+    h.cast=Math.max(0,h.cast-t);
+    buffer.tick(t,()=>h.cast<=1e-6&&!wave);
+    tabCursor.step(h);
   }
   function paint(){
     const g=ctx,h=hero,k=scale();
@@ -180,11 +189,15 @@ const newsActor=(()=>{
     if(e.code==='Space')jump();
     else if(e.code==='KeyS'&&!hero.on)leapDown();
     else if(e.code==='KeyJ'){
-      if(hero.cast>0||wave)return;
       if(keys.has('KeyS')&&!hero.on){leapDown();return}
-      const k=scale(),up=keys.has('KeyW');
-      const target={x:hero.x+(up?0:hero.face*72*k),y:hero.y-(up?106:32)*k};
-      if(!newsLevel.strikeAt(target,true))attack(target.x,target.y,null,'melee')
+      if(hero.diving||wave&&hero.cast<=0)return;
+      const up=keys.has('KeyW'),dir=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))||hero.face;
+      buffer.press(hero.cast,()=>{
+        if(wave||hero.diving||control!=='player'||typing(document.activeElement))return;
+        const k=scale();
+        const target={x:hero.x+(up?0:dir*72*k),y:hero.y-(up?106:32)*k};
+        if(!newsLevel.strikeAt(target,true))attack(target.x,target.y,null,'melee')
+      });
     }
     else if(e.code==='KeyK'){if(!wave&&!hero.diving)charge=time}
     else keys.add(e.code);

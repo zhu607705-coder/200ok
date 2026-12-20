@@ -1,44 +1,58 @@
 // Share the host canvas, clock and audio. The training room owns input only
 // while it is on screen. Its camera and character cannot mutate the sandbox.
 const lessonRun=(()=>{
+ const homeTitle=document.title;
  const lessonHost={
-   active:false,
-   finish(){
+   active:false,toRank:false,
+   finish(rank=false){
      if(!lessonHost.active)return;
      clearInput();
      lessonHost.active=false;
-     canvas.style.cursor='';
+     document.title=homeTitle;canvas.style.cursor='';
      restoreHostCanvas();
-     newsLevel.enter();
+     if(rank)routePlay.start(1);
+     else newsLevel.enter();
    }
  };
  function start(fromLink,quick=false){
    if(lessonHost.active||siteUI.active)return;
    releaseAll();
    newsLevel.hideSearch();
+   lessonHost.toRank=quick==='main'||quick==='#finalhit'||!fromLink;
    lessonHost.active=true;canvas.style.cursor='';
    canvas.focus({preventScroll:true});
    carry=last=0;
    configure();reset();
    if(fromLink){
+     if(quick==='main'){
+       document.title='今日头条 · 200 OK';
+       openedLevels.unlock('toutiao');
+     }
      audio=hostSound();
      if(rivals.preview[quick])rivals.spawn(rivals.preview[quick]);
-     else if(quick==='waterfall')startFeed();
+     else if(quick==='waterfall'||quick==='main')startFeed();
      else if(quick&&unlocked)startFeed(true);
      else confirmLink(true);
    }
    draw();
  }
  /* @lesson */
+ function preview(){
+   const hash=location.hash;
+   if(hash==='#level1'||hash==='#story')start(true,'main');
+   else if(rivals.preview[hash])start(true,hash);
+   else if(hash==='#tutorial')start(false);
+   else if(hash==='#waterfall')start(true,'waterfall');
+ }
  window.addEventListener('hashchange',()=>{
    if(lessonHost.active){
-     clearInput();lessonHost.active=false;restoreHostCanvas();
+     clearInput();lessonHost.active=false;
+     if(!routePlay.active)document.title=homeTitle;
+     restoreHostCanvas();
    }
-   if(rivals.preview[location.hash])start(true,location.hash);
-   if(location.hash==='#tutorial')start(false);
-   if(location.hash==='#waterfall')start(true,'waterfall');
+   preview();
  });
- return {start,preview:rivals.preview,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
+ return {start,preview,pests,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
 })();
 function restoreHostCanvas(){resize();draw()}
 function hostSound(){enableAudio();return audio}

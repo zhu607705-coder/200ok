@@ -27,9 +27,11 @@ const arenaRig=(()=>{
     }
     if(a.impactPose){
       a.attackPose=a.impactPose;
-      a.attackProgress=a.impactPose==='slashDown'?.96:Math.max(.27,a.attackProgress);
+      a.attackProgress=a.impactPose==='slashDown'?.96:Math.max(.255,a.attackProgress);
+      a.hitPose=a.impactPose;
       a.impactPose=null;
-    }
+    }else if(a.hitPose&&a.hitPose===a.attackPose&&a.attackProgress<.255)a.attackProgress=.255;
+    else a.hitPose=null;
     cursorV13.step(a);
   }
   function draw(a,dark){
@@ -43,5 +45,5 @@ const arenaRig=(()=>{
     c.restore();
   }
   return {step,draw,drawGhost,init:cursorV13.init,
-    frame(a){const clip=cursorV13.select(a);return {pose:clip.key||clip.name,frame:clip.index}}};
+    frame(a){const clip=cursorV13.select(a);return {pose:clip.name,frame:clip.index}}};
 })();

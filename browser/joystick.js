@@ -84,7 +84,7 @@ function makeRoutePad(root, current, blocked) {
       horizontal=direction(horizontal,Math.abs(x)*scale<r*.26?'':x<0?'left':'right');
       vertical=direction(vertical,Math.abs(y)*scale<r*.66?'':y<0?'up':'down');
     }else if(target.dataset.move==='wave'&&g.aimWave){
-      g.aimWave(len<10?null:{x:g.p.x+360*x/len,y:g.p.y-(g.cameraY||0)-30+360*y/len});
+      g.aimWave(len<10?null:{x:g.p.x+360*x/len,y:g.p.y-30+360*y/len});
     }
   }
   function release(e){
@@ -99,7 +99,7 @@ function makeRoutePad(root, current, blocked) {
     const target=e.target.closest('.thumb-base,[data-move]'),g=current();
     if(!target||!g||blocked())return;
     e.preventDefault();enableAudio();
-    if(g.echo?.editing()){g.echo.resume?.();return}
+    if(g.echo?.editing()){g.echo.resume();return}
     if([...fingers.values()].includes(target))return;
     target.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId,target);target.classList.add('held');

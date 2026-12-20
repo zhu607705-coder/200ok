@@ -58,6 +58,10 @@ packed = tags.sub(inline, (root/'index.html').read_text())
 (root/'200 OK·主线.html').write_text(packed.replace('<body>', '<body data-story="prologue">'))
 
 
-# The workbench is portable on its own, without the game or the other sites' media.
+# Keep the editor self-contained. Ship the same game runtime inert in a
+# template, reusing the shell, pointer styles and editor already on the page.
 standalone = (assets/'sites/workbench.html').read_text()
-(root/'豆包工作.html').write_text(tags.sub(lambda m: inline(m, {'work.png'}), standalone))
+loaded = {m[0] for m in tags.finditer(standalone)}
+runtime = [inline(m) for m in tags.finditer((root/'index.html').read_text()) if m[0] not in loaded]
+template = '<template id="workbench-game"><canvas tabindex="0" aria-label="豆包回声战斗"></canvas>' + '\n'.join(runtime) + '</template>'
+(root/'豆包工作.html').write_text(tags.sub(inline, standalone).replace('<!-- @workbench-game -->', template))

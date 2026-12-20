@@ -3,9 +3,13 @@
 // trail after the projectile is consumed, independent of the scrolling camera.
 const shots=(()=>{
  const scale=()=>clamp(layout.scale*.73,.46,.8);
- const fx=createBladeFx({scale,floor:()=>layout.floor,charging:()=>false,power:()=>0});
- let cursor=null,list=[],pointer=null,cool=0,pose=0,angle=0,face=1;
- function stop(){pointer=null}
+ const fx=createBladeFx({scale,verticalUnits:60,floor:()=>layout.floor-(level?.feed?.scroll||0),charging:()=>false,power:()=>0});
+ let cursor=null,list=[],pointer=null,cool=0,pose=0,angle=0,face=1,queuedAim=null;
+ function stop(acceptTap=false){
+  if(acceptTap&&pointer&&!pointer.pending&&!pointer.fired&&!player.dive&&cool<=6&&player.swing<=6)
+   queuedAim={x:pointer.x,y:pointer.y};
+  pointer=null;
+ }
  function point(e){
   if(e.pointerType==='mouse'||e.pointerType==='pen'){
    cursor={x:e.offsetX,y:e.offsetY};
@@ -15,17 +19,19 @@ const shots=(()=>{
  function keyboard(){
   if(pointer||!allowed())return;
   const p=player;
-  const target=cursor||{x:p.x+p.face*300,y:p.y-30*layout.scale+(level.feed?.scroll||0)};
+  const target=held('up')?{x:p.x,y:p.y-300+(level.feed?.scroll||0)}:
+    cursor||{x:p.x+p.face*300,y:p.y-30*layout.scale+(level.feed?.scroll||0)};
   pointer={id:'key',...target,pending:false,age:0};
   shoot()
  }
- function releaseKey(){if(pointer?.id==='key')stop()}
- function clear(){stop();list=[];cool=pose=0;if(player)player.wavePose=0;fx.clear()}
+ function releaseKey(){if(pointer?.id==='key')stop(true)}
+ function clear(){stop();queuedAim=null;list=[];cool=pose=0;if(player)player.wavePose=0;fx.clear()}
  function allowed(){return !level.finished&&!lockedInTrain()&&!['airdrop','reflow'].includes(level.stage)}
- function shoot(){
-  if(!pointer||cool||!allowed())return;
+ function shoot(aim=pointer){
+  if(!aim||cool||!allowed()||player.dive||player.swing>6)return;
+  aim.fired=true;queuedAim=null;
   const p=player,s=layout.scale;
-  const dx=pointer.x-p.x,dy=pointer.y-(level.feed?.scroll||0)-(p.y-30*s);
+  const dx=aim.x-p.x,dy=aim.y-(level.feed?.scroll||0)-(p.y-30*s);
   angle=Math.hypot(dx,dy)<2?(p.face<0?Math.PI:0):Math.atan2(dy,dx);
   face=p.face=dx===0?p.face:Math.sign(dx);
   const speed=clamp(W/68,9,18);
@@ -55,10 +61,9 @@ const shots=(()=>{
  function end(e){
   if(pointer?.id!==e.pointerId)return;
   const tap=pointer.pending&&e.type==='pointerup';
-  stop();
+  stop(e.type==='pointerup');
   if(tap){
-   if(Math.abs(e.offsetX-player.x)>6)player.face=e.offsetX>=player.x?1:-1;
-   action('hit')
+   action('hit',Math.abs(e.offsetX-player.x)>6?Math.sign(e.offsetX-player.x):player.face)
   }
  }
  function impact(w,x,y,r){
@@ -73,7 +78,7 @@ const shots=(()=>{
    const victims=[L.bug,...L.pack].filter(b=>b.hp&&impact(w,b.x,b.y-12*s,24*s));
    if(victims.length){
     const b=victims.sort((a,b)=>Math.abs(a.x-w.x)-Math.abs(b.x-w.x))[0];
-    hitBug(b);contact=true
+    hitBug(b,'wave');contact=true
    }else if(L.ad.alive&&impact(w,L.ad.x,L.ad.y+9*s,19*s)){
     hint('广告会挡住剑波，跳到上方再下劈。',62);contact=true
    }
@@ -102,10 +107,11 @@ const shots=(()=>{
   fx.sample(w);return true
  }
  function tick(){
-  fx.step();fx.motion(player);
+  fx.step();
   if(cool)cool--;
   if(pose)pose--;
   player.wavePose=pose;player.waveFace=face;
+  if(queuedAim&&!cool){shoot(queuedAim);queuedAim=null}
   if(pointer){
    if(++pointer.age>=16)pointer.pending=false;
    if(!pointer.pending)shoot()
@@ -113,6 +119,8 @@ const shots=(()=>{
   list=list.filter(advance);
  }
  return {clear,stop,begin,move,end,tick,point,keyboard,releaseKey,emit:fx.emit,draw:ctx=>fx.draw(ctx),
+   observe(){fx.motion(player)},
+   cancelPose(){queuedAim=null;pose=player.wavePose=0},
    get aim(){return pose?{angle,face,progress:1-pose/12}:null},
    state:()=>({cool,held:!!pointer,projectiles:list,...fx.state()})}
 })();

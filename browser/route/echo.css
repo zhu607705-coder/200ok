@@ -83,3 +83,14 @@ body>canvas.echo-ink{position:fixed;inset:0;z-index:9;pointer-events:none}
 .echo-cleared .ec-board>:not(.ec-finish,.ec-caption){display:none}
 .echo-cleared .db-bottom{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.ec-streaming:after{animation:none}}
+
+/* Only the battle owns this guard. The ordinary workbench stays editable. */
+#sites .echo-port .db-compose textarea[readonly]{cursor:var(--ok-arrow,default);user-select:none;touch-action:none;caret-color:transparent}
+#sites .echo-port .db-compose:has(.ec-write:not([hidden])) textarea{padding-right:82px}
+#sites .echo-port .db-compose .ec-write{
+ position:absolute;right:14px;top:10px;padding:6px 11px;border-radius:8px;
+ color:#215dc4;background:#edf3ff;font-size:13px;line-height:19px;cursor:var(--ok-link,pointer)
+}
+#sites .echo-port .ec-write[aria-pressed=true]{color:#444;background:#f1f2f4}
+#sites .echo-port .db-send[data-kind=locked]{opacity:.4;pointer-events:none}
+#sites .echo-port [data-composer=locked] .db-tools button:not(.db-send){opacity:.6;pointer-events:none}

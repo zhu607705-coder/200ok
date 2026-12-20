@@ -1,6 +1,7 @@
 // Test story progression without a level picker or changing scene state.
 const {chromium}=require('playwright');
-const runDescent=require('./descent.cjs');
+const climb=require('./waterfall.cjs');
+const runHotRank=require('./hotrank.cjs');
 const runEcho=require('./echo.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -16,6 +17,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   assert.equal((await step(0)).page,'google-new-tab');
   // The full game opens on Google. Start the uninterrupted station replay at Toutiao.
   await p.goto(url+'#level1');
+  await climb(p,1280,720,true);
   await p.waitForSelector('#run-hud');
   const names=['今日头条','懂车帝','豆包','抖音'];
   for(const [i,name] of names.entries()){
@@ -23,7 +25,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     console.log('entry',s.page,s.station,s.player.on);
     assert.equal(s.page,name);
     assert.equal(s.station,i+1);
-    if(i===0)assert.equal(s.scene.descent.floor,0);
+    if(i===0)assert.equal(s.player.on,'left-step');
     else if(i===2)assert.equal(s.player.on,'reply');
     else assert.match(s.player.on,/search/);
     assert.equal(await p.locator('.run-tab').count(),i+1);
@@ -32,7 +34,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
       await p.waitForTimeout(170);await step(1);
       await p.screenshot({path:path.join(process.env.SHOTS,'story-'+i+'.png')});
     }
-    if(i===0){await runDescent(p);continue}
+    if(i===0){await runHotRank(p);continue}
     if(i===2){await runEcho(p);continue}
     if(i===3)break;
     if(i===1){
@@ -85,7 +87,13 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     await p.keyboard.up('j');
     console.log(s.phase,s.player.hp,s.enemy.hp,s.clock,s.scene);
     assert.equal(s.phase,'won');
-    await step(700);await p.keyboard.press('Enter');
+    assert.equal(s.outro.preview,false);assert.equal(s.outro.paint,s.scene.paint);
+    const inFlight=await step(700);
+    assert.equal(inFlight.outro.shot,'jump');
+    assert.equal(await p.locator('.run-modal:visible').count(),0);
+    const desk=await step(5100);
+    assert.equal(desk.station,3);assert.equal(desk.scene.testDrive.interval,83);
+    assert.equal(desk.phase,'ready');assert(!desk.outro);
   }
   assert.deepEqual(errors,[]);
  }finally{await b.close()}

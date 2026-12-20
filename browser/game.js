@@ -24,6 +24,8 @@ function attackBuffer(){
     get armed(){return !!pending}
   };
 }
+const meleeBuffer=attackBuffer();
+let tileCut=null;
 const dt = 1/60;
 const pressed = new Set();
 const OPENED_KEY = '200ok.opened-levels.v1';
@@ -107,6 +109,7 @@ function flyToStair(t) {
   notify('shortcut-land', t);
 }
 function reset() {
+  meleeBuffer.clear();tileCut=null;
   pressed.clear();
   drag = 0;
   gameTime = 0;boss=null;
@@ -221,7 +224,7 @@ function burst(x,y,color) {
 }
 const bodyHalf = () => 16*actorScale();
 
-function jump() { if(!player.diving&&player.recovery<=0)player.jumpBuffer=.12; }
+function jump() { if(player.recovery<=.1)player.jumpBuffer=.12; }
 function movePlayer(before) {
   const p = player;
   const scale = actorScale();
@@ -254,7 +257,7 @@ function movePlayer(before) {
       p.coyote=.09;
     }
   }
-  if(p.jumpBuffer>0 && (p.on!==null || p.coyote>0)) {
+  if(p.jumpBuffer>0 && p.recovery<=0 && !p.diving && (p.on!==null || p.coyote>0)) {
     p.on=null;
     p.jumpBuffer=p.coyote=0;
     bladeFx.emit('jump',p.x,p.y,p.face);
@@ -302,7 +305,7 @@ function movePlayer(before) {
       lastY<=prev.y+.001 && p.y>=b.y && p.y-lastY>b.y-prev.y;
   }).sort((a,b)=>a.y-b.y)[0];
   if(landing) {
-    if(p.vy>160)bladeFx.emit('land',p.x,landing.y,p.face,clamp(p.vy/880,0,1));
+    if(p.vy>160)bladeFx.emit(p.diving?'slam':'land',p.x,landing.y,p.face,clamp(p.vy/880,0,1));
     if(landing.id==='search'&&!inBattle()){
       if(searchReached&&player.diving)confirmEntry();
       else if(searchReached&&typeof newsLevel!=='undefined'&&!newsLevel.suggesting)newsLevel.showSearch(false);
@@ -334,32 +337,46 @@ function aimPoint(){
   if(pointer)return pointer;
   return keyboardAim();
 }
+function cutDelay(){
+  return Math.max(player.cast,player.recovery||0,inBattle()?boss.cool:0);
+}
 function meleeStrike(){
-  if((!canCast()&&!inBattle())||player.diving||player.recovery>0||player.cast>0)return;
-  const s=actorScale();
+  if(!canCast()&&!inBattle())return;
   if(pressed.has('down')&&player.on===null){downStrike();return;}
-  const aim=keyboardAim(125*s);
-  if(inBattle()){
-    bossAction(false,aim);
-    return;
+  const up=pressed.has('up'),dir=Number(pressed.has('right'))-Number(pressed.has('left'))||player.face;
+  meleeBuffer.press(cutDelay(),()=>{
+    if(player.diving||charging!==null||!canCast()&&!inBattle())return;
+    const s=actorScale(),aim={x:player.x+dir*(up?.1:125)*s,y:player.y-(up?118:34)*s};
+    player.face=dir;
+    if(inBattle()){bossAction(false,aim,up);return}
+    swing(aim);
+    player.melee=true;
+    player.comboSwing=!up&&gameTime-(player.lastCut??-1)<.60&&player.comboSwing===false;
+    player.lastCut=gameTime;
+    player.slashStyle=up?'slashUp':player.comboSwing?'slash2':'slash1';
+    player.cast=player.castDuration=.24;
+    if(!up&&player.on!==null&&!player.jumpBuffer)player.vx+=player.face*92*s;
+    tileCut={owner:player,hit:new Set(),up,dir};
+  });
+}
+function sweepTiles(){
+  if(!tileCut||tileCut.owner!==player||!player.melee||inBattle()||player.diving||player.cast<.105){
+    tileCut=null;return;
   }
-  const tip=swing(aim);
-  player.melee=true;
-  player.comboSwing=player.comboSwing===false;
-  player.slashStyle=pressed.has('up')?'slashUp':player.comboSwing?'slash2':'slash1';
-  player.cast=.24;
-  player.vx+=player.face*110*s;
-  tone(player.comboSwing?460:540,190,.08);
-  const reach=96*s;
-  const cx=(tip.handX+tip.x)/2, cy=(tip.handY+tip.y)/2;
+  if(player.cast>.208)return;
+  const s=actorScale(),{dir,up,hit}=tileCut;
+  const cx=player.x+(up?0:dir*47*s),cy=player.y-(up?76:35)*s;
   let hitAny=false;
   for(const tile of tiles){
+    if(hit.has(tile.id)||tile.phase!=='attached'&&!loose(tile))continue;
     const r=tile.phase==='attached'?(tile.halfW??(tile.id<6?layout.radius:16)):dropRadius();
     const rh=tile.phase==='attached'?(tile.halfH??(tile.id<6?layout.radius:16)):dropRadius();
-    const dist=Math.hypot(tile.x-cx,tile.y-cy);
-    if(dist>reach+Math.max(r,rh))continue;
+    const dx=Math.max(0,Math.abs(tile.x-cx)-r),dy=Math.max(0,Math.abs(tile.y-cy)-rh);
+    if(Math.hypot(dx/(up?38:44),dy/(up?40:36))>s)continue;
+    if(tile.phase==='attached'&&!tileCut.saved){checkpoint();tileCut.saved=true}
+    hit.add(tile.id);
+    if(!hitAny)bladeFx.emit('hit',clamp(cx,tile.x-r,tile.x+r),clamp(cy,tile.y-rh,tile.y+rh),dir,up?-Math.PI/2:-.28);
     if(tile.phase==='attached'){
-      if(!hitAny)checkpoint();
       hitAny=true;
       detachTile(tile,(Math.sign(tile.x-player.x)||player.face)*110*s,-95*s);
     }else if(loose(tile)){
@@ -384,7 +401,7 @@ function cursorBladePose(player,s,gameTime,target,aimTarget){
   const moving=player.on===null;
   const attack=player.cast>0,aim=!!aimTarget;
   const goal=target||aimTarget||(attack?player.lastAim:null);
-  const face=goal?(goal.x>=player.x?1:-1):player.face;
+  const face=(target||aimTarget)&&Math.abs(goal.x-player.x)>1?(goal.x>=player.x?1:-1):player.face;
   const lift=goal?clamp((player.y-goal.y-34*s)/Math.max(1,Math.abs(goal.x-player.x)),0,1):0;
   const handX=player.x+face*(13+15*lift)*s;
   const handY=player.y-(36+3*Math.sin(gameTime*4)+(moving?3:0))*s;
@@ -416,10 +433,11 @@ function releaseCharge(strong){
   }
 }
 function swing(target){
+  tileCut=null;
   player.melee=false;player.slashStyle=null;
   const tip=bladePose(target);
   player.face=tip.face;
-  player.cast=.22;
+  player.cast=player.castDuration=.22;
   player.lastAim={x:target.x,y:target.y};
   const localAngle=tip.face>0?tip.angle:Math.atan2(Math.sin(tip.angle),-Math.cos(tip.angle));
   bladeFx.emit('slash',tip.handX,tip.handY,tip.face,localAngle/(Math.PI/2));
@@ -468,8 +486,10 @@ function downStrike(){
     player.on=null;player.y+=2;player.vy=110;player.coyote=0;player.jumpBuffer=0;
     return;
   }
-  if(player.on!==null||player.diving||player.cast>0||player.recovery>0||(!boss&&entered))return;
+  if(player.on!==null||player.diving||player.cast>.13||player.recovery>0||(!boss&&entered))return;
   if(layout.floor-player.y<28*actorScale())return;
+  meleeBuffer.clear();tileCut=null;player.cast=0;
+  if(boss)boss.slash=0;
   player.diving=true;player.diveTime=.235;player.jumpBuffer=0;
   player.vy=0;player.vx*=.36;
   tone(330,85,.11);
@@ -532,9 +552,11 @@ function updateWaves(){
   });
 }
 function tick(){
+  if(boss?.hitstop>0){boss.hitstop--;return}
   gameTime+=dt;
   updateTouch();
   bladeFx.step();
+  player.winding=bladeFx.power();
   if(boss?.phase==='lost'){
     tickBoss(player.y);
     tabCursor.step();
@@ -550,6 +572,8 @@ function tick(){
   stepBodies();
   movePlayer(before);
   if(boss)tickBoss(oldY);
+  if(tileCut)sweepTiles();
+  meleeBuffer.tick(dt,()=>cutDelay()<=1e-6);
   if(typeof newsLevel!=='undefined')newsLevel.syncSearchLinkState();
   tabCursor.step();
   sparks=sparks.filter(b=>b.life>0);

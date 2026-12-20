@@ -1,17 +1,17 @@
 'use strict';
 // Level 1: 今日头条 (toutiao.com)
-// Descend through the feed, then break into the Hot Rank arena at its bottom.
+// The 24th headline reveals a short arena on the same site.
 // Zero unlocked skills at start (single jump + 4-way slash + Pogo + F5 cache heal).
 // Defeating Top 1 "[爆]" core unlocks Double Jump, letting the player leap to the pinned car link -> 懂车帝.
-function createToutiao(image, directRank=false) {
+function createToutiao(image) {
   const WHITE = '#ffffff', INK = '#222222', GREY = '#868b94', RED = '#f04142', BLUE = '#1a73e8', DANGER = '#ff1e56';
   const STORAGE_DJ = '200ok.plugin.double-jump.v1';
   const keys = new Set();
-  let waveAim=null;
+  const buffer = attackBuffer();
 
-  // The feed sets the initial spawn and owns each ten-floor checkpoint.
+  // The arena entrance also serves as the respawn point.
   const p = {
-    id: 1, vx: 0, vy: 0, face: 1,
+    id: 1, x: 86, y: 560, px: 86, py: 560, on: 'left-step', vx: 0, vy: 0, face: 1,
     hp: 6, max: 6, guard: 0, inv: 0, dive: false, evade: 0, burst: 0,
     attackAge: 1, slash: 0, slashDur: .22, slashStyle: 'slash1', castPose: 0,
     hurt: 0, land: 0, brake: 0, stun: 0, lock: 0, recoil: 0,
@@ -19,41 +19,103 @@ function createToutiao(image, directRank=false) {
   };
 
   let hitstop = 0, jumpQueue = 0, cooldown = 0, waveCD = 0, swingCount = 0, comboHits = 0, comboTimer = 0;
+  const wavePeriod=.36;
+  let waveAim=null,waveQueue=0,casts=0;
   let slashDir = { x: 1, y: 0 }, hitThisSwing = new Set(), respawn = 0;
 
-  // News cards: static, expandable bridge, and rumor obstacle
-  const bridgeCard = { x: 174, y: 500, baseW: 204, fullW: 416, h: 80, open: 0, expanded: false };
-  const bridge2Card = { x: 432, y: 392, baseW: 196, fullW: 368, h: 74, open: 0, expanded: false };
-  const rumorWall = { x: 778, y: 360, w: 118, h: 264, hp: 2, maxHp: 2, alive: true, flash: 0, shotCD: 2.2 };
+  // A single layout drives the feed, landing edges, patrol limits and click targets.
+  const entry={id:'left-step',x:26,y:560,w:120,h:38};
+  const exitCard={id:'pinned-exit',x:174,y:132,w:520,h:54};
+  const bridgeCard={id:'bridge-1',x:174,y:504,baseW:252,fullW:390,h:88,open:0,expanded:false,
+    title:'冬日熊猫爬树引热议',meta:'山野影像 · 630评论',pic:'pic0.jpg'};
+  const bridge2Card={id:'bridge-2',x:446,y:380,baseW:278,fullW:444,h:68,open:0,expanded:false,
+    title:'百年铁路桥下的冬日市集',meta:'城市画报 · 35评论',pic:'pic4.jpg'};
+  const coast={id:'mid-left',x:174,y:380,w:256,h:68,title:'海边小镇亮起万家灯火',meta:'光影笔记 · 92评论',pic:'pic1.jpg'};
+  const summit={id:'upper-mid',x:174,y:256,w:550,h:72,title:'冬日清晨，第一缕阳光染粉整条雪山山脊',meta:'远山来信 · 104评论',pic:'pic3.jpg'};
+  const trend={id:'pre-rank',x:580,y:504,w:144,h:88,title:'冰原上的马群',meta:'自然观察 · 188评论'};
+  const stories=[summit,coast,bridge2Card,bridgeCard,trend];
+  const rumorWall={id:'rumor-top',x:740,y:256,w:150,h:368,hp:2,maxHp:2,alive:true,flash:0,shotCD:2.2};
+  const rankRows=[
+    ['全网崩溃的源头竟在这里','爆',DANGER],
+    ['两只大熊猫爬树谁也不让路','热',RED],
+    ['开往冬天的雪国列车','新','#ff9030'],
+    ['雪山日出，整条山脊染成粉色'],
+    ['冰岛马如何度过漫长冬季'],
+  ].map(([title,tag,tagColor],i)=>({title,tag,tagColor,id:'rank-'+(i+1),rank:i+1,x:926,y:200+70*i,w:310,h:35}));
 
-  // Enemies: 2 simple archetypes (clickbait patroller + water-army bug)
-  const mobs = [];
-  function spawnMob(kind, x, y, minX, maxX) {
-    mobs.push({
-      id: Math.random(), kind, x, y, vx: kind === 'bug' ? -72 : -84, vy: 0,
-      minX, maxX, hp: kind === 'bug' ? 2 : 3, maxHp: kind === 'bug' ? 2 : 3,
-      flash: 0, hurt: 0, face: -1,
-    });
-  }
-
-  // Right-side Hot Rank TOP 5 -> TOP 1 staircase + Top 1 "[爆]" Core
-  const rankRows = [
-    { rank: 1, y: 196, title: '震惊！全网崩溃源头竟在这里', tag: '爆', tagColor: DANGER },
-    { rank: 2, y: 280, title: '两只大熊猫爬树谁也不让路', tag: '热', tagColor: RED },
-    { rank: 3, y: 364, title: '开往冬天的只见川雪国列车', tag: '新', tagColor: '#ff9030' },
-    { rank: 4, y: 448, title: '雪山日出整条山脊染成粉色', tag: '', tagColor: '' },
-    { rank: 5, y: 532, title: '冰岛马如何度过漫长冬季', tag: '', tagColor: '' },
+  const mobs=[];
+  const cardWidth=card=>card.w??(card.baseW+(card.fullW-card.baseW)*card.open);
+  const patrols=[
+    ['shout',bridgeCard,76],['echo',bridge2Card,76],['beetle',coast,70],['spin',summit,97],
+    ['pop',trend,62],['slash',rankRows[3],104],['army',rankRows[1],92],['ad',rankRows[4],57]
   ];
+  const firePatterns={
+    shout:['!',[0],3.6],echo:['"',[0,.18],4.2],
+    army:['@',[-.25,0,.25],4.7],pop:['x',[-.16,.16],4.1],
+  };
+  let nextMob=0;
+  function spawnMob(slot,delay=0){
+    const [mark,card,speed]=patrols[slot],{x,y}=card;
+    const hp=['shout','echo','beetle'].includes(mark)?3:2;
+    const maxX=x+cardWidth(card)-24;
+    const start=slot<2?maxX-14:x+(maxX-x)*(.35+slot%3*.25);
+    mobs.push({id:++nextMob,slot,mark,x:start,y,baseY:y,speed,card,
+      minX:x+24,maxX,hp,maxHp:hp,vx:-speed,face:-1,flash:0,hurt:0,
+      enter:delay,fire:1.15+slot*.39,aim:null});
+  }
+  function reinforce(){
+    const vacant=patrols.map((_,i)=>i).filter(i=>!mobs.some(m=>m.slot===i));
+    for(const [j,slot] of vacant.slice(0,2).entries())spawnMob(slot,.66+j*.24);
+  }
+  function updateMob(m,dt){
+    m.maxX=m.card.x+cardWidth(m.card)-24;
+    if(m.enter>0){
+      m.enter=Math.max(0,m.enter-dt);
+      if(!m.enter)fx(m.x,m.y-16,DANGER,8);
+      return;
+    }
+    m.flash=Math.max(0,m.flash-dt);
+    m.hurt=Math.max(0,m.hurt-dt);
+    if(m.hurt>0)m.vx*=.86;
+    else{
+      if(m.x<=m.minX)m.face=1;
+      else if(m.x>=m.maxX)m.face=-1;
+      m.vx=m.face*m.speed;
+      if(m.mark==='spin'&&(g.t%2.65)>1.1&&(g.t%2.65)<1.58)m.vx=0;
+      if(m.mark==='slash'&&(g.t%2.65)> .98&&(g.t%2.65)<1.33)m.vx*=2.25;
+    }
+    m.x=clamp(m.x+m.vx*dt,m.minX,m.maxX);
+    if(m.mark==='pop'||m.mark==='ad')m.y=m.baseY-6-6*Math.sin(3*g.t+m.slot);
+    if(Math.abs(p.x-m.x)<22&&Math.abs(p.y-m.y-6)<26){
+      hit(1,(Math.sign(p.x-m.x)||1)*260,-240);
+    }
+    const pattern=firePatterns[m.mark];
+    if(!pattern||core.stagger>0||(!core.engaged&&p.x<150))return;
+    const distance=Math.hypot(p.x-m.x,p.y-m.y-8);
+    if(!m.aim&&(distance>610||distance<92))return;
+    const [glyph,spread,period]=pattern;
+    m.fire-=dt;
+    if(m.fire<=.50&&!m.aim)m.aim={x:p.x,y:p.y-30};
+    if(m.hurt>0&&m.aim){m.aim=null;m.fire=1.25;return}
+    if(m.fire>0)return;
+    const angle=Math.atan2(m.aim.y-m.y+22,m.aim.x-m.x);
+    if(g.bullets.filter(b=>b.owner==='e').length<14){
+      for(const offset of spread){
+        const a=angle+offset,speed=core.hp>7?226:277;
+        g.bullets.push({owner:'e',glyph,x:m.x,y:m.y-22,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,
+          r:7,life:3.2,damage:1,ink:'#cb263b'});
+      }
+      tone(460,285,.06);
+    }
+    m.aim=null;m.fire=period;
+  }
 
   // Top 1 Core state machine: idle -> warn -> banner -> (summon every 2 cycles) -> stagger
   const core = {
     x: 1086, y: 162, w: 238, h: 46, hp: 15, maxHp: 15, alive: true,
-    flash: 0, stagger: 0, staggeredOnce: false, state: 'idle', timer: 1.8, cycles: 0,
+    flash: 0, stagger: 0, staggeredOnce: false, state: 'idle', timer: .74, cycles: 0, lanes: [],
     engaged: false,
   };
-
-  // Pinned top exit card (requires newly unlocked Double Jump to reach effortlessly)
-  const exitCard = { x: 256, y: 150, w: 466, h: 42 };
 
   const g = {
     number: 1, t: 0, dashCD: .68, phase: 'live', speed: 1, dark: false, resultTime: 0,
@@ -65,46 +127,28 @@ function createToutiao(image, directRank=false) {
     tip(text, dur = 2.0) { g.notice = text; g.noticeTime = dur; },
     platform(id, x, y, w, h = 8, opts = {}) { if (w > 0) g.platforms.push({ id, x, y, w, h, ...opts }); },
     button(id, x, y, w, h, handler) { g.buttons.push({ id, x, y, w, h, handler }); },
-    leave() { keys.clear(); },
-    aimWave(point){waveAim=point},
-    release() { waveAim=null;keys.clear(); jumpQueue = 0; lastTap = null; },
+    leave() { g.release(); },
+    aimWave(point){waveAim=point;},
+    get buffered(){return buffer.armed},
+    release() { keys.clear(); waveAim=null;waveQueue=0; jumpQueue = 0; lastTap = null; buffer.clear(); },
     status() {
       return {
-        phase: g.phase, descent: descent.status(), bridge1: bridgeCard.expanded, bridge2: bridge2Card.expanded,
+        phase: g.phase, bridge1: bridgeCard.expanded, bridge2: bridge2Card.expanded,
         rumorAlive: rumorWall.alive, coreHp: core.hp, doubleJump: g.doubleJump,
         mobs: mobs.length, cache: Math.round(g.cache),
+        wave:{casts,cooldown:waveCD,held:keys.has('wave')},
+        enemies:mobs.map(({id,mark,x,y,hp,enter})=>({id,mark,x,y,hp,enter})),
+        barrage:{cycle:core.cycles,warnings:core.lanes,banners:g.banners,phase:core.state},
       };
     },
-    get digging(){return descent.active},
     act, point, update, draw,
   };
 
   let lastTap = null;
-  const descent = createHeadlineDescent(g, {
-    reset() {
-      g.bullets = []; g.ghosts = []; g.impacts = []; g.rings = []; g.particles = [];
-      g.bladeEffects?.clear();
-      cooldown = waveCD = hitstop = jumpQueue = 0;
-    },
-    bounce: pogoBounce,
-    strike(x, y) {
-      hitCrunch(); spawnImpact(x, y, BLUE); fx(x, y, '#007e96', 18);
-      gainCache(12); hitstop = .045; g.shake = .07;
-    },
-    finish() {
-      g.release();
-      Object.assign(p, { x: 86, y: 560, px: 86, py: 560, on: 'left-step', face: 1,
-        vx: 0, vy: 0, jumps: 1, slash: 0, castPose: 0, burst: 0, evade: 0, dive: false });
-      arenaRig.init(p); arenaRig.step(p, g.t);
-      initLevel(); build();
-    },
-  });
-
   function initLevel() {
     mobs.length = 0;
-    spawnMob('clickbait', 460, 500, 340, 575);
-    spawnMob('clickbait', 625, 392, 470, 725);
-    g.tip('砍蓝色「展开全文」搭桥，砍红框「×」清谣言墙，爬上右侧热榜塔顶！', 3.4);
+    for(let slot=0;slot<patrols.length;slot++)spawnMob(slot,slot<2?0:.1*slot);
+    g.tip(navigator.maxTouchPoints?'展开全文搭桥，点两次 × 清障。按住弧光拖动瞄准':'展开全文搭桥，点两次 × 清障。按住右键瞄准连发', 3.4);
   }
 
   function fx(x, y, ink, n = 12, dirX = 0, dirY = 0) {
@@ -158,6 +202,7 @@ function createToutiao(image, directRank=false) {
     p.hp = Math.max(0, p.hp - damage);
     p.inv = 1.2; p.hurt = .14; p.stun = .18;
     p.on = null; p.vx = kx; p.vy = ky; p.dive = false;
+    p.slash=p.castPose=0;buffer.clear();
     hitstop = .10; g.shake = .15;
     spawnImpact(p.x, p.y - 28, DANGER, true);
     fx(p.x, p.y - 28, DANGER, 18);
@@ -172,45 +217,27 @@ function createToutiao(image, directRank=false) {
   function build() {
     g.platforms = [];
     g.buttons = [];
-    if (descent.active) return descent.build();
     // Safe floor
     g.platform('floor', 0, 624, 1280, 36);
 
-    // Pinned exit card (high up; single jump from mid-tier can't easily reach, Double Jump reaches cleanly!)
-    g.platform('pinned-exit', exitCard.x, exitCard.y, exitCard.w, 8);
-
-    // Area A: Left safe step + Expandable bridge 1
-    g.platform('left-step', 26, 560, 122, 8);
-    const bw1 = bridgeCard.baseW + (bridgeCard.fullW - bridgeCard.baseW) * bridgeCard.open;
-    g.platform('bridge-1', bridgeCard.x, bridgeCard.y, bw1, 8);
-    if (!bridgeCard.expanded) {
-      g.button('expand-1', bridgeCard.x + bridgeCard.baseW - 94, bridgeCard.y + 44, 88, 30, () => expandCard(bridgeCard));
+    for(const card of [entry,exitCard,...stories,...rankRows]){
+      g.platform(card.id,card.x,card.y,cardWidth(card),8);
     }
-
-    // Area B: Mid-tier news cards + Expandable bridge 2 + Rumor wall
-    g.platform('mid-left', 184, 392, 206, 8);
-    const bw2 = bridge2Card.baseW + (bridge2Card.fullW - bridge2Card.baseW) * bridge2Card.open;
-    g.platform('bridge-2', bridge2Card.x, bridge2Card.y, bw2, 8);
-    if (!bridge2Card.expanded) {
-      g.button('expand-2', bridge2Card.x + bridge2Card.baseW - 94, bridge2Card.y + 40, 88, 30, () => expandCard(bridge2Card));
+    for(const [index,card] of [bridgeCard,bridge2Card].entries()){
+      if(!card.expanded)g.button('expand-'+(index+1),card.x+card.baseW-94,card.y+card.h-32,88,28,()=>expandCard(card));
     }
-    g.platform('upper-mid', 260, 294, 240, 8);
-    g.platform('pre-rank', 610, 532, 166, 8);
 
     // Rumor wall blocks right passage until its red "×" is broken
     if (rumorWall.alive) {
       g.platform('rumor-top', rumorWall.x, rumorWall.y, rumorWall.w, rumorWall.h, { wall: true });
+      g.button('reduce',rumorWall.x+12,rumorWall.y+265,rumorWall.w-24,34,()=>damageRumor(1));
+      g.button('popup-mark', rumorWall.x + 37, rumorWall.y + 34, 76, 70, () => damageRumor(1));
       g.button('rumor-x', rumorWall.x + rumorWall.w - 38, rumorWall.y + 4, 34, 34, () => damageRumor(1));
-    }
-
-    // Area C: Right Hot Rank TOP 5 -> TOP 1 staircase (one-way platforms, 84px step spacing)
-    for (const row of rankRows) {
-      g.platform('rank-' + row.rank, 926, row.y, 310, 8);
     }
 
     // Clickable pinned exit link once unlocked
     if (g.phase === 'rest') {
-      g.button('exit-link', exitCard.x, exitCard.y - 44, exitCard.w, 54, () => tryExitLink());
+      g.button('exit-link', exitCard.x, exitCard.y, exitCard.w, exitCard.h, () => tryExitLink());
     }
   }
 
@@ -238,10 +265,12 @@ function createToutiao(image, directRank=false) {
     spawnImpact(rumorWall.x + rumorWall.w - 20, rumorWall.y + 24, DANGER, broken);
     fx(rumorWall.x + rumorWall.w - 20, rumorWall.y + 20, DANGER, broken ? 30 : 16, p.face, -.25);
     gainCache(14);
+    if (!broken) g.tip('推荐仍在刷新，再点一次 ×', 1.4);
     if (broken) {
       rumorWall.alive = false;
+      scatterMark('pop',rumorWall.x+rumorWall.w/2,rumorWall.y+78);
       tone(640, 1080, .16, .03);
-      g.tip('「已为您减少此类推荐」谣言路障已清除！登上右侧热榜！', 2.4);
+      g.tip('已减少此类推荐。沿右侧热榜向上，击破榜首。', 2.4);
     }
   }
 
@@ -263,11 +292,11 @@ function createToutiao(image, directRank=false) {
     // Mid-fight stagger at 8 hits (hp <= 7) gives a clean heal/burst window
     if (!core.staggeredOnce && prev > 7 && core.hp <= 7 && core.hp > 0) {
       core.staggeredOnce = true;
-      core.stagger = 2.2;
+      core.stagger = 1.25;
       core.state = 'stagger';
       hitstop = .11; g.shake = .17;
       spawnImpact(core.x, core.y, '#ff9030', true);
-      g.banners = [];
+      clearBarrage();
       g.tip('热榜核心过热瘫痪！快趁机输出或按 F5 回血！', 2.2);
       tone(320, 110, .22);
     }
@@ -275,7 +304,8 @@ function createToutiao(image, directRank=false) {
     if (dead) {
       core.alive = false;
       g.phase = 'rest';
-      g.banners = [];
+      core.state='cleared';rumorWall.alive=false;
+      clearBarrage();
       g.bullets = [];
       mobs.length = 0;
       // Unlock Double Jump immediately!
@@ -309,13 +339,15 @@ function createToutiao(image, directRank=false) {
     fx(p.x, p.y - 24, BLUE, 22);
   }
 
-  function doSlash(aim,plunge=false) {
-    if (cooldown > 0 || p.stun > 0 || respawn > 0) return;
-    const up = keys.has('up'), down = keys.has('down');
+  function doSlash(aim,up,down,face) {
+    if (cooldown > 1e-6 || p.stun > 1e-6 || respawn > 0) return;
+    p.castPose=0;
+    p.face=face;
     spawnGhost(.15);
-    if ((plunge||down) && p.on === null) {
-      // Down-slash Pogo!
+    if (down && p.on === null) {
+      // Commit to the dive. Overlap alone must never launch us upwards.
       p.dive = true;
+      p.burst=0;p.vy=Math.max(p.vy,720);
       cooldown = .28;
       p.slash = .22; p.slashDur = .22; p.slashStyle = 'slashDown';
       p.attackAge = 0;
@@ -324,6 +356,7 @@ function createToutiao(image, directRank=false) {
       tone(580, 180, .09);
       return;
     }
+    p.dive=false;
     if (aim) {
       const dx = aim.x - p.x;
       if (Math.abs(dx) > 6) p.face = Math.sign(dx);
@@ -331,14 +364,14 @@ function createToutiao(image, directRank=false) {
     if (up) {
       slashDir = { x: 0, y: -1 };
       p.slashStyle = 'slashUp';
-      if (p.on === null) p.vy = Math.min(p.vy, -90);
       tone(520, 860, .085);
     } else {
       slashDir = { x: p.face, y: 0 };
-      swingCount++;
+      if(g.t-(p.lastSlash??-1)>.6)swingCount=0;
+      swingCount++;p.lastSlash=g.t;
       p.slashStyle = swingCount % 2 === 1 ? 'slash1' : 'slash2';
       // Crisp forward combat lunge
-      p.vx = p.face * (p.on !== null ? 210 : 140);
+      if (p.on !== null && !jumpQueue) p.vx = p.face * Math.max(144,p.vx*p.face);
       tone(p.slashStyle === 'slash1' ? 680 : 790, 175, .085);
     }
     cooldown = .29;
@@ -347,26 +380,31 @@ function createToutiao(image, directRank=false) {
     hitThisSwing.clear();
   }
 
+  function requestCut(aim){
+    const up=keys.has('up'),down=keys.has('down');
+    const face=+keys.has('right')-keys.has('left')||p.face;
+    buffer.press(Math.max(cooldown,p.stun,p.burst),()=>doSlash(aim,up,down,face));
+  }
+
   function doWave(aim) {
-    if (waveCD > 0 || p.stun > 0 || respawn > 0) return;
-    if (g.cache < 18) {
-      g.tip('缓存不足！近战挥砍敌人或机关可回复缓存', 1.4);
-      return;
-    }
-    g.cache -= 18;
-    waveCD = .46;
+    if (waveCD > 1e-6 || p.stun > 0 || respawn > 0 || p.dive) return;
+    // Ordinary waves use time only. Cache is preserved for healing.
+    waveCD=wavePeriod;waveQueue=0;casts++;
     p.castPose = .22;
     spawnGhost(.14);
     const tx = aim ? aim.x : p.x + p.face * 360;
-    const ty = aim ? aim.y + g.cameraY : p.y - 30 + (keys.has('up') ? -240 : keys.has('down') ? 180 : 0);
+    const ty = aim ? aim.y : p.y - 30 + (keys.has('up') ? -240 : keys.has('down') ? 180 : 0);
     const ang = Math.atan2(ty - (p.y - 30), tx - p.x);
     p.face = Math.cos(ang) >= 0 ? 1 : -1;
     p.vx -= p.face * 110; p.recoil = 6;
-    g.bullets.push({
-      owner: 'p', x: p.x + p.face * 18, y: p.y - 30,
-      vx: Math.cos(ang) * 780, vy: Math.sin(ang) * 780,
-      damage: 1, r: 9, life: 1.8, ink: '#007e96',
-    });
+    const bullet={
+      owner:'p', x:p.x+Math.cos(ang)*16, y:p.y-30+Math.sin(ang)*16,
+      vx:Math.cos(ang)*780,vy:Math.sin(ang)*780,
+      damage:1,r:9,life:1.8,ink:'#007e96',
+    };
+    g.bullets.push(bullet);
+    // Keep a trace even when the projectile hits at point-blank range.
+    g.bladeEffects?.begin(bullet);
     fx(p.x + p.face * 16, p.y - 30, '#00b8d4', 10, Math.cos(ang), Math.sin(ang));
     tone(360, 920, .1);
   }
@@ -385,10 +423,9 @@ function createToutiao(image, directRank=false) {
 
   function act(key, on = true, aim) {
     if (!on) { keys.delete(key); return; }
-    if (descent.frozen && descent.active) return;
     if(key==='plunge'){
-      if(!p.on)doSlash(null,true);
-      else if(p.on!=='floor'&&!descent.active){p.on=null;p.drop=.18;p.vy=180}
+      if(!p.on)buffer.press(Math.max(cooldown,p.stun,p.burst),()=>{if(!p.on)doSlash(null,false,true,p.face)});
+      else if(p.on!=='floor'){p.on=null;p.drop=.18;p.vy=180}
       return;
     }
     if(key==='dash'&&!p.evade&&!p.stun){
@@ -407,12 +444,9 @@ function createToutiao(image, directRank=false) {
         lastTap = null;
       } else lastTap = { key, at: g.t };
     }
-    if (horizontal || key === 'up' || key === 'down') keys.add(key);
-    if (key === 'jump' && descent.active) {
-      keys.add('jump');descent.press();return;
-    }
+    if (horizontal || key === 'up' || key === 'down' || key==='blade') keys.add(key);
     if (key === 'jump') {
-      if (!descent.active && keys.has('down') && p.on && p.on !== 'floor') {
+      if (keys.has('down') && p.on && p.on !== 'floor') {
         p.on = null; p.drop = .18; p.vy = 180;
       } else {
         jumpQueue = .12;
@@ -420,37 +454,32 @@ function createToutiao(image, directRank=false) {
     }
     if (key === 'down' && p.on === null) {
       // Allow S + blade or direct air down-slash
-      if (keys.has('blade')) doSlash(aim);
+      if (keys.has('blade')) requestCut(aim);
     }
-    if (key === 'blade') doSlash(aim);
-    if (key === 'wave'){keys.add(key);waveAim=aim;doWave(aim)}
+    if (key === 'blade') requestCut(aim);
+    if (key==='wave' && !respawn) {
+      keys.add(key);waveAim=aim;waveQueue=.14;doWave(waveAim);
+    }
     if (key === 'heal') doHeal();
     if (key === 'use') tryExitLink();
   }
 
   function point(x, y) {
-    // Only allow clicking the exit link when near it, or clicking nearby interactive controls via slash/wave
-    if (g.phase === 'rest' && x >= exitCard.x && x <= exitCard.x + exitCard.w && y >= exitCard.y - 44 && y <= exitCard.y + 12) {
-      tryExitLink();
-      return true;
-    }
-    return false;
+    const button = g.buttons.find(b=>x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+b.h);
+    if (!button) return false;
+    if (!respawn) button.handler();
+    return true;
   }
 
   function resolveSlash() {
-    if (p.slash <= 0 || p.attackAge > .12) return;
+    if (!p.dive && (p.slash <= 0 || p.attackAge < .025 || p.attackAge > .12)) return;
     const hx = p.x + slashDir.x * 46;
     const hy = p.y - 30 + slashDir.y * 42;
-    const rx = slashDir.y !== 0 ? 48 : 54;
-    const ry = slashDir.y !== 0 ? 52 : 38;
+    const rx = p.dive?24:slashDir.y !== 0 ? 44 : 54;
+    const ry = p.dive?17:slashDir.y !== 0 ? 52 : 38;
 
     const overlaps = (bx, by, bw, bh) =>
       hx + rx >= bx && hx - rx <= bx + bw && hy + ry >= by && hy - ry <= by + bh;
-
-    if (descent.active) {
-      descent.attack(overlaps, slashDir.y > 0);
-      return;
-    }
 
     // 1. Expandable buttons
     if (!bridgeCard.expanded && !hitThisSwing.has('b1') &&
@@ -475,7 +504,7 @@ function createToutiao(image, directRank=false) {
     // 3. Mobs
     for (let i = mobs.length - 1; i >= 0; i--) {
       const m = mobs[i];
-      if (hitThisSwing.has(m.id)) continue;
+      if (m.enter>0 || hitThisSwing.has(m.id)) continue;
       if (overlaps(m.x - 24, m.y - 44, 48, 46)) {
         hitThisSwing.add(m.id);
         m.hp -= 1;
@@ -492,13 +521,20 @@ function createToutiao(image, directRank=false) {
         gainCache(12);
         fx(m.x, m.y - 22, killed ? RED : DANGER, killed ? 26 : 14, knockDir, -.3);
         if (slashDir.y > 0) pogoBounce();
-        if (killed) mobs.splice(i, 1);
+        if (killed) removeMob(i);
       }
     }
 
     // 4. Shocking-title Banners (can be down-slashed to Pogo bounce high!)
     for (const b of g.banners) {
-      if (hitThisSwing.has(b.id)) continue;
+      if (b.delay>0 || b.broken || hitThisSwing.has(b.id)) continue;
+      if(!slashDir.y && overlaps(b.x,b.y,b.w,b.h)){
+        b.broken=true;
+        hitThisSwing.add(b.id);
+        scatterMark('slash',hx,b.y+12);
+        gainCache(6);hitCrunch();hitstop=.035;
+        continue;
+      }
       if (slashDir.y > 0 && overlaps(b.x - 6, b.y - 10, b.w + 12, b.h + 16)) {
         hitThisSwing.add(b.id);
         pogoBounce();
@@ -507,7 +543,7 @@ function createToutiao(image, directRank=false) {
         hitCrunch(false);
         spawnImpact(p.x, b.y, '#ff9030', false);
         gainCache(8);
-        fx(p.x, b.y, '#ff9030', 14, 0, -1);
+        scatterMark('slash',p.x,b.y);
       }
     }
 
@@ -518,7 +554,7 @@ function createToutiao(image, directRank=false) {
       if (overlaps(b.x - b.r - 6, b.y - b.r - 6, (b.r + 6) * 2, (b.r + 6) * 2)) {
         g.bullets.splice(i, 1);
         gainCache(8);
-        fx(b.x, b.y, '#9aa4b2', 8);
+        scatterMark(b.glyph?'shout':'spin',b.x,b.y);
         tone(680, 960, .06);
         if (slashDir.y > 0) pogoBounce();
       }
@@ -534,50 +570,60 @@ function createToutiao(image, directRank=false) {
   }
 
   function pogoBounce() {
+    if(!p.dive)return;
+    p.impactPose='slashDown';
     spawnGhost(.16);
-    p.vy = descent.active ? -530 : -700;
+    p.vy = -700;
     p.on = null;
     p.dive = false;
+    p.slash = 0;
+    cooldown=Math.min(cooldown,.10);
     p.jumps = Math.max(p.jumps, p.maxJumps - 1);
     p.inv = Math.max(p.inv, .14); // Same-frame contact immunity on successful Pogo!
   }
 
+  const headlines=['爆料正在刷屏','限时热搜插播','评论区已失控','谁又点了转发','刚刚又上榜了'];
+  const lanes=[...rankRows.map(r=>r.y-30),594];
+  function warnBarrage(){
+    // Freeze the target row on the tell. Leave the neighbouring row free.
+    const target=lanes.reduce((best,y,i)=>Math.abs(y+30-p.y)<Math.abs(lanes[best]+30-p.y)?i:best,0);
+    const fast=core.hp<=7,side=core.cycles%2?1:-1;
+    const rows=[target,(target+2)%6];
+    if(fast)rows.push((target+4)%6);
+    core.lanes=rows.map((row,i)=>({
+      y:lanes[row],dir:i===1?-side:side,delay:i*.21,
+      speed:(fast?415:333)+(i%2?-28:28),text:headlines[(core.cycles+i)%headlines.length],
+    }));
+    core.state='warn';core.timer=fast ? .52 : .7;
+    tone(440,620,.12);
+  }
+  function clearBarrage(){
+    core.lanes=[];g.banners=[];
+    g.bullets=g.bullets.filter(b=>b.owner==='p');
+    for(const m of mobs){m.aim=null;m.fire=Math.max(.8,m.fire)}
+  }
   function updateCore(dt) {
-    if (!core.alive) return;
-    core.flash = Math.max(0, core.flash - dt);
-    // Engage once player passes rumor wall or gets into right half
-    if (!core.engaged && (p.x > 740 || !rumorWall.alive)) core.engaged = true;
-    if (!core.engaged) return;
-
-    if (core.stagger > 0) {
-      core.stagger = Math.max(0, core.stagger - dt);
-      if (core.stagger <= 0) { core.state = 'idle'; core.timer = 1.2; }
+    if(!core.alive)return;
+    core.flash=Math.max(0,core.flash-dt);
+    if(!core.engaged&&(p.x>740||!rumorWall.alive))core.engaged=true;
+    if(!core.engaged)return;
+    if(core.stagger>0){
+      core.stagger=Math.max(0,core.stagger-dt);
+      if(!core.stagger){core.state='idle';core.timer=.22}
       return;
     }
-
-    core.timer -= dt;
-    if (core.state === 'idle' && core.timer <= 0) {
-      core.state = 'warn';
-      core.timer = .55;
-      tone(440, 620, .12);
-    } else if (core.state === 'warn' && core.timer <= 0) {
-      // Launch horizontal shocking-title banner at player's rough rank height
-      const laneY = p.y < 245 ? 168 : p.y < 330 ? 252 : p.y < 415 ? 336 : 420;
-      const texts = ['【爆】震惊！全网崩溃真相竟是...', '【爆】紧急通知！快停下你手里的鼠标', '【爆】99% 的人都不知道的 404 秘密'];
-      g.banners.push({
-        id: Math.random(), x: core.x - 90, y: laneY, w: 236, h: 30,
-        vx: -255, text: texts[core.cycles % texts.length],
-      });
-      tone(300, 190, .13);
-      core.cycles++;
-      // Every 2 cycles, summon 1-2 water-army bugs as cache batteries
-      if (core.cycles % 2 === 0 && mobs.length < 2) {
-        spawnMob('bug', 1020, 364, 938, 1218);
-        if (core.hp <= 8) spawnMob('bug', 1060, 448, 938, 1218);
-      }
-      core.state = 'idle';
-      core.timer = core.hp <= 7 ? 2.1 : 2.6;
+    core.timer-=dt;
+    if(core.timer>0)return;
+    if(core.state==='idle'){warnBarrage();return}
+    const w=147;
+    for(const lane of core.lanes){
+      g.banners.push({...lane,id:Math.random(),x:lane.dir<0?1280:-w,w,h:25,vx:lane.dir*lane.speed});
     }
+    tone(330,155,.12);
+    core.cycles++;
+    if(core.cycles%2===0)reinforce();
+    core.state='idle';core.lanes=[];
+    core.timer=core.hp<=7?1.05:1.55;
   }
 
   function update(seconds) {
@@ -605,30 +651,27 @@ function createToutiao(image, directRank=false) {
       respawn = Math.max(0, respawn - dt);
       if (respawn <= 0) {
         p.hp = p.max; p.inv = 1.1; p.vx = 0; p.vy = 0;
-        p.x = 86; p.y = 560; p.on = 'left-step';
-        g.banners = []; g.bullets = [];
+        p.x = entry.x+entry.w/2; p.y = entry.y; p.on = entry.id;
+        clearBarrage();g.bullets=[];
+        core.timer=1.3;core.state='idle';core.stagger=0;
         g.tip('已恢复连接！回到左侧起点继续挑战', 1.8);
       }
       return;
     }
 
-    if (descent.active && !descent.before(dt)) {
-      for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 490 * dt; b.life -= dt; }
-      return;
-    }
     // Smooth card expansions
     if (bridgeCard.expanded) bridgeCard.open = Math.min(1, bridgeCard.open + dt * 4.4);
     if (bridge2Card.expanded) bridge2Card.open = Math.min(1, bridge2Card.open + dt * 4.4);
     rumorWall.flash = Math.max(0, rumorWall.flash - dt);
 
     // Rumor wall spits slow rumor bubbles
-    if (!descent.active && rumorWall.alive) {
+    if (rumorWall.alive && core.alive) {
       rumorWall.shotCD -= dt;
       if (rumorWall.shotCD <= 0) {
-        rumorWall.shotCD = 3.5;
+        rumorWall.shotCD = 2.45;
         g.bullets.push({
           owner: 'e', x: rumorWall.x - 10, y: rumorWall.y + 84,
-          vx: -145, vy: 0, damage: 1, r: 12, life: 4.5, ink: '#7d8594', label: '谣',
+          vx: -145, vy: 0, damage: 1, r: 12, life: 4.5, ink: '#7d8594', mark: 'spin',
         });
       }
     }
@@ -636,7 +679,6 @@ function createToutiao(image, directRank=false) {
     // Timers
     cooldown = Math.max(0, cooldown - dt);
     waveCD = Math.max(0, waveCD - dt);
-    if(keys.has('wave')&&g.cache>=18&&!descent.frozen)doWave(waveAim);
     comboTimer = Math.max(0, comboTimer - dt);
     for (const k of ['inv', 'hurt', 'stun', 'burst', 'evade', 'slash', 'castPose', 'drop', 'coyote']) p[k] = Math.max(0, p[k] - dt);
     p.recoil = Math.max(0, p.recoil - dt * 50);
@@ -645,10 +687,12 @@ function createToutiao(image, directRank=false) {
     p.land = Math.max(0, p.land - dt * 60);
     p.px = p.x; p.py = p.y;
 
-    if(descent.active)descent.drive(keys.has('jump'));
     build();
+    if(keys.has('wave')||waveQueue>0)doWave(waveAim);
+    waveQueue=Math.max(0,waveQueue-dt);
+    buffer.tick(dt,()=>Math.max(cooldown,p.stun,p.burst)<=1e-6);
 
-    // Player movement (crisp zero-inertia Hollow Knight feel)
+    // Player movement
     if (p.stun <= 0) {
       const dir = +keys.has('right') - keys.has('left');
       const targetVx = dir * 340;
@@ -661,7 +705,7 @@ function createToutiao(image, directRank=false) {
 
       if (jumpQueue > 0) {
         if (p.on !== null || p.coyote > 0) {
-          p.vy = descent.active ? -536 : -745; p.on = null; p.coyote = 0; p.jumps = p.maxJumps - 1; p.dive = false; jumpQueue = 0;
+          p.vy = -745; p.on = null; p.coyote = 0; p.jumps = p.maxJumps - 1; p.dive = false; jumpQueue = 0;
           fx(p.x, p.y, '#007e96', 6); tone(370, 620, .08);
         } else if (p.jumps > 0) {
           // Double Jump (only unlocked after defeating Top 1 core!)
@@ -677,7 +721,7 @@ function createToutiao(image, directRank=false) {
     // Integrate player + collisions
     const x0 = p.x, y0 = p.y;
     p.vy = Math.min(1150, p.vy + 1980 * dt);
-    p.x = clamp(p.x + p.vx * dt, descent.active ? descent.L + 10 : 24, descent.active ? descent.R - 10 : 1256);
+    p.x = clamp(p.x + p.vx * dt, 24, 1256);
 
     // Solid rumor wall horizontal block (no contact damage!)
     for (const b of g.platforms) {
@@ -701,6 +745,7 @@ function createToutiao(image, directRank=false) {
       }
     }
     if (landed) {
+      if(p.dive)p.slash=0;
       if (p.on === null && p.vy > 220) { p.land = 7; fx(p.x, landed.y, '#007e96', 5); }
       p.on = landed.id; p.y = landed.y; p.vy = 0; p.dive = false; p.jumps = p.maxJumps; p.coyote = 0;
     } else {
@@ -709,49 +754,50 @@ function createToutiao(image, directRank=false) {
     }
 
     // Slash hit detection
-    if(descent.active&&p.slashStyle==='slashDown'&&p.slash>0&&p.vy>0){
-      descent.attack((x,y,w,h)=>p.x>=x-26&&p.x<=x+w+26&&p.y>=y-35&&p.y<=y+h);
-    }else resolveSlash();
+    resolveSlash();
 
-    // Update mobs
-    for (const m of mobs) {
-      m.flash = Math.max(0, m.flash - dt);
-      m.hurt = Math.max(0, m.hurt - dt);
-      if (m.hurt > 0) {
-        m.vx *= .86;
-      } else {
-        const speed = m.kind === 'bug' ? 92 : 76;
-        if (m.x <= m.minX) m.face = 1;
-        else if (m.x >= m.maxX) m.face = -1;
-        m.vx = m.face * speed;
-      }
-      m.x = clamp(m.x + m.vx * dt, m.minX - 18, m.maxX + 18);
-      // Contact hurtbox (forgiving smaller player hurtbox!)
-      if (Math.abs(p.x - m.x) < 22 && Math.abs((p.y - 26) - (m.y - 20)) < 26) {
-        hit(1, (Math.sign(p.x - m.x) || 1) * 260, -240);
-      }
-    }
+    for(const m of mobs)updateMob(m,dt);
 
     // Update Top 1 Core & Banners
-    if (!descent.active) updateCore(dt);
+    updateCore(dt);
     g.banners = g.banners.filter(b => {
+      if(b.broken)return false;
+      if(b.delay>0){b.delay-=dt;return true}
       b.x += b.vx * dt;
-      if (b.x + b.w < 130) return false;
+      if (b.x + b.w < 0 || b.x > 1280) return false;
       if (p.x + 12 > b.x && p.x - 12 < b.x + b.w && p.y - 8 > b.y && p.y - 44 < b.y + b.h) {
-        hit(1, -240, -230);
+        hit(1, b.dir*215, -230);
       }
       return true;
     });
 
-    // Update projectiles
-    g.bullets = g.bullets.filter(b => {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      if (b.x < 0 || b.x > 1280 || b.y < g.cameraY || b.y > g.cameraY + 650 || b.life <= 0) return false;
-      if (descent.active) {
-        if (b.x < descent.L || b.x > descent.R || b.y < g.cameraY + 86) return false;
-        return !descent.attack((x,y,w,h) => b.x >= x-b.r && b.x <= x+w+b.r && b.y >= y-b.r && b.y <= y+h+b.r);
+    for(let i=0;i<g.banners.length;i++){
+      const a=g.banners[i];
+      if(a.broken||a.delay>0)continue;
+      for(const b of g.banners.slice(i+1)){
+        if(b.broken||b.delay>0||a.y!==b.y||a.dir===b.dir)continue;
+        if(a.x+a.w>=b.x&&b.x+b.w>=a.x){
+          a.broken=b.broken=true;
+          fx(Math.max(a.x,b.x),a.y+12,'#c6293c',10);
+          break;
+        }
       }
+    }
+
+    // Update projectiles
+    // Core hits may clear the field during iteration. Filter the survivors
+    // after collision resolution so discarded enemy shots cannot reappear.
+    const wasAlive=core.alive;
+    const survivors = g.bullets.filter(b => {
+      if((wasAlive&&!core.alive)||(b.owner==='e'&&core.stagger>0))return false;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.x < 0 || b.x > 1280 || b.y < 0 || b.y > 650 || b.life <= 0) return false;
       if (b.owner === 'p') {
+        const banner=g.banners.find(a=>!a.broken&&a.delay<=0&&b.x>a.x-b.r&&b.x<a.x+a.w+b.r&&b.y>a.y-b.r&&b.y<a.y+a.h+b.r);
+        if(banner){
+          banner.broken=true;scatterMark('slash',b.x,b.y);
+          return false;
+        }
         if (!bridgeCard.expanded && b.x >= bridgeCard.x + bridgeCard.baseW - 102 && b.x <= bridgeCard.x + bridgeCard.baseW + 8 && b.y >= bridgeCard.y && b.y <= bridgeCard.y + bridgeCard.h) {
           expandCard(bridgeCard); return false;
         }
@@ -763,10 +809,10 @@ function createToutiao(image, directRank=false) {
         }
         for (let i = mobs.length - 1; i >= 0; i--) {
           const m = mobs[i];
-          if (Math.abs(b.x - m.x) < 26 && Math.abs(b.y - (m.y - 22)) < 26) {
+          if (!m.enter && Math.abs(b.x - m.x) < 26 && Math.abs(b.y - (m.y - 22)) < 26) {
             m.hp -= b.damage; m.flash = .12; m.hurt = .12;
             fx(m.x, m.y - 22, DANGER, 10); tone(540, 340, .06);
-            if (m.hp <= 0) { fx(m.x, m.y - 22, RED, 18); mobs.splice(i, 1); }
+            if (m.hp <= 0) { fx(m.x, m.y - 22, RED, 18); removeMob(i); }
             return false;
           }
         }
@@ -782,7 +828,9 @@ function createToutiao(image, directRank=false) {
       return true;
     });
 
-    if (descent.active) descent.after(dt, landed);
+    g.bullets=wasAlive&&!core.alive?[]:
+      core.stagger>0?survivors.filter(b=>b.owner==='p'):survivors;
+    g.banners=g.banners.filter(b=>!b.broken);
 
     // Particles & Impact Juice
     for (const b of g.particles) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 490 * dt; b.life -= dt; }
@@ -796,23 +844,41 @@ function createToutiao(image, directRank=false) {
     arenaRig.step(p, g.t);
   }
 
-  function drawCard(x, y, w, h, title, meta, pic, expandable, expanded) {
-    box(x, y, w, h, 7, WHITE, '#d9dde2', 1.2);
-    line(x + 4, y + 1, x + w - 4, y + 1, '#9aa4b2', 2.4); // Clear walkable top edge
-    const hasPic = w >= 260 && pic;
-    const textW = hasPic ? w - 116 : w - 24;
-    label(title, x + 12, y + 24, 15, INK, 'left', 600, sans, textW);
-    label(meta, x + 12, y + h - 17, 11.5, GREY, 'left', 400, sans, textW);
-    if (hasPic) {
-      box(x + w - 98, y + 10, 86, h - 20, 5, '#e6ebf0');
-      image(pic, x + w - 98, y + 10, 86, h - 20, 5);
+  function removeMob(index) {
+    const m=mobs[index];
+    scatterMark(m.mark,m.x,m.y-24);
+    mobs.splice(index,1);
+  }
+
+  function scatterMark(id,x,y) {
+    const marks=headlineMarks.symbols[id]||(id==='ad'?'x!^v':'#@%+');
+    for(let i=0;i<16;i++){
+      const angle=i*2.4;
+      g.particles.push({
+        x:x+Math.cos(angle)*8,y:y+Math.sin(angle)*12,
+        vx:Math.cos(angle)*(52+(i%4)*29),vy:Math.sin(angle)*92-92,
+        life:.23+(i%5)*.05,mark:marks[i%marks.length],ink:['#cb263b','#232934','#64717b'][i%3]
+      });
     }
-    if (expandable && !expanded) {
-      const pulse = .85 + .15 * Math.sin(g.t * 6);
-      c.save(); c.globalAlpha = pulse;
-      box(x + w - 94, y + h - 30, 84, 24, 5, BLUE);
-      label('展开全文 ▼', x + w - 52, y + h - 18, 11.5, WHITE, 'center', 700);
-      c.restore();
+  }
+
+  function edge(card,color='#94a1b4'){
+    const underfoot=p.on===card.id;
+    line(card.x+5,card.y,card.x+cardWidth(card)-5,card.y,underfoot?'#007e96':color,underfoot?3:2);
+  }
+  function drawArticle(card){
+    const {x,y,h,pic,title,meta,expanded}=card,w=cardWidth(card);
+    const extend=card.baseW&&!expanded;
+    const showPic=pic&&!extend&&w>=240;
+    const room=w-(showPic?108:25);
+    box(x,y,w,h,8,WHITE,'#e0e4ea');
+    edge(card,expanded?'#1a73e8':undefined);
+    label(title,x+12,y+21,16,INK,'left',700,sans,room);
+    label(meta,x+12,y+h-18,12,GREY,'left',450,sans,extend?w-115:room);
+    if(showPic)image(pic,x+w-88,y+8,80,h-16,5);
+    if(extend){
+      box(x+w-94,y+h-30,84,24,5,'#eaf2ff');
+      label('展开全文 ›',x+w-52,y+h-18,12,BLUE,'center',700);
     }
   }
 
@@ -825,162 +891,155 @@ function createToutiao(image, directRank=false) {
     line(0, 86, 1280, 86, '#e8eaed', 1.5);
     box(24, 21, 136, 44, 8, RED);
     label('今日头条', 92, 43.5, 22, WHITE, 'center', 800);
+    // Keep the live health readout outside of the jumping and banner lanes.
+    const heat=core.stagger>0?'#d95a10':core.alive?DANGER:'#007e78';
+    label(core.alive?(core.stagger?'核心过热':'热榜核心'):'热榜已净化',192,34,14,heat,'left',750);
+    label(core.alive?core.hp+' / '+core.maxHp:'200 OK',390,34,13,heat,'right',750,mono);
+    for(let j=0;j<core.maxHp;j++)box(192+j*13.35,51,11,5,1.5,j<core.hp||!core.alive?heat:'#e5e9ef');
     // Search stays fixed as the feed scrolls.
     box(455, 22, 370, 42, 21, '#f4f5f7', '#e0e3e8', 1.2);
     icon('search', 478, 43, 18, GREY);
     label('搜索你感兴趣的内容...', 498, 43.5, 13.5, GREY, 'left');
     box(755, 26, 66, 34, 17, RED);
     label('搜索', 788, 43.5, 13, WHITE, 'center', 700);
-    // While descending, a hit restarts the section. Hearts only apply in the arena.
-    if (descent.active) {
-      label('冲刺',924,43,14,INK,'left',650);
-      box(966,39,82,8,4,'#e1e6ef');
-      box(966,39,82*(1-p.evade/g.dashCD),8,4,'#007e96');
-      label('缓存 '+Math.round(g.cache),1080,43,14,INK,'left',650);
-      for(let i=0;i<5;i++)box(1150+i*20,37,16,12,3,g.cache>=18*(i+1)?'#007e96':'#e1e6ef');
-      descent.draw();
-      return;
-    }
     // Right top-bar HUD: HP hearts + Cache + Double Jump badge
     for (let i = 0; i < p.max; i++) {
       label('♥', 918 + i * 22, 43, 18, i < p.hp ? RED : '#d6dae0', 'center', 700);
     }
     box(1062, 31, 92, 24, 12, '#eef2f7', '#d2dae6', 1);
     box(1064, 33, 88 * (g.cache / 100), 20, 10, '#007e96');
-    label('缓存 ' + Math.round(g.cache), 1108, 43.5, 11, g.cache > 45 ? WHITE : INK, 'center', 700);
+    const cacheText='缓存 '+Math.round(g.cache);
+    label(cacheText,1108,43.5,12,INK,'center',700);
+    c.save();c.beginPath();c.rect(1064,33,88*g.cache/100,20);c.clip();
+    label(cacheText,1108,43.5,12,WHITE,'center',700);c.restore();
     if (g.doubleJump) {
       box(1166, 29, 92, 28, 14, '#e6f0ff', BLUE, 1.4);
       label('🔵 二段跳', 1212, 43.5, 12, BLUE, 'center', 700);
     } else {
-      box(1166, 29, 92, 28, 14, '#f1f3f5', '#d5dae0', 1);
-      label('移动槽: 空', 1212, 43.5, 11, GREY, 'center', 500);
+      const ready=waveCD<=1e-6;
+      box(1166, 29, 92, 28, 14, '#edf7f9', '#bfdee2', 1);
+      label(ready?'剑波就绪':'剑波连发',1212,41,12,'#00687a','center',700);
+      line(1183,51,1183+58*(1-waveCD/wavePeriod),51,'#00859a',2);
     }
 
-    // 2. Left channel sidebar (visual fidelity + left safe anchor)
-    box(16, 102, 116, 506, 8, WHITE, '#eceef2', 1);
-    ['推荐', '热点', '财经', '科技', '汽车', '娱乐', '体育', '国际'].forEach((ch, i) => {
-      const cy = 128 + i * 44;
-      if (i === 0) box(28, cy - 16, 92, 32, 6, '#fff1f0');
-      label(ch, 74, cy, 15, i === 0 ? RED : '#444', 'center', i === 0 ? 700 : 500);
+    // Channels, article tops and ranking entries are the traversal route.
+    box(16,102,140,506,10,WHITE,'#e3e6eb');
+    ['推荐','热点','财经','科技','汽车','娱乐','体育','国际'].forEach((name,i)=>{
+      const y=140+44*i;
+      if(!i)box(26,y-18,120,36,7,'#fff1f0');
+      label(name,86,y,16,i?INK:RED,'center',i?500:750);
     });
-    // Left safe step
-    box(26, 560, 122, 36, 6, WHITE, '#c5ccd6', 1.2);
-    line(30, 561, 144, 561, '#9aa4b2', 2.4);
-    label('今日推荐入口', 87, 579, 11.5, GREY, 'center', 500);
+    box(entry.x,entry.y,entry.w,entry.h,6,'#f3f6fa');
+    edge(entry);
+    label('我的关注',86,579,14,'#536078','center',650);
 
-    // 3. Pinned Top Exit Card (unlocks when Top 1 core falls!)
-    const unlocked = g.phase === 'rest' || g.phase === 'won';
-    const nearExit = isNearExitLink();
-    box(exitCard.x, exitCard.y - 36, exitCard.w, exitCard.h, 8,
-      unlocked ? (nearExit ? '#e6f0ff' : '#f1f6ff') : '#f4f5f7',
-      unlocked ? BLUE : '#dcdfe4', unlocked ? 1.8 : 1);
-    line(exitCard.x + 4, exitCard.y, exitCard.x + exitCard.w - 4, exitCard.y, unlocked ? BLUE : '#b5bcc7', 2.4);
-    box(exitCard.x + 10, exitCard.y - 26, 40, 20, 4, unlocked ? RED : '#b5bcc7');
-    label('置顶', exitCard.x + 30, exitCard.y - 15.5, 11, WHITE, 'center', 700);
-    label(
-      unlocked ? '🔗 新能源实车 360° 深度评测 · 前往懂车帝 ↗' : '🔒 新能源实车 360° 深度评测（击败热榜 Top1 解锁）',
-      exitCard.x + 60, exitCard.y - 15.5, 13.5, unlocked ? BLUE : GREY, 'left', unlocked ? 700 : 500, sans, exitCard.w - 72
-    );
-    if (nearExit) {
-      box(exitCard.x + exitCard.w / 2 - 92, exitCard.y - 68, 184, 24, 12, BLUE);
-      label('按 E / F 或点击前往懂车帝', exitCard.x + exitCard.w / 2, exitCard.y - 55.5, 11.5, WHITE, 'center', 700);
+    const unlocked=g.phase!=='live';
+    const nearExit=isNearExitLink();
+    box(exitCard.x,exitCard.y,exitCard.w,exitCard.h,8,unlocked?'#eaf3ff':WHITE,'#dbe0e7');
+    edge(exitCard,unlocked?BLUE:'#8c9aad');
+    box(186,148,42,23,5,RED);
+    label('置顶',207,160,12,WHITE,'center',700);
+    label('新能源实车 360° 深度评测',241,159,16,unlocked?BLUE:INK,'left',700);
+    label(nearExit?'点击前往懂车帝 ↗':unlocked?'二段跳上车 ↗':'击败榜首解锁',678,159,13,unlocked?BLUE:GREY,'right',600);
+    for(const card of stories)drawArticle(card);
+
+    // A promoted recommendation occupies the end of the second article.
+    if(rumorWall.alive){
+      const {x,y,w,h,hp,flash}=rumorWall;
+      box(x,y,w,h,9,flash>0?'#ffe3e8':'#fff7f8','#f1b6bc');
+      edge(rumorWall,DANGER);
+      label('推广',x+13,y+22,13,'#ae535d','left',650);
+      box(x+w-34,y+8,26,26,13,DANGER);
+      label('×',x+w-21,y+21,18,WHITE,'center',800);
+      headlineMarks.draw('pop',x+w/2,y+104,g.t,1,1.18,flash*5);
+      label('这条消息又来了',x+w/2,y+126,15,INK,'center',700);
+      label('已重复推送 99+ 次',x+w/2,y+151,12,GREY);
+      line(x+13,y+175,x+w-13,y+175,'#f2d9db',1);
+      label('剩余 '+hp+' / 2',x+w/2,y+213,14,DANGER,'center',700);
+      for(let i=0;i<2;i++)box(x+24+53*i,y+232,48,5,2,i<hp?DANGER:'#ebd7da');
+      box(x+12,y+265,w-24,34,6,WHITE,'#ea9fa8');
+      label('减少此类推荐',x+w/2,y+282,13,'#bd173c','center',700);
+      label('或挥刀击碎',x+w/2,y+325,12,GREY);
+    }else{
+      label('✓ 已减少此类推荐',815,286,13,'#087c75','center',600);
     }
-
-    // 4. Main Feed News Cards (Walkable one-way platforms)
-    const bw1 = bridgeCard.baseW + (bridgeCard.fullW - bridgeCard.baseW) * bridgeCard.open;
-    drawCard(bridgeCard.x, bridgeCard.y, bw1, bridgeCard.h,
-      bridgeCard.expanded ? '冬日熊猫爬树引热议 · 正文已展开成桥' : '某地惊现奇观引发热议...',
-      '山野影像 · 630评论', 'pic0.jpg', true, bridgeCard.expanded);
-
-    drawCard(184, 392, 206, 70, '海边小镇亮起万家灯火', '光影笔记 · 92评论', null, false, false);
-
-    const bw2 = bridge2Card.baseW + (bridge2Card.fullW - bridge2Card.baseW) * bridge2Card.open;
-    drawCard(bridge2Card.x, bridge2Card.y, bw2, bridge2Card.h,
-      bridge2Card.expanded ? '百年铁路桥冬日市集 · 展开直通右侧' : '隐藏在山谷里的市集...',
-      '城市画报 · 35评论', 'pic4.jpg', true, bridge2Card.expanded);
-
-    drawCard(260, 294, 240, 62, '晨光染粉整条雪山山脊', '远山来信 · 104评论', null, false, false);
-    drawCard(610, 532, 166, 56, '热榜通道入口卡片', '头条热推 · 188评论', null, false, false);
-
-    // 5. Rumor Obstacle Wall (pulsing neon danger border + glowing red "×")
-    if (rumorWall.alive) {
-      const rw = rumorWall;
-      const pulse = 1.6 + .9 * Math.sin(g.t * 8);
-      box(rw.x, rw.y, rw.w, rw.h, 8, rw.flash > 0 ? '#ffffff' : '#fff5f7', DANGER, pulse);
-      label('⚠ 震惊!', rw.x + 12, rw.y + 26, 14, DANGER, 'left', 800);
-      label('不转不是', rw.x + 12, rw.y + 58, 13, INK, 'left', 600);
-      label('谣言路障', rw.x + 12, rw.y + 82, 13, INK, 'left', 600);
-      label('砍右上 ×', rw.x + 12, rw.y + 128, 12.5, DANGER, 'left', 700);
-      label('或砍墙体', rw.x + 12, rw.y + 150, 11.5, GREY, 'left', 500);
-      label('剩余 ' + rw.hp + ' 刀', rw.x + 12, rw.y + 186, 12, DANGER, 'left', 700);
-      // Glowing red × button
-      box(rw.x + rw.w - 34, rw.y + 8, 26, 26, 13, DANGER);
-      label('×', rw.x + rw.w - 21, rw.y + 21, 18, WHITE, 'center', 800);
-    }
-
     // 6. Right-Side Hot Rank Tower (TOP 5 -> TOP 1)
     box(914, 102, 344, 506, 10, WHITE, '#e6e8ec', 1.2);
     label('🔥 头条热榜', 934, 128, 17, INK, 'left', 800);
-    label('↻ 换一换', 1240, 128, 12, GREY, 'right', 500);
+    label(core.alive?'实时更新':'恢复正常', 1240, 128, 12, GREY, 'right', 500);
     line(926, 148, 1244, 148, '#eceef2', 1);
 
     for (const row of rankRows) {
       const isTop1 = row.rank === 1;
       const bg = isTop1 && core.alive ? (core.flash > 0 ? '#fff' : core.stagger > 0 ? '#fff7ed' : '#fff0f3') : '#f8f9fb';
       const bd = isTop1 && core.alive ? DANGER : '#dde2ea';
-      box(926, row.y, 310, 44, 7, bg, bd, isTop1 && core.alive ? 2 : 1);
-      line(930, row.y + 1, 1232, row.y + 1, isTop1 && core.alive ? DANGER : '#9aa4b2', 2.4);
+      box(row.x, row.y, row.w, row.h, 7, bg, bd, isTop1 && core.alive ? 2 : 1);
+      edge(row, isTop1 && core.alive ? DANGER : undefined);
       const rColor = [RED, '#ff6b00', '#faa90e'][row.rank - 1] || GREY;
-      label(String(row.rank), 944, row.y + 22, 16, rColor, 'center', 800);
-      label(isTop1 && !core.alive ? '热榜已净化 · 200 OK ✓' : row.title, 962, row.y + 22, 13.5, isTop1 && !core.alive ? '#16a34a' : INK, 'left', isTop1 ? 700 : 500, sans, 232);
+      label(String(row.rank), 944, row.y + row.h/2, 16, rColor, 'center', 800);
+      label(isTop1 && !core.alive ? '热榜已净化 · 200 OK ✓' : row.title, 962, row.y + row.h/2, 13.5, isTop1 && !core.alive ? '#16a34a' : INK, 'left', isTop1 ? 700 : 500, sans, 232);
       if (row.tag && (!isTop1 || core.alive)) {
-        box(1204, row.y + 12, 22, 20, 4, row.tagColor);
-        label(row.tag, 1215, row.y + 22, 11.5, WHITE, 'center', 700);
+        box(1204, row.y + 8, 22, 20, 4, row.tagColor);
+        label(row.tag, 1215, row.y + row.h/2, 11.5, WHITE, 'center', 700);
       }
     }
 
+    const caption=core.alive?'热榜动态':'推荐已恢复';
+    line(930,545,1242,545,'#e3e7ed',1);
+    label(caption,934,572,14,INK,'left',700);
+    label(core.alive?'活跃 '+mobs.length+'　·　推送 '+core.cycles+' 轮':'暂无异常',1236,572,13,GREY,'right',550);
     // Top 1 Core HP bar & telegraph
     if (core.alive) {
-      const cx = core.x, cy = core.y;
-      const shakeX = core.state === 'warn' ? Math.sin(g.t * 60) * 4 : 0;
-      box(cx - 108 + shakeX, cy - 22, 216, 26, 13, core.stagger > 0 ? '#f97316' : DANGER);
-      label(core.stagger > 0 ? '⚡ 瘫痪冒烟 · 快输出!' : '🔥 爆款谣言核心 [' + core.hp + '/' + core.maxHp + ']', cx + shakeX, cy - 9, 12, WHITE, 'center', 700);
-      box(cx - 98, cy + 8, 196, 7, 3.5, '#f1d4dc');
-      box(cx - 98, cy + 8, 196 * (core.hp / core.maxHp), 7, 3.5, DANGER);
-      if (core.state === 'warn') {
-        c.save(); c.setLineDash([7, 5]);
-        line(cx - 120, cy + 28, 360, cy + 28, DANGER, 2);
+      const shake=core.state==='warn'?Math.sin(g.t*60)*2:0;
+      const zone=core.x-core.w/2;
+      line(zone,core.y+8,zone+core.w,core.y+8,'#f6c5ce',3);
+      line(zone,core.y+8,zone+core.w*core.hp/core.maxHp,core.y+8,heat,3);
+      label(core.stagger?'过热':core.state==='warn'?'!  即将推送  !':'爆款谣言',core.x+shake,core.y-7,14,heat,'center',800);
+      for(const lane of core.lanes){
+        const x=lane.dir>0?28:1252;
+        c.save();c.setLineDash([9,8]);
+        line(12,lane.y+12,1268,lane.y+12,'#d31e4080',1.8);
         c.restore();
+        box(x-23,lane.y,46,25,5,'#b91b3e');
+        label(lane.dir>0?'! >>':'<< !',x,lane.y+13,14,WHITE,'center',800,mono);
       }
     }
 
-    // 7. Mobs (Clickbait Patroller & Water-Army Bug with squash/stretch hit feedback)
+    // 7. A target line locks in before a shot, leaving time to move or interrupt.
     for (const m of mobs) {
-      const col = m.flash > 0 ? WHITE : m.kind === 'bug' ? '#ff6b00' : DANGER;
-      const sx = m.hurt > 0 ? 1.22 : 1;
-      const sy = m.hurt > 0 ? .80 : 1;
-      c.save();
-      c.translate(m.x, m.y);
-      c.scale(sx, sy);
-      box(-20, -38, 40, 36, 7, col, m.flash > 0 ? DANGER : '#ffffff', m.flash > 0 ? 2.5 : 1.5);
-      label(m.kind === 'bug' ? '水军' : '震惊', 0, -20, 11, m.flash > 0 ? DANGER : WHITE, 'center', 800);
-      c.restore();
-      // Small HP dots
+      if(m.enter>0){
+        c.save();c.globalAlpha=.55+.3*Math.cos(g.t*22);
+        label('[ + ]',m.x,m.y-17,16,DANGER,'center',800,mono);
+        c.restore();continue;
+      }
+      if(m.aim){
+        c.save();c.setLineDash([3,6]);
+        line(m.x,m.y-22,m.aim.x,m.aim.y,'#e32f527a',1.3);
+        c.restore();
+        label('+',m.aim.x,m.aim.y,17,DANGER,'center',850,mono);
+      }
+      const hurt=clamp(m.hurt*7,0,1);
+      if(m.mark==='beetle')lessonRun.pests.bug(m.x,m.y,1.55,m.hp,g.t,m.face,m.flash>.08,hurt);
+      else if(m.mark==='ad')lessonRun.pests.ad(m.x,m.y-25,1.1,g.t,m.flash>.08);
+      else headlineMarks.draw(m.mark,m.x,m.y,g.t+(m.mark==='echo'?1.21:0),m.face,m.card.rank ? .76 : 1,hurt,m.flash>.08);
+      if (m.hp===m.maxHp) continue;
       for (let i = 0; i < m.maxHp; i++) {
-        dot(m.x - (m.maxHp - 1) * 5 + i * 10, m.y - 46, 3, i < m.hp ? DANGER : '#d5dae0');
+        dot(m.x - (m.maxHp - 1) * 5 + i * 10, m.y - (m.card.rank?36:m.mark==='shout'?58:49), 2.6, i < m.hp ? DANGER : '#d5dae0');
       }
     }
 
     // 8. Shocking-title Banners (can be jumped over OR Pogo'd!)
     for (const b of g.banners) {
+      if(b.delay>0)continue;
       box(b.x, b.y, b.w, b.h, 6, '#fff1f4', DANGER, 2);
-      label(b.text, b.x + b.w / 2, b.y + b.h / 2 + .5, 12.5, DANGER, 'center', 700, sans, b.w - 14);
+      headlineMarks.draw('slash',b.x+(b.dir<0?18:b.w-18),b.y+b.h-1,g.t,b.dir,.55);
+      label(b.text, b.x + b.w / 2 - b.dir*15, b.y + b.h / 2 + .5, 12.5, DANGER, 'center', 700, sans, b.w - 45);
     }
 
     // 9. Safe page footer floor
     box(0, 624, 1280, 36, 0, '#eef1f5');
     line(0, 624, 1280, 624, '#cfd6e0', 2);
-    label(g.touch?'摇杆移动 · 上箭头跳跃 · 空中点倒剑下劈 · 长按弧光拖动瞄准':'今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· K/右键 发波 · F5 缓存回血', 24, 642, 12, '#5a6372', 'left', 500);
+    label(g.touch?'摇杆移动 · 上箭头跳跃 · 空中点倒剑下劈 · 长按弧光拖动瞄准':'今日头条 · A/D 移动 · Space 跳跃 · J/左键 挥砍（空中 S+J 下劈）· 按住右键 瞄准连发 · F5 缓存回血', 24, 642, 12, '#5a6372', 'left', 500);
 
     // 10. Player character (shared v13 cloth cursor rig + upgraded crescent slash + impact crosses/rings/ghosts)
     drawFighters(g);
@@ -989,13 +1048,13 @@ function createToutiao(image, directRank=false) {
     if (g.noticeTime > 0 && g.notice) {
       const nw = Math.min(820, g.notice.length * 14 + 34);
       c.save(); c.globalAlpha = clamp(g.noticeTime * 3, 0, 1);
-      box(640 - nw / 2, 96, nw, 28, 14, '#1b2434e8');
-      label(g.notice, 640, 110.5, 12.5, WHITE, 'center', 600, sans, nw - 18);
+      box(540 - nw / 2, 192, nw, 28, 14, '#1b2434e8');
+      label(g.notice, 540, 206.5, 12.5, WHITE, 'center', 600, sans, nw - 18);
       c.restore();
     }
   }
 
-  if(directRank)descent.enterRank();
+  initLevel();
   build();
   arenaRig.init(p);
   arenaRig.step(p, 0);

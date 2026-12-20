@@ -134,5 +134,23 @@ const su7Studio=(()=>{
       g.platform('car-'+j,x,y,dx+.5,6);
     }
   }
-  return {frame,platforms,draw,preload};
+  // The tracking shot uses the actual side view selected for this drive.
+  // Wheel centres are in the cropped 890 × 267 texture, not screen space.
+  function tracking(paint,width,travel){
+    const src=texture(11,paint);
+    if(!src)return false;
+    const k=width/src.width;
+    c.save();c.scale(k,k);c.translate(-src.width/2,-260);
+    c.drawImage(src,0,0);
+    for(const [x,y] of [[163,204],[706,203]]){
+      c.save();c.translate(x,y);
+      c.beginPath();c.arc(0,0,49,0,2*Math.PI);c.clip();
+      c.rotate(travel/(60*k));
+      c.drawImage(src,x-52,y-52,104,104,-52,-52,104,104);
+      c.restore();
+    }
+    c.restore();
+    return true;
+  }
+  return {frame,platforms,draw,tracking,preload};
 })();

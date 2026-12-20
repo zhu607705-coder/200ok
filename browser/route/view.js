@@ -123,6 +123,20 @@ function drawFighters(g){
   }
   for(const b of g.bullets){
     if(b.owner==='p')continue;
+    if(b.glyph){
+      c.save();c.translate(b.x,b.y);
+      const angle=Math.atan2(b.vy,b.vx);
+      line(-Math.cos(angle)*19,-Math.sin(angle)*19,0,0,b.ink+'55',2.5);
+      c.shadowColor='#fff';c.shadowBlur=3;
+      label(b.glyph,0,0,17,b.ink,'center',900,mono);
+      c.restore();continue;
+    }
+    if(b.mark==='spin'){
+      // Centre the spinning head on the projectile. Its trailing dots are cosmetic.
+      const facing=Math.sign(b.vx)||1, scale=b.r/14;
+      headlineMarks.draw('spin',b.x-9*facing*scale,b.y+19*scale,g.t,facing,scale);
+      continue;
+    }
     c.save();c.translate(b.x,b.y);c.rotate(Math.atan2(b.vy,b.vx));
     dot(0,0,8,'#ffddd0');dot(0,0,6,b.ink);
     label('×',0,-.5,12,'white','center',800,mono);
@@ -139,7 +153,7 @@ function drawFighters(g){
 
 // Stage bullets keep their game-owned hitboxes. Only traces live here.
 function createRouteEffects(g){
-  const fx=createBladeFx({scale:()=>1,floor:()=>660+(g.cameraY||0),charging:()=>false,power:()=>0});
+  const fx=createBladeFx({scale:()=>1,floor:()=>660,charging:()=>false,power:()=>0});
   const tracks=new Map();
   fx.motion(g.p);
   function begin(b){
@@ -161,7 +175,7 @@ function createRouteEffects(g){
     for(const [b,w] of tracks){
       if(g.bullets.includes(b)&&b.owner==='p')continue;
       w.x=b.x;w.y=b.y;
-      const hit=w.x>0&&w.x<1280&&w.y>(g.cameraY||0)&&w.y<650+(g.cameraY||0)&&!(b.life<=0);
+      const hit=w.x>0&&w.x<1280&&w.y>0&&w.y<650&&!(b.life<=0);
       fx.end(w,hit?'hit':'fade');
       if(hit&&!b.contactHandled)fx.emit('hit',w.x,w.y,Math.sign(w.vx));
       tracks.delete(b)

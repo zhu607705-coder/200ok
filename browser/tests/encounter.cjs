@@ -22,7 +22,9 @@ async function test(browser, width, height) {
   }):null;
   const at = id => state.shortcuts.find(t=>t.id===id);
   await step(5);
-  const id = width<500 ? 1 : 0;
+  // The two blue shortcuts dock to the fixed staircase on all widths.
+  // Gmail is a free body that can still move and support the dinosaur.
+  const id = 0;
   assert.equal(state.page,'google-new-tab');
   assert.ok(state.sword.length>24);
   await save('idle');

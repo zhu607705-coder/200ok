@@ -2,6 +2,9 @@
 // Fifth stop. Positions use a 1100-unit track; altitude is positive upwards.
 // The same coordinates drive rendering, contact, touch aiming and replay tests.
 const valley=(()=>{
+  const buffer=attackBuffer();
+  let jumpBuffer=0;
+  function clearBuffer(){buffer.clear();jumpBuffer=0}
   const storageKey='200ok.plugin.trex-heart.v1';
   let saved=null, state=null, soundOn=true, lastBeat=-1, owned=false;
   try{owned=localStorage.getItem(storageKey)==='1';}catch{}
@@ -21,6 +24,7 @@ const valley=(()=>{
   function touchMode(){return navigator.maxTouchPoints>0||W<650;}
   function notice(str,life=2){state.tip=str;state.tipUntil=state.t+life;}
   function stage(name){
+    clearBuffer();
     state.stage=name;state.age=0;state.tip='';state.tipUntil=0;
     canvas.dispatchEvent(new CustomEvent('offline-stage',{detail:{stage:name}}));
   }
@@ -29,6 +33,7 @@ const valley=(()=>{
     Object.assign(q,{x,h,on,vx:0,v:0,airJump:1,dive:false,cast:0,grace:0,recover:0,diveLeft:0});
   }
   function start(name='cable'){
+    clearBuffer();
     if(!state)saved=snapshot();
     releaseAll();
     boss=null;pointer=null;waves=[];sparks=[];charging=null;
@@ -54,8 +59,8 @@ const valley=(()=>{
   function sync(){
     const q=state.hero;
     Object.assign(player,{x:X(q.x),y:Y(q.h),face:q.face,vx:q.vx*ux(),vy:-q.v*scale(),
-      on:q.on,diving:q.dive,cast:q.cast,lastAim:null,castDuration:q.heavy?.42:.32,
-      slashStyle:q.heavy&&(isBattle()||state.stage==='feishu')?'castWave':q.backhand?'slash2':'slash1'});
+      on:q.on,diving:q.dive,cast:q.cast,lastAim:null,winding:state.charge||0,castDuration:q.heavy?.42:.32,
+      slashStyle:q.heavy&&(isBattle()||state.stage==='feishu')?'castWave':q.upper?'slashUp':q.backhand?'slash2':'slash1'});
   }
   function sound(f,b,d=.1,type='triangle',vol=.055,delay=0){
     if(!soundOn||audio?.state!=='running')return;
@@ -119,7 +124,8 @@ const valley=(()=>{
   }
   function jump(){
     const q=state.hero;
-    if(q.dive||q.recover>0||q.on===null&&q.grace<=0&&q.airJump<=0)return;
+    if(q.dive||q.recover>0||q.on===null&&q.grace<=0&&q.airJump<=0){jumpBuffer=6;return}
+    jumpBuffer=0;
     const second=q.on===null&&q.grace<=0;
     if(second)q.airJump--;
     q.on=null;q.grace=0;q.dive=false;q.v=620;
@@ -127,18 +133,21 @@ const valley=(()=>{
   }
   function bounce(h){
     const q=state.hero;
+    player.impactPose='slashDown';
     q.h=h;q.v=740*Math.sqrt(perks().pogo);q.dive=false;q.recover=0;q.diveLeft=0;q.airJump=1;q.grace=0;q.on=null;
-    bladeFx.emit('bounce',X(q.x),Y(h));sound(810,1540,.18);
+    bladeFx.emit('bounce',X(q.x),Y(h),q.face,Math.PI/2);sound(810,1540,.18);
   }
   function perks(){
     const equipped=owned&&state.stage==='feishu';
     return {speed:equipped?1.15:1,pogo:equipped?1.15:1,immune:equipped};
   }
-  function attack(strong=false,aim){
+  function attack(strong=false,aim,up=false){
     const a=state,q=a.hero;
-    if(q.cast>0||q.dive||q.recover>0)return;
+    if(q.cast>1e-6||q.dive||q.recover>1e-6)return;
     if(aim!==undefined&&Math.abs(aim-q.x)>4)q.face=aim>=q.x?1:-1;
-    if(!strong)q.backhand=q.backhand===false;
+    q.upper=up&&!strong;
+    q.backhand=!q.upper&&!strong&&a.t-(q.lastCut??-1)<.65&&q.backhand===false;
+    if(!strong)q.lastCut=a.t;
     q.cast=strong?.42:.32;q.heavy=strong;q.facing=q.face;q.swept=false;a.swingHit=false;
     if(strong && (isBattle()||a.stage==='feishu')){
       fireWave();
@@ -152,11 +161,13 @@ const valley=(()=>{
   function strikeContact(){
     const a=state,q=a.hero,strong=q.heavy;
     if(!bladeActive()||a.swingHit)return;
-    if(!q.swept){q.swept=true;bladeFx.emit('slash',X(q.x),Y(q.h+34),q.facing);}
-    const reaches=(x,h,range=91)=>(x-q.x)*q.facing>=-12 && Math.abs(x-q.x)<=range+(strong?22:0)&&Math.abs(q.h+36-h)<54;
+    if(!q.swept){q.swept=true;bladeFx.emit('slash',X(q.x),Y(q.h+34),q.facing,q.upper?-1:0);}
+    const reaches=(x,h,range=91)=>q.upper?Math.abs(x-q.x)<=45&&Math.abs(q.h+76-h)<53:
+      (x-q.x)*q.facing>=-12 && Math.abs(x-q.x)<=range+(strong?22:0)&&Math.abs(q.h+36-h)<54;
     if(a.stage==='cable'){
       if((strong&&reaches(204,30))||reaches(293,38)){
         a.swingHit=true;
+        bladeFx.emit('hit',X(strong?204:293),Y(34),q.facing);
         a.plug=1;a.connectedAt=a.t;a.heavy=strong;
         sound(180,730,.13);scatter(255,40,'gold');restoreSignal(1);
       }else if(q.cast<.17)notice(strong?'靠近水晶头，面朝插口重击。':'走到开关旁，朝它挥剑。');
@@ -168,6 +179,7 @@ const valley=(()=>{
       }
       if(index>=0){
         a.swingHit=true;a.locks[index]=true;a.lockTimes??=[];a.lockTimes[index]=a.t;const pos=lockAt(index);
+        bladeFx.emit('hit',X(pos.x),Y(pos.h),q.facing,q.upper?-Math.PI/2:0);
         scatter(pos.x,pos.h);sound(620+index*108,880+index*150,.24);
         if(a.locks.every(Boolean))restoreSignal(2);
       }else if(q.cast<.17)notice('靠近锁点，朝它挥剑。',1.2);
@@ -188,10 +200,14 @@ const valley=(()=>{
     if(a.stage==='farewell'&&a.pat>.65&&a.pat<1&&name==='jump'){a.pendingJump=true;return;}
     if(a.stage==='reconnect'||(a.stage==='farewell'&&a.pat<1))return;
     if(name==='jump')jump();
-    if(name==='dive'&&q.on===null&&!q.dive&&q.cast<=0&&q.recover<=0&&q.h>=30){
+    if(name==='dive'&&q.on===null&&!q.dive&&q.cast<=.13&&q.recover<=0&&q.h>=30){
+      q.cast=0;buffer.clear();
       q.dive=true;q.diveLeft=.245;q.v=0;q.vx*=.36;
     }
-    if(name==='attack')attack(strong,aim);
+    if(name==='attack'){
+      const up=pressed.has('up')||networkControls.stick.raised;
+      buffer.press(Math.max(q.cast,q.recover),()=>attack(strong,aim,up));
+    }
   }
   // A deterministic in-game link, completely independent of the host network.
   function meter(){
@@ -213,10 +229,13 @@ const valley=(()=>{
   }
   function land(b){
     const a=state,q=a.hero;
-    if(q.v< -160)bladeFx.emit('land',X(q.x),Y(b.h),q.face,.42);
+    if(q.v< -160)bladeFx.emit(q.dive?'slam':'land',X(q.x),Y(b.h),q.face,.42);
     const vx=q.vx;
     const missed=q.dive;q.deckX=b.x;
-    place(q.x,b.h,b.id);q.vx=vx;if(missed)q.recover=.23;
+    // Landing preserves the remaining active and recovery frames.
+    const cast=q.cast;
+    place(q.x,b.h,b.id);q.vx=vx;
+    if(missed)q.recover=.10;else q.cast=cast;
     if(b.id==='diagnostic'&&a.stage==='dns'){
       stage('meter');q.vx=0;
       a.test={step:-1,values:[null,null,null,null],load:0,progress:0};
@@ -257,7 +276,7 @@ const valley=(()=>{
         const t=q.diveLeft;q.diveLeft-=dt;
         if(q.diveLeft>.19)return;
         if(t>.19){q.v=-870;bladeFx.emit('slash',X(q.x),Y(q.h+30),q.face,1);}
-        if(q.diveLeft<=0){q.dive=false;q.recover=.23;}
+        if(q.diveLeft<=0){q.dive=false;q.recover=.10;}
       }
       q.v-=1850*dt;q.h+=q.v*dt;
       const ceiling=(ground()-Math.min(layout.shell-3,68*scale()))/scale();
@@ -297,6 +316,7 @@ const valley=(()=>{
     const a=state;
     if(a.inv>0||!isBattle())return;
     a.inv=1.46;a.shake=.15;a.life--;
+    bladeFx.emit('hurt',X(a.hero.x),Y(a.hero.h+30),-a.hero.face);
     scatter(a.hero.x,a.hero.h+30,'red',20);
     sound(290,65,.2,'sawtooth');
     if(!a.life){stage('defeat');a.hazards=[];a.wave=[];bladeFx.clear();}
@@ -305,6 +325,8 @@ const valley=(()=>{
     const a=state,d=a.dino;
     if(!isBattle()||d.hurt>0)return;
     d.hurt=.24;a.stagger=Math.min(48,a.stagger+n);
+    if(n===2)bladeFx.emit('hit',X(d.x),Y(d.h+41),a.hero.face,a.hero.upper?-Math.PI/2:0);
+    if(n>=2)a.impactPause=n===4?4:3;
     a.shake=.07;
     scatter(d.x,d.h+40,'gold',20);sound(650,1020,.11);
     if(a.stagger>=48){
@@ -429,7 +451,8 @@ const valley=(()=>{
     const dx=Math.abs(d.x-q.x),top=d.h+88;
     if(q.dive&&q.v<0&&dx<37&&q.h<=top+6&&q.h>=top-20){
       bounce(top+3);stagger(4);
-    }else if(bladeActive()&&!a.swingHit&&(d.x-q.x)*q.facing>=-9&&dx<113&&q.h<top+6&&q.h+53>d.h){
+    }else if(bladeActive()&&!a.swingHit&&(q.upper?dx<57&&q.h<top&&q.h+112>d.h:
+        (d.x-q.x)*q.facing>=-9&&dx<113&&q.h<top+6&&q.h+53>d.h)){
       a.swingHit=true;stagger(2);
     }
     if(!isBattle())return;
@@ -506,9 +529,15 @@ const valley=(()=>{
   }
   function step(){
     const a=state,q=a.hero;
+    if(a.impactPause>0){a.impactPause--;return}
     a.t+=dt;a.age+=dt;gameTime+=dt;
     a.shake=Math.max(0,a.shake-dt);a.inv=Math.max(0,a.inv-dt);
     q.cast=Math.max(0,q.cast-dt);q.recover=Math.max(0,q.recover-dt);player.cast=q.cast;
+    buffer.tick(dt,()=>!q.dive&&Math.max(q.cast,q.recover)<=1e-6);
+    if(jumpBuffer>0){
+      if(q.on!==null&&q.recover<=0)jump();
+      else jumpBuffer--;
+    }
     networkControls.charge();bladeFx.step();music();
     if(a.stage==='meter'){meter();move();}
     else if(a.stage==='reconnect'){
@@ -537,5 +566,5 @@ const valley=(()=>{
   }
   return {get active(){return Boolean(state)},get data(){return state},get owned(){return owned},
     get sound(){return soundOn},toggleSound(){soundOn=!soundOn;},start,step,leave,act,info,
-    sync,perks,floors,X,Y,ground,scale,ux,clouds,cacti,bridge,cloudEnabled,lockAt,isNight,isBattle,touchMode};
+    sync,clearBuffer,perks,floors,X,Y,ground,scale,ux,clouds,cacti,bridge,cloudEnabled,lockAt,isNight,isBattle,touchMode};
 })();

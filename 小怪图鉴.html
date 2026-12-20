@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>200 OK · 小怪图鉴</title><link rel="icon" href="data:,">
 <style>body{margin:0;background:#f4f6fa}canvas{display:block;outline:none;touch-action:none;user-select:none;-webkit-touch-callout:none}canvas{width:min(100vw,160vh);margin:auto}body{display:grid;min-height:100dvh;align-items:center;background:#e9ecf2}</style>
-</head><body><canvas width="2880" height="1800" aria-label="卡顿杂点小虫与尖刺广告小弹窗的动作图鉴"></canvas>
+</head><body><canvas width="2880" height="1800" aria-label="序章与热榜小怪动作图鉴"></canvas>
 <script>
 'use strict';
 
@@ -175,15 +175,9 @@ function keyboardNote(text,x,y,w,accent='#536984'){
 // One set of v13 glyphs for the new tab, workbench, tutorial and arenas.
 // Bright pages need dark lettering. Dark pages keep the native luminous ink.
 const cursorGlyphs=(()=>{
-  // Keep the hood legible on the pale article panels and retain the
-  // luminous palette on dark video. Colours are from the shared v13 rig.
-  const paper=new Map(Object.entries({
-    '#adc6c5':'#174766','#729fa2':'#0f2544','#c5ded4':'#1284a0','#8cb0ae':'#134363',
-    '#ab98a9':'#15263e','#b8cbcb':'#095775','#8fa8ad':'#122e53','#a4ead8':'#00a391',
-    '#c1d4d1':'#123851','#82999d':'#0c243e','#fffbee':'#bd3b22'
-  }));
+  const paper=new Map();
   function font(ctx,size){
-    ctx.font='bold '+(size*1.15)+'px '+mono;
+    ctx.font='bold '+(size*1.07)+'px '+mono;
     ctx.textAlign='center';ctx.textBaseline='middle';
   }
   function paint(ctx,mark,x,y,color,night){
@@ -747,6 +741,234 @@ const pests=(()=>{
 </script>
 <script>
 'use strict';
+// The same type, baselines and gestures are used on the cards and in the field guide.
+const headlineMarks=(()=>{
+  const carmine='#cb263b', ink='#232934', ash='#64717b', serif='Georgia, "Times New Roman", serif';
+  const symbols={shout:'!~)=!',echo:'"=,:"',spin:'-\\|/o',army:'@+@~@',slash:'/?!//',pop:'[x]+x'};
+  function mark(text,x,y,px,color=ink,angle=0,weight=600,font=mono){
+    c.save();c.translate(x,y);c.rotate(angle);
+    c.fillStyle=color;c.font=weight+' '+px+'px '+font;
+    c.fillText(text,0,0);c.restore();
+  }
+  function walk(t){
+    for(const side of [-1,1]){
+      const reach=side*Math.cos(t),rise=Math.max(0,side*Math.sin(t));
+      const x=side*4+reach*4;
+      mark(side<0?'/':'\\',x*.65,-7-rise*1.5,12,side<0?ash:ink,reach*.28);
+      mark('_',x+1,-6-3*rise,10,side<0?ash:ink,reach*.16);
+    }
+  }
+  function pulse(t,start,duration){
+    return t<=start||t>=start+duration?0:Math.sin(Math.PI*(t-start)/duration);
+  }
+  function shout(t,stride,red,hurt){
+    const call=pulse(t,.50,.67)*(1-hurt);
+    walk(stride);
+    c.translate(0,-12-1.3*Math.abs(Math.sin(stride))-call);
+    c.rotate(.10+.055*Math.cos(stride)-hurt*.37-call*.13);
+    mark('-=',-12,-10,10,ash,.15);
+    mark('...',-20,-11,8,ash,.08);
+    mark('<',-8,-6,10);
+    mark('!',0,-18,48,red,0,900,serif);
+    mark('~',-1,-10,17,ink,0,900);
+    mark('>',6,-9,11);
+    c.translate(10,-9-call*7);c.rotate(.26-.52*call);
+    mark('=',0,0,9);
+    mark('<',5,0,17,ink,0,500);
+    mark('|',10,0,16,red,0,800);
+    mark('/',1,5,8);
+    if(call>.04){
+      c.globalAlpha*=call;
+      mark(')',14,0,10,red);mark(')',17+call*2,0,15,red);
+      mark('!',21+call*5,-6,15,red,.12);
+    }
+  }
+  // The second quote copies the first one a quarter beat late.
+  function echo(t,stride,red){
+    for(let i=0;i<2;i++){
+      const delay=i*.27,reply=pulse(t,.35+delay,.42)+pulse(t,1.6+delay,.42);
+      c.save();
+      c.translate((i? -1:1)*(8.5+2*reply),-8*reply);
+      c.scale(.72,.8);
+      walk(stride-delay*10);
+      c.translate(0,-11-Math.abs(Math.sin(stride-delay*10)));
+      c.rotate(.08-.20*reply);
+      mark(',',0,-9,55,i?ink:red,Math.PI,900,serif);
+      mark('=',0,-7,14,i?red:ink);
+      mark(i?'<':'>',i?-8:8,-4,10,ash);
+      if(reply>.05){
+        c.globalAlpha*=reply;
+        mark('"',2,-36-reply*4,14,i?ink:red,.18);
+      }
+      c.restore();
+    }
+  }
+  function spin(t,stride,red){
+    // Briefly stall part-way through the rotation, then catch up.
+    const progress=t<1.1?t:t<1.58?1.1:t<1.9?1.1+(t-1.58)*2.5:t;
+    const phase=Math.floor(progress*14)*Math.PI/6;
+    for(let i=0;i<4;i++){
+      const u=i/3,dy=Math.sin(progress*9+i);
+      mark(i?'o':'.',-27+7.5*i,-6-u*2+dy*2,9+1.5*i,i===2?red:ash);
+    }
+    c.translate(9,-19+2*Math.sin(progress*9));
+    for(let i=0;i<10;i++){
+      const a=phase-i*Math.PI/6;
+      c.save();c.globalAlpha*=1-i*.084;
+      mark('-',12*Math.cos(a),12*Math.sin(a),11,i<4?red:ink,a,900);
+      c.restore();
+    }
+    mark(t>=1.1&&t<1.58?'!':'%',0,0,13,ink);
+  }
+  function army(t,stride,red,hurt,face){
+    for(let i=2;i>=0;i--){
+      const wave=pulse(t,.32+i*.22,.72);
+      c.save();c.translate(-i*(9+5*wave),-3*wave);
+      c.scale(1-i*.19,1-i*.19);c.globalAlpha*=1-i*.34;
+      walk(stride-i*.77);
+      c.translate(4,-24-1.5*Math.abs(Math.sin(stride-i*.77)));
+      c.scale(face,1); // Always keep the @ readable when changing direction.
+      mark('@',0,0,31,i?ink:red,face*.13,800);
+      if(!i)mark(face>0?'>':'<',face*15,4,11,ink);
+      c.restore();
+    }
+  }
+  function slash(t,stride,red,hurt,face){
+    const wind=pulse(t,.20,.78);
+    const swing=pulse(t,.98,.35);
+    walk(stride);
+    c.translate(-3*wind+5*swing,-14-Math.abs(Math.sin(stride)));
+    mark('>',-6,-4,13,ink,-.24);
+    mark('#',-1,-11,16,ink,.1);
+    mark('=',9,-14,10,ash,-.17);
+    c.save();c.scale(face,1);mark('?',-4*face,-25,21,ink,.22*face,900,serif);c.restore();
+    c.translate(6,-7);
+    for(let i=2;i>=0;i--){
+      if(i&&!swing)continue;
+      c.save();c.rotate(-.24*wind+.94*swing-i*.15);
+      c.globalAlpha*=i?.22/i:1;
+      mark('/',0,-5,49,red,0,900);
+      c.restore();
+    }
+  }
+  function pop(t,stride,red){
+    const dodge=pulse(t,.84,.83);
+    const appear=1-pulse(t,1.94,.38)*.78;
+    c.translate(-6*dodge,-22+Math.sin(stride*.42)*3-10*dodge);
+    c.rotate(-.13*dodge);
+    c.scale(appear,appear);
+    mark('[',-14,0,27,ink,0,400);mark(']',14,0,27,ink,0,400);
+    mark('x',0,-2,30,red,Math.PI*dodge,800);
+    mark('_',-6,11,11,ash,.46);mark('_',5,10,11,ash,-.48);
+    if(t>.36&&t<1.92){
+      c.globalAlpha*=pulse(t,.36,1.56);
+      const x=23-14*pulse(t,.36,1.4)+6*dodge;
+      mark('^',x,11+11*dodge,14,ink,-.62);
+      mark('\\',x+3,15+11*dodge,12,ink);
+    }
+  }
+  const poses={shout,echo,spin,army,slash,pop};
+  function draw(id,x,y,time,face=1,scale=1,hurt=0,flash=false){
+    c.save();c.translate(x,y);c.scale(face*scale,scale*(1-.2*hurt));
+    c.textBaseline='middle';c.textAlign='center';
+    poses[id](time%2.65,time*11,flash?'#f78a82':carmine,hurt,face);
+    c.restore();
+  }
+  return {draw,symbols};
+})();
+
+</script>
+<script>
+'use strict';
+// Preview the same glyph animations used by the short Hot Rank encounter.
+const markSheet=(()=>{
+ const red='#c6293c',ink='#202631',muted='#626975',rule='#d9d8d4';
+ const cast=[
+   ['shout','标题党','喇叭一举，句号也得变成感叹号。'],
+   ['echo','复读仔','前一个刚开口，后一个就跟着说。'],
+   ['spin','加载虫','转到一半卡住，攒足力气再往前滚。'],
+   ['army','小水军','一个账号发言，两个分身跟帖。'],
+   ['slash','杠精','后仰蓄力，抡起斜杠横扫整行。'],
+   ['pop','弹窗怪','指针刚要点中，关闭键又溜走了。']
+ ];
+ const times=cast.map(()=>-10);
+ let time=0,previous=0,paused=false,hover=-1;
+ // Pick a legible frame for each character in the printable guide.
+ const poses=[.84,.65,1.32,.88,1.135,1.26];
+ function draw(t,print=false){
+   if(!print){
+     if(!paused)time+=Math.min(.1,t-previous);
+     previous=t;
+   }
+   c.setTransform(2,0,0,2,0,0);
+   box(0,0,1440,900,0,'#fbfaf7');
+   label('200',58,63,29,ink,'left',900,mono);
+   label('OK',119,63,29,red,'left',900,mono);
+   label(' /  热榜小怪图鉴',178,62,26,ink,'left',710);
+   if(print){
+     label('!   "   %   @   /   [x]',1380,62,24,red,'right',750,mono);
+   }else{
+     label('序章图鉴',984,61,19,hover===6?red:muted,'center',600);
+     label(paused?'▶  继续':'Ⅱ  暂停',1136,61,19,hover===7?red:muted,'center',600);
+     box(1224,34,156,54,5,hover===8?red:ink);
+     label('进入热榜  ↗',1302,61,19,WHITE,'center',650);
+   }
+   line(60,111,1380,111,ink,2);
+   line(60,461,1380,461,rule,1.5);
+   for(const x of [500,940])line(x,135,x,785,rule,1.5);
+   cast.forEach(([id,name,copy],i)=>{
+     const dx=60+i%3*440,dy=111+350*Math.floor(i/3);
+     const hit=print?Infinity:time-times[i];
+     const phase=print?poses[i]:time+i*.43;
+     const turn=Math.cos(phase*1.18)>=0?1:-1;
+     const x=dx+220+(!print&&i<4?Math.sin(phase*1.18)*54:0);
+     const y=dy+217;
+     label('0'+(i+1),dx+29,dy+40,17,red,'left',700,mono);
+     line(dx+75,y+1,dx+365,y+1,'#d8d7d3',1.5);
+     if(hit<.10||hit>.62){
+       c.save();
+       if(hit<.9)c.globalAlpha=clamp((hit-.62)/.28,0,1);
+       headlineMarks.draw(id,x,y,phase,i<4?turn:1,3.55,hit<.10?hit*10:0,hit<.10);
+       c.restore();
+     }
+     if(hit>.08&&hit<.8){
+       const u=(hit-.08)/.72;
+       const glyphs=headlineMarks.symbols[id];
+       c.save();c.globalAlpha=1-u**5;
+       for(let k=0;k<24;k++){
+         const theta=k*2.4,r=(k%7*8+78)*(1-Math.pow(1-u,4))*(1-clamp((u-.55)/.45,0,1)**2);
+         label(glyphs[k%glyphs.length],x+r*Math.cos(theta),y-74+r*.66*Math.sin(theta)+22*Math.sin(u*Math.PI),
+           17+k%4*3,k%2?red:ink,'center',800,mono);
+       }
+       c.restore();
+     }
+     label(name,dx+220,dy+262,27,!print&&hover===i?red:ink,'center',750);
+     label(copy,dx+220,dy+305,18,muted,'center',450,sans,395);
+   });
+   line(60,811,1380,811,ink,2);
+   label(print?'浏览器里的 ASCII 动作冒险':'点击小怪，看它散成标点。',60,851,18,muted,'left',520);
+   label('ASCII   /   06',1380,851,17,ink,'right',650,mono);
+ }
+ function select(e){
+   const x=e.offsetX*1440/canvas.clientWidth,y=e.offsetY*900/canvas.clientHeight;
+   if(y>=111&&y<811&&x>=60&&x<1380)return Math.floor((x-60)/440)+3*Math.floor((y-111)/350);
+   if(y>=27&&y<=95&&x>908&&x<1380)return x<1060?6:x<1224?7:8;
+   return -1;
+ }
+ function point(e){hover=select(e);browserPointer.set(canvas,hover<0?'arrow':'link')}
+ function click(e){
+   const i=select(e);
+   if(i===8)location.href='prologue.html#hotrank';
+   else if(i===7)paused=!paused;
+   else if(i===6)location.hash='tutorial';
+   else if(i>=0){paused=false;times[i]=time}
+ }
+ return {draw,point,click};
+})();
+
+</script>
+<script>
+'use strict';
 const pixel=2;
 const soft='#abb2c7',base='#11141e',faint='#303544';
 const previewPlayer=(()=>{
@@ -867,6 +1089,11 @@ const poses = {
     {base:18,lean:-2,sway:.6,compression:.95,spread:4,lift:2,steps:[[[3,18],[4,22]],[[-3,20],[-5,21]]]}
   ],
   apex: [{base:17,lean:1.8,sway:.6,spread:4,lift:1,steps:[[[4,17],[3,21]],[[-4,19],[-7,18]]]}],
+  windup: [
+    {base:19,lean:-1,sway:.4,compression:.96,spread:2,lift:.6,steps:[[[2,21],[4,24]],[[-3,21],[-5,24]]]},
+    {base:19.8,lean:-3,sway:1.4,compression:.92,spread:3,lift:1.2,steps:[[[3,21],[5,24]],[[-4,21],[-6,24]]]},
+    {base:20.5,lean:-4.8,sway:2.2,compression:.87,spread:5,lift:2.7,steps:[[[4,21],[6,24]],[[-5,21],[-8,24]]]}
+  ],
   brace:[{base:20.9,lean:4.4,sway:1,compression:.78,spread:4,lift:2,steps:[[[4,21],[3,24]],[[-4,22],[-6,24]]]}],
   flinch:[{base:19,lean:-5,sway:1,compression:.9,spread:2,lift:2,steps:[[[4,20],[6,23]],[[-2,21],[-4,23]]]}]
 };
@@ -1010,20 +1237,28 @@ const colors = { crown:"#f1e8d7", crownLight:"#f5dfbf", crownFace:"#ddc3a4", hai
 const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc',hoodLining:'#c49787',
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
+function sample(name,index,action){
+ const pose=poses[name][index];
+ if(!shapes[name][index])shapes[name][index]=makeGlyphFrame(pose);
+ return {name,index,pose,action};
+}
 function select(p){
- if(p.stun>0&&!p.attackPose)return {name:'flinch',index:0,pose:poses.flinch[0]};
+ if(p.stun>0&&!p.attackPose)return sample('flinch',0);
+ if(p.winding>0&&p.ground>=0&&!p.attackPose){
+  const index=Math.min(2,Math.floor(3*p.winding));
+  return sample('windup',index);
+ }
  if(p.attackPose&&poses[p.attackPose]){
   const air=p.ground<0;
   const key=(air&&({slash1:'slashAir',slash2:'slashAir2',slashUp:'vault',castWave:'airCast'})[p.attackPose])||p.attackPose;
-  const frames=poses[key];
   const prog=clamp(p.attackProgress??.5,0,.999);
   const index=key==='slashDown'?Math.min(3,Math.floor(prog*4)):
     prog<.1?0:prog<.17?1:prog<.33?2:prog<.46?3:prog<.59?4:prog<.72?5:prog<.86?6:7;
-  return {name:p.attackPose,key,index,pose:frames[index]};
+  return sample(key,index,p.attackPose);
  }
  const name=p.dash?'dash':p.ground<0?(Math.abs(p.vy)<(p.apexSpeed||95)?'apex':p.vy<0?'jump':'fall'):p.land>=5?'brace':p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
- return {name,index,pose:poses[name][index]};
+ return sample(name,index);
 }
 function attach(p,pose){
  return {x:p.x+p.face*pose.lean*1.12,y:p.y+(pose.base-24.45-3.35)*4.05}
@@ -1081,26 +1316,26 @@ function step(p){
  }
 }
 function render(g,p,f,ghost=false,zoom=1){
- const {name,key=name,index,pose}=select(p);
+ const {name,index,pose}=select(p);
  const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
  const dir=p.face,ink=p.id===1?colors:warmPalette;
  const a=g.globalAlpha,t=Math.floor(clock*1000/(60*86));
  const squish=p.land?3*Math.sin(p.land*Math.PI/8):0;
  const bob=(name==='run'&&index===2?-1.6:0)+squish;
  const lean=p.recoil?-p.recoil*.34:p.stun?-3:0;
- const rows=shapes[key][index]??=makeGlyphFrame(pose);
+ const rows=shapes[name][index];
  const shine=p.flash>1;
  g.save();g.translate(x,y);g.scale(zoom,zoom);
  font(g,5.55);
  const draw=(col,row,shade,edge,id)=>{
-  const n=Math.abs((Math.round(id)*59)^((edge?t:0)*131))%51;
+  const n=Math.abs((Math.round(id)*59)^(t*131))%51;
   const foot=shade==='near'||shade==='far';
   const fade=name==='idle'&&edge&&!foot&&shade!=='rim';
   if(fade&&n<6)return;
   g.globalAlpha=a*(fade&&n<20?.51:1);
   const face=shade.startsWith('crown')||shade==='hair';
-  const mark=foot?'ikW/M'[Math.abs(Math.round(id))%5]:fade&&n<20?'.':edge?'+=/i'[n%4]:
-   face?'=#@'[n%3]:'W+#@m#0Mv'[n%9];
+  const mark=foot?'i;lj+'[Math.abs(id)%5]:fade&&n<20?'.':edge?';:+i'[n%4]:
+   face?'=#@'[n%3]:'=+#@m#0vx'[n%9];
   label(g,mark,col,row,shine?'#fffbee':ink[shade])
  };
  const nodes=p.cloth;
@@ -1129,28 +1364,9 @@ function render(g,p,f,ghost=false,zoom=1){
  }
  for(const cell of rows){
   const {x:cx,y:cy,shade,edge}=cell;
-  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-3)continue;
+  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-1)continue;
   const upper=clamp((24-cy)/11,0,1);
   draw((cx*2.84+lean*upper)*dir,(cy-24.45)*4.04+bob*upper,shade,edge,cx*13+cy*3);
- }
- // The dark visor and two small bracket eyes stay fixed to the hood.
- if(!ghost){
-  const hx=((1.7+9/13*pose.lean+(pose.quarterView?.25:1))*2.84+lean)*dir;
-  const hy=(pose.base-9*(pose.compression||1)-3.25-24.45)*4.04+bob;
-  g.globalAlpha=a;
-  g.fillStyle=p.id===1?'#09283e':'#451f29';
-  g.beginPath();g.ellipse(hx,hy,pose.quarterView?11.6:10.3,8.9,-.1*dir,0,Math.PI*2);g.fill();
-  const eyes=p.id===1?'#8effff':'#ffc48c';
-  g.font='bold 8px Menlo,Consolas,monospace';
-  const blink=name==='idle'&&frame%210>201;
-  for(const side of [-1,1]){
-   g.fillStyle=shine?'#fff':eyes;
-   const ex=hx+dir*(side*(pose.quarterView?4.8:4.2)+(pose.quarterView?.3:1.1));
-   g.fillText(blink?'–':p.stun?'×':'[]',ex,hy+.6);
-  }
-  g.fillStyle=p.id===1?'#ffad36':'#fff0c6';
-  g.font='bold 9px Menlo,Consolas,monospace';
-  g.fillText('+',hx-3*dir,hy+13);
  }
  g.restore()
 }
@@ -1173,7 +1389,7 @@ function sheet(t){
  label('200',62,58,28,WHITE,'left',900,mono);
  label('OK',121,58,28,'#82e5c4','left',900,mono);
  label(' /  小怪图鉴',172,58,21,'#c9cddd','left',650);
- label('新标签页   /   输入框劫持',1145,58,17,soft,'right',500);
+ label('热榜小怪图鉴  →',1145,58,18,'#9bf4db','right',650);
  box(1180,34,195,48,7,'#222837','#41475b');
  label(inspect?'−  恢复缩小版':'+  放大查看细节',1277,58,16,'#9bf4db','center',600);
  line(62,102,1378,102,faint);
@@ -1229,12 +1445,16 @@ function sheet(t){
  previewPlayer(t);
  label('- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -',854,806,15,'#575374','center',400,mono)
 }
+const onMarks=()=>location.hash!=='#tutorial';
 let first=null;
-function animate(now){if(first===null)first=now;sheet((now-first)/1000);requestAnimationFrame(animate)}
+function animate(now){if(first===null)first=now;(onMarks()?markSheet.draw:sheet)((now-first)/1000);requestAnimationFrame(animate)}
 canvas.onclick=e=>{
+ if(onMarks())return markSheet.click(e);
+ const x=1440*e.offsetX/canvas.clientWidth,y=900*e.offsetY/canvas.clientHeight;
+ if(x>960&&x<1164&&y>25&&y<92){location.hash='marks';return}
  if(e.offsetY/canvas.clientHeight<=.71){inspect=!inspect;return}
  if(e.offsetY/canvas.clientHeight>.71)location.href='序章·输入框劫持.html#swarm'};
-canvas.onpointermove=e=>browserPointer.set(canvas,'link');
+canvas.onpointermove=e=>onMarks()?markSheet.point(e):browserPointer.set(canvas,'link');
 requestAnimationFrame(animate);
 
 </script>

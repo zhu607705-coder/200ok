@@ -16,7 +16,15 @@ function mountEchoWorkspace(g, commands) {
   $('.db-work header strong').textContent='';
   side.scrollTop=0;
   const root=port.parentElement;
-  const inline=root.classList.contains('from-workbench');
+  const standalone=root.classList.contains('from-file');
+  const inline=standalone||root.classList.contains('from-workbench');
+  const back=document.createElement('button');
+  if(standalone){
+    back.type='button';back.innerHTML=ico('back',18);
+    back.setAttribute('aria-label','返回工作页');back.title='返回工作页';
+    back.dataset.action='desk-back';
+    $('.db-work header').prepend(back);
+  }
   const toolbar=root.querySelector('.toolbar').cloneNode(true);
   toolbar.classList.add('ec-chrome');
   toolbar.querySelector('.address span').textContent='doubao.com/work';
@@ -79,14 +87,50 @@ function mountEchoWorkspace(g, commands) {
       links.push({id,el,kind,x:rect.x-base.x,y:rect.y-base.y,w:rect.width,h:rect.height,broken:false,linked:false,hidden:false});
     });
   }
+  // The composer doubles as a platform. During combat, only a deliberate
+  // edit action can give it focus; a parked draft never arms the send button.
+  const menu=$('.db-menu');
+  const edit=document.createElement('button');
+  edit.type='button';edit.className='ec-write';edit.hidden=true;
+  input.after(edit);
+  const oldTab=input.getAttribute('tabindex'),oldReadOnly=input.readOnly;
+  let writing=false,composing=false,mode='',dismissedPointer=null;
+  const tools=[...page.querySelectorAll('.db-tools button:not(.db-send)')];
+  const inertBefore=tools.map(el=>el.inert);
+  const inFight=()=>commands.state.route!==-1;
+  const editing=()=>writing||document.activeElement===input||!menu.hidden;
+  function syncEditor(){
+    const next=!inFight()?'home':writing?'writing':'locked';
+    if(next===mode)return;
+    mode=next;
+    input.readOnly=mode==='locked';
+    tools.forEach((el,i)=>el.inert=input.readOnly||inertBefore[i]);
+    input.tabIndex=input.readOnly?-1:0;
+    input.placeholder=input.readOnly?'战斗中 · 输入已锁定':'发消息或使用 / 选择技能';
+    edit.hidden=mode==='home'||commands.state.won;
+    edit.textContent=writing?'收起':navigator.maxTouchPoints?'追问':'追问 E';
+    edit.setAttribute('aria-pressed',String(writing));
+    page.dataset.composer=mode;
+    if(input.readOnly&&document.activeElement===input)input.blur();
+    syncSend();
+  }
+  function focusEditor(){
+    if(commands.state.won||commands.state.charging||g.phase==='lost')return;
+    g.release();menu.hidden=true;writing=inFight();syncEditor();
+    input.focus({preventScroll:true});
+  }
+  function resume(){
+    writing=false;composing=false;menu.hidden=true;
+    g.release();input.blur();syncEditor();canvas.focus({preventScroll:true});
+  }
   const submit=()=>{
+    if(composing||commands.state.charging||commands.state.won||inFight()&&!writing)return;
     const text=input.value.trim();
     if(!text)return;
-    input.value='';input.blur();canvas.focus({preventScroll:true});
-    commands.ask(text);
+    input.value='';commands.ask(text);resume();syncSend();
   };
-  const menu=$('.db-menu');
-  const editing=()=>document.activeElement===input||!menu.hidden;
+  bind(input,'compositionstart',()=>{composing=true});
+  bind(input,'compositionend',()=>{composing=false});
   const workTool='.db-tools [data-tool],.db-menu';
   const openTool=target=>{
     const b=target.closest('.db-tools [data-tool]');
@@ -100,14 +144,26 @@ function mountEchoWorkspace(g, commands) {
   bind(port,'keydown',ev=>{
     if(ev.target!==input)return;
     ev.stopPropagation();
-    if(ev.isComposing||ev.keyCode===229)return;
-    if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();submit()}
-    if(ev.key==='Escape'){ev.preventDefault();input.blur();canvas.focus({preventScroll:true})}
+    if(composing||ev.isComposing||ev.keyCode===229)return;
+    if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();if(!ev.repeat)submit()}
+    if(ev.key==='Escape'){ev.preventDefault();resume()}
   });
   bind(port,'submit',ev=>{ev.stopPropagation();ev.preventDefault();submit()});
-  bind(input,'focus',()=>g.release());
+  bind(input,'focus',()=>{g.release();if(input.readOnly)resume()});
   bind(input,'blur',()=>g.release());
   bind(port,'click',ev=>{
+    if(dismissedPointer!==null&&ev.detail&&(!ev.pointerId||ev.pointerId===dismissedPointer)){
+      dismissedPointer=null;ev.preventDefault();ev.stopImmediatePropagation();return;
+    }
+    const button=ev.target.closest('button');
+    if(button===edit||button===send||ev.target.closest('.ec-stop-label')){
+      ev.preventDefault();ev.stopImmediatePropagation();
+      if(composing||commands.state.won)return;
+      if(commands.state.charging){if(button!==edit)g.act('use');return}
+      if(button===edit){if(writing)resume();else focusEditor()}
+      else if(button===send){if(input.value.trim())submit();else if(!inFight())focusEditor()}
+      return;
+    }
     if(ev.target.closest(workTool)){
       openTool(ev.target);
       if(ev.target.closest('.db-menu button')&&menu.dataset.echoTool==='skill'){
@@ -125,19 +181,17 @@ function mountEchoWorkspace(g, commands) {
     if(!b)return;
     if(b.dataset.followup!==undefined){
       const i=Number(b.dataset.followup);
-      enableAudio();input.blur();commands.ask(commands.prompts[i].text,i);
-      canvas.focus({preventScroll:true});
+      enableAudio();commands.ask(commands.prompts[i].text,i);resume();
     }else if(b.dataset.ask!==undefined){
       const [,route,text]=choices[skills.indexOf(b)];
-      enableAudio();input.value='';input.blur();commands.ask(text,route);
-      canvas.focus({preventScroll:true});
+      enableAudio();commands.ask(text,route);resume();
     }else if(b.dataset.action==='sidebar'){
       if(links.some(l=>l.linked))return;
       if(page.classList.contains('ec-folded'))expand();
       else{page.classList.add('ec-folded');for(const l of links)l.hidden=true}
     }else if(b.dataset.action==='attach'){
-      input.focus({preventScroll:true});
-    }else if(b===send&&input.value.trim())submit();
+      if(!inFight())focusEditor();
+    }
     else if(b.hasAttribute('data-watch'))commands.next();
   });
   function bindPointer(pointer,navigate){
@@ -153,15 +207,33 @@ function mountEchoWorkspace(g, commands) {
     bind(port,'click',ev=>{
       const btn=ev.target.closest('.db-work header [data-action]');
       if(!btn)return;
+      if(btn.dataset.action==='desk-back')navigate('back');
       if(btn.dataset.action==='new')navigate('reload');
       if(['config','more'].includes(btn.dataset.action))navigate('more');
     });
 
     for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','contextmenu']){
       bind(port,type,ev=>{
-        if(port.classList.contains('ec-portrait')&&ev.target.closest('.db-send')&&commands.state.charging&&!input.value.trim()){
-          if(type==='pointerdown'){ev.preventDefault();g.act('use')}
-          return
+        if(type==='pointerdown'&&dismissedPointer===ev.pointerId)dismissedPointer=null;
+        const control=ev.target.closest('.ec-write,.db-send,.ec-stop-label');
+        if(control){
+          if(type==='pointerdown')ev.preventDefault();
+          return;
+        }
+        if(writing&&!ev.target.closest('.db-compose,.db-menu')){
+          if(type==='pointerdown'){
+            ev.preventDefault();ev.stopImmediatePropagation();dismissedPointer=ev.pointerId;
+            if(!composing)resume()
+          }
+          return;
+        }
+        if(inFight()&&!writing&&ev.target.closest('.db-compose')){
+          // Keep aiming and swinging through the text surface. Never pass a
+          // missed shot to the game world's invisible ask/stop hit boxes.
+          if(ev.target===input||!ev.target.closest('button')){
+            pointer(ev,true);
+          }else if(type==='pointerdown')ev.preventDefault();
+          return;
         }
         if(ev.target.closest(workTool)||ev.target.closest('[data-action=attach]'))return;
         if(ev.target===input||ev.target.closest('[data-ask],[data-followup],[data-watch],.db-work header')||ev.target.closest('.db-send')&&input.value.trim())return;
@@ -172,10 +244,12 @@ function mountEchoWorkspace(g, commands) {
   let lastTransform='',lastMode='',lastButton='';
   const cells=[];
   function syncSend(){
-    const kind=input.value.trim()?'send':commands.state.charging?'stop':'ask';
+    const kind=commands.state.charging?'stop':inFight()&&!writing?'locked':input.value.trim()?'send':'ask';
+    edit.hidden=!inFight()||commands.state.charging||commands.state.won;
     if(lastButton===kind)return;
     lastButton=kind;
     send.dataset.kind=kind;
+    send.disabled=kind==='locked';
     send.setAttribute('aria-label',kind==='stop'?'停止生成':'发送问题');
     send.innerHTML=kind==='stop'?'<i></i>':kind==='send'?ico('send',19):ico('voice',20);
   }
@@ -188,6 +262,7 @@ function mountEchoWorkspace(g, commands) {
       $('.ec-finish').hidden=!won;
       page.classList.toggle('echo-cleared',won);
     }
+    syncEditor();
     const home=route===-1;
     page.classList.toggle('ec-home',home);
     set($('.db-work header strong'),home?'':'第二次点击');
@@ -196,9 +271,9 @@ function mountEchoWorkspace(g, commands) {
     set($('.ec-answer'),answer);
     $('.ec-answer').style.width=width+'px';
     $('.ec-answer').classList.toggle('ec-streaming',state.printing);
-    set($('.ec-caption'),editing()?'输入中，战斗已暂停':state.caption);
+    set($('.ec-caption'),writing?'战斗已暂停 · 按 Esc 或点收起保留草稿':editing()?'输入中，战斗已暂停':state.caption);
     $('.ec-caption').classList.toggle('ec-warn',charging&&!editing());
-    $('.ec-stop-label').hidden=!charging||!!input.value.trim();
+    $('.ec-stop-label').hidden=!charging;
     set($('.ec-stop-label'),'停止生成  '+remaining.toFixed(1)+'s');
     syncSend();
     for(const link of links){
@@ -234,7 +309,12 @@ function mountEchoWorkspace(g, commands) {
     token.abort();input.blur();menu.hidden=true;delete menu.dataset.echoTool;menu.style.removeProperty('--tool-left');
     canvas.classList.remove('echo-ink');
     page.classList.remove('echo-cleared','ec-home','ec-folded');
-    toolbar.remove();skills.forEach(b=>delete b.dataset.ask);
+    edit.remove();delete page.dataset.composer;
+    tools.forEach((el,i)=>el.inert=inertBefore[i]);
+    input.readOnly=oldReadOnly;
+    if(oldTab===null)input.removeAttribute('tabindex');else input.setAttribute('tabindex',oldTab);
+    send.disabled=false;
+    back.remove();toolbar.remove();skills.forEach(b=>delete b.dataset.ask);
     input.value=saved.value;input.placeholder=saved.placeholder;input.setSelectionRange(...saved.selection);
     input.scrollTop=saved.scrollTop;
     send.innerHTML=saved.send;send.setAttribute('aria-label',saved.name);delete send.dataset.kind;
@@ -244,5 +324,5 @@ function mountEchoWorkspace(g, commands) {
     }
     extra.forEach(el=>el.remove());board.remove();restore();
   }
-  return {inline,links,port,expand,get home(){return commands.state.route<0},editing,bind:bindPointer,render,place,destroy,focus(){input.focus({preventScroll:true})}};
+  return {inline,standalone,links,port,expand,get home(){return commands.state.route<0},editing,resume,bind:bindPointer,render,place,destroy,focus:focusEditor};
 }

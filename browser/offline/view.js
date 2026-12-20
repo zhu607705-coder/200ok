@@ -606,7 +606,6 @@ const desertView=(()=>{
     c.restore();
     if(a.stage==='farewell'||a.stage==='story')return;
     const holding=a.charge!=null,ready=a.charge===1;
-    const t=q.cast>0?1-q.cast/(q.heavy?.42:.32):0;
     const beam=valley.isBattle()||a.stage==='feishu';
     if(holding){
       const hx=clamp(X(q.x),80,W-80),hy=clamp(Y(q.h+124),layout.shell+28,ground()-31);
@@ -630,7 +629,7 @@ const desertView=(()=>{
       }
     }
     drawCursorWeapon(c,player,s,a.t,{
-      style:q.dive?'slashDown':q.cast>0?player.slashStyle:'idle',progress:q.dive?.4:t,
+      style:tabCursor.attack||'idle',progress:tabCursor.progress,
       hot:ready||q.heavy&&q.cast>0,night,charge:holding?a.charge:null,rest:q.recover>0?.6:undefined
     });
   }

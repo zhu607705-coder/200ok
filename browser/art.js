@@ -125,15 +125,9 @@ function keyboardNote(text,x,y,w,accent='#536984'){
 // One set of v13 glyphs for the new tab, workbench, tutorial and arenas.
 // Bright pages need dark lettering. Dark pages keep the native luminous ink.
 const cursorGlyphs=(()=>{
-  // Keep the hood legible on the pale article panels and retain the
-  // luminous palette on dark video. Colours are from the shared v13 rig.
-  const paper=new Map(Object.entries({
-    '#adc6c5':'#174766','#729fa2':'#0f2544','#c5ded4':'#1284a0','#8cb0ae':'#134363',
-    '#ab98a9':'#15263e','#b8cbcb':'#095775','#8fa8ad':'#122e53','#a4ead8':'#00a391',
-    '#c1d4d1':'#123851','#82999d':'#0c243e','#fffbee':'#bd3b22'
-  }));
+  const paper=new Map();
   function font(ctx,size){
-    ctx.font='bold '+(size*1.15)+'px '+mono;
+    ctx.font='bold '+(size*1.07)+'px '+mono;
     ctx.textAlign='center';ctx.textBaseline='middle';
   }
   function paint(ctx,mark,x,y,color,night){

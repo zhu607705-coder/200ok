@@ -109,6 +109,11 @@ const poses = {
     {base:18,lean:-2,sway:.6,compression:.95,spread:4,lift:2,steps:[[[3,18],[4,22]],[[-3,20],[-5,21]]]}
   ],
   apex: [{base:17,lean:1.8,sway:.6,spread:4,lift:1,steps:[[[4,17],[3,21]],[[-4,19],[-7,18]]]}],
+  windup: [
+    {base:19,lean:-1,sway:.4,compression:.96,spread:2,lift:.6,steps:[[[2,21],[4,24]],[[-3,21],[-5,24]]]},
+    {base:19.8,lean:-3,sway:1.4,compression:.92,spread:3,lift:1.2,steps:[[[3,21],[5,24]],[[-4,21],[-6,24]]]},
+    {base:20.5,lean:-4.8,sway:2.2,compression:.87,spread:5,lift:2.7,steps:[[[4,21],[6,24]],[[-5,21],[-8,24]]]}
+  ],
   brace:[{base:20.9,lean:4.4,sway:1,compression:.78,spread:4,lift:2,steps:[[[4,21],[3,24]],[[-4,22],[-6,24]]]}],
   flinch:[{base:19,lean:-5,sway:1,compression:.9,spread:2,lift:2,steps:[[[4,20],[6,23]],[[-2,21],[-4,23]]]}]
 };
@@ -252,20 +257,28 @@ const colors = { crown:"#f1e8d7", crownLight:"#f5dfbf", crownFace:"#ddc3a4", hai
 const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc',hoodLining:'#c49787',
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
+function sample(name,index,action){
+ const pose=poses[name][index];
+ if(!shapes[name][index])shapes[name][index]=makeGlyphFrame(pose);
+ return {name,index,pose,action};
+}
 function select(p){
- if(p.stun>0&&!p.attackPose)return {name:'flinch',index:0,pose:poses.flinch[0]};
+ if(p.stun>0&&!p.attackPose)return sample('flinch',0);
+ if(p.winding>0&&p.ground>=0&&!p.attackPose){
+  const index=Math.min(2,Math.floor(3*p.winding));
+  return sample('windup',index);
+ }
  if(p.attackPose&&poses[p.attackPose]){
   const air=p.ground<0;
   const key=(air&&({slash1:'slashAir',slash2:'slashAir2',slashUp:'vault',castWave:'airCast'})[p.attackPose])||p.attackPose;
-  const frames=poses[key];
   const prog=clamp(p.attackProgress??.5,0,.999);
   const index=key==='slashDown'?Math.min(3,Math.floor(prog*4)):
     prog<.1?0:prog<.17?1:prog<.33?2:prog<.46?3:prog<.59?4:prog<.72?5:prog<.86?6:7;
-  return {name:p.attackPose,key,index,pose:frames[index]};
+  return sample(key,index,p.attackPose);
  }
  const name=p.dash?'dash':p.ground<0?(Math.abs(p.vy)<(p.apexSpeed||95)?'apex':p.vy<0?'jump':'fall'):p.land>=5?'brace':p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
- return {name,index,pose:poses[name][index]};
+ return sample(name,index);
 }
 function attach(p,pose){
  return {x:p.x+p.face*pose.lean*1.12,y:p.y+(pose.base-24.45-3.35)*4.05}
@@ -323,26 +336,26 @@ function step(p){
  }
 }
 function render(g,p,f,ghost=false,zoom=1){
- const {name,key=name,index,pose}=select(p);
+ const {name,index,pose}=select(p);
  const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
  const dir=p.face,ink=p.id===1?colors:warmPalette;
  const a=g.globalAlpha,t=Math.floor(clock*1000/(60*86));
  const squish=p.land?3*Math.sin(p.land*Math.PI/8):0;
  const bob=(name==='run'&&index===2?-1.6:0)+squish;
  const lean=p.recoil?-p.recoil*.34:p.stun?-3:0;
- const rows=shapes[key][index]??=makeGlyphFrame(pose);
+ const rows=shapes[name][index];
  const shine=p.flash>1;
  g.save();g.translate(x,y);g.scale(zoom,zoom);
  font(g,5.55);
  const draw=(col,row,shade,edge,id)=>{
-  const n=Math.abs((Math.round(id)*59)^((edge?t:0)*131))%51;
+  const n=Math.abs((Math.round(id)*59)^(t*131))%51;
   const foot=shade==='near'||shade==='far';
   const fade=name==='idle'&&edge&&!foot&&shade!=='rim';
   if(fade&&n<6)return;
   g.globalAlpha=a*(fade&&n<20?.51:1);
   const face=shade.startsWith('crown')||shade==='hair';
-  const mark=foot?'ikW/M'[Math.abs(Math.round(id))%5]:fade&&n<20?'.':edge?'+=/i'[n%4]:
-   face?'=#@'[n%3]:'W+#@m#0Mv'[n%9];
+  const mark=foot?'i;lj+'[Math.abs(id)%5]:fade&&n<20?'.':edge?';:+i'[n%4]:
+   face?'=#@'[n%3]:'=+#@m#0vx'[n%9];
   label(g,mark,col,row,shine?'#fffbee':ink[shade])
  };
  const nodes=p.cloth;
@@ -371,28 +384,9 @@ function render(g,p,f,ghost=false,zoom=1){
  }
  for(const cell of rows){
   const {x:cx,y:cy,shade,edge}=cell;
-  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-3)continue;
+  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-1)continue;
   const upper=clamp((24-cy)/11,0,1);
   draw((cx*2.84+lean*upper)*dir,(cy-24.45)*4.04+bob*upper,shade,edge,cx*13+cy*3);
- }
- // The dark visor and two small bracket eyes stay fixed to the hood.
- if(!ghost){
-  const hx=((1.7+9/13*pose.lean+(pose.quarterView?.25:1))*2.84+lean)*dir;
-  const hy=(pose.base-9*(pose.compression||1)-3.25-24.45)*4.04+bob;
-  g.globalAlpha=a;
-  g.fillStyle=p.id===1?'#09283e':'#451f29';
-  g.beginPath();g.ellipse(hx,hy,pose.quarterView?11.6:10.3,8.9,-.1*dir,0,Math.PI*2);g.fill();
-  const eyes=p.id===1?'#8effff':'#ffc48c';
-  g.font='bold 8px Menlo,Consolas,monospace';
-  const blink=name==='idle'&&frame%210>201;
-  for(const side of [-1,1]){
-   g.fillStyle=shine?'#fff':eyes;
-   const ex=hx+dir*(side*(pose.quarterView?4.8:4.2)+(pose.quarterView?.3:1.1));
-   g.fillText(blink?'–':p.stun?'×':'[]',ex,hy+.6);
-  }
-  g.fillStyle=p.id===1?'#ffad36':'#fff0c6';
-  g.font='bold 9px Menlo,Consolas,monospace';
-  g.fillText('+',hx-3*dir,hy+13);
  }
  g.restore()
 }

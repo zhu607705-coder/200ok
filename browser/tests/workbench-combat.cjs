@@ -7,7 +7,8 @@ async function test(browser,width,height){
  p.setDefaultTimeout(3000);
  const shot=async name=>process.env.SHOTS&&p.screenshot({path:process.env.SHOTS+'/'+width+'-'+name+'.png'});
  const step=n=>p.evaluate(n=>{advanceTime(1000*n/60);return JSON.parse(render_game_to_text())},n);
- await p.goto(root+'#doubao');await step(1);
+ await p.goto(root+'#doubao');
+ if(await p.evaluate(()=>!!window.advanceTime))await step(1);
  const entry=p.locator('[data-followup="0"]'),input=p.locator('.db-compose textarea');
  const original=await input.elementHandle();
  await p.waitForTimeout(320);await shot('home');
@@ -20,13 +21,21 @@ async function test(browser,width,height){
  assert(!state.viewport.rot);assert.equal(state.station,3);assert.equal(state.scene.route,0);
  assert(await original.evaluate(el=>el===document.querySelector('.echo-port .db-compose textarea')));
  await p.keyboard.press('s');assert((await step(35)).scene.traced);
- const back=p.locator('.ec-chrome [data-nav=back]');
+ const back=p.locator('.ec-chrome [data-nav=back]:visible,[data-action=desk-back]:visible');
  if(await back.isVisible())await back.click();else await p.locator('#run-hud [data-run=home]:visible').first().click();
  await step(1);assert.equal(await input.inputValue(),'未发送的工作草稿');
  await input.fill('帮我挡住弹幕');await input.press('Enter');
  const shield=await step(108);
  assert.equal(shield.scene.route,1);assert.equal(shield.scene.platforms.filter(b=>b.cover).length,3);
  if(await back.isVisible())await back.click();else await p.locator('#run-hud [data-run=home]:visible').first().click();
+ if(width===1280){
+  await input.fill('帮我搭一座桥');
+  await input.press('Enter');
+  assert.equal((await step(0)).scene.question,'帮我搭一座桥');
+  await require('./echo.cjs')(p,true);
+  await p.locator('#run-hud [data-run=home]:visible').first().click();
+  await step(1);
+ }
  await input.fill('把会议记录整理成一段摘要');await input.press('Enter');
  await p.locator('.db-result').waitFor();assert.equal(await p.locator('.echo-port').count(),0);
  assert.deepEqual(errors,[]);console.log('workbench',width,'ok');await p.close();

@@ -200,6 +200,8 @@
       {name:'四驱 Max 版',values:[673,2.78,29.99],paint:1},
       {name:'长续航 Pro 版',values:[299,5.70,24.59],paint:2}
     ];
+    const priceCard={x:50,y:206,w:188,h:79};
+    const trims=models.map((_,i)=>({x:1007,y:124+i*39,w:215,h:32}));
     const params=['最大马力 (Ps)','百公里加速 (s)','指导价 (万元)'];
     const maximum=[760,6.3,34], rows=[427,494,561];
     const barsX=[263,751], baseWidths=[445,445];
@@ -256,13 +258,16 @@
       left('小米汽车  /  小米SU7  /  车型对比',52,92,13,'#6b7484');
       left('小米SU7',51,139,34,'#151d2b',800);
       left('中大型车    纯电动',52,175,15,'#525c6d');
-      left('厂商指导价',52,223,14,'#677286');
-      left(model(0).values[2].toFixed(2),50,260,35,'#eb5225',800);
-      left('万',142,264,18,'#eb5225',700);
+      const quote=priceCard;
+      box(quote.x,quote.y,quote.w,quote.h,8,'#ffffffd9','#c9d2dc');
+      line(quote.x+5,quote.y,quote.x+quote.w-5,quote.y,g.p.on==='price'?amber:'#92a1b2',2);
+      left('厂商指导价',quote.x+13,quote.y+20,14,'#677286');
+      left(model(0).values[2].toFixed(2),quote.x+12,quote.y+53,33,'#eb5225',800);
+      left('万',quote.x+103,quote.y+56,18,'#eb5225',700);
       left('2024 款',1007,102,16,ink,700);
       models.forEach((m,i)=>{
-        const y=124+i*39, active=i===selected;
-        box(1007,y,215,32,4,active?'#fff6d6':'#ffffffb8',active?amber:'#d5dbe3',active?1.6:1);
+        const {x,y,w,h}=trims[i], active=i===selected;
+        box(x,y,w,h,4,active?'#fff6d6':'#ffffffb8',active?amber:'#d5dbe3',active?1.6:1);
         left(m.name,1020,y+17,14,ink,active?700:500);
         right(m.values[2].toFixed(2)+'万',1208,y+17,14,active?'#d8511f':'#596376',600);
       });
@@ -297,8 +302,8 @@
         for(let j=0;j<2;j++){
           const {x,y:top,w,h,num}=piston(i,j);
           box(x,y-1,424,25,3,'#f1f4f8');
-          box(x,top-1,w,h,3,j?'#c5ddff':'#ffe49a');
-          box(x,top-1,w,5,2,j?blue:amber);
+          box(x,top,w,h,3,j?'#c5ddff':'#ffe49a');
+          box(x,top,w,5,2,j?blue:amber);
           line(x+w-2,top+1,x+w-2,top+h-2,j?blue:amber,3);
           left(num.toFixed(i?2:0),x,y-15,16,'#233045',700);
         }
@@ -330,12 +335,14 @@
       orbit(dx){rotating=false;angle+=dx*Math.PI/255;},
       idle(dt){if(rotating)angle+=dt*Math.PI/3.2;},
       build(g){
-        g.platform('podium',320,309,624);
+        g.platform('podium',500,312,264);
         g.platform('showroom',51,339,1177);
         su7Studio.platforms(g,angle);
-        g.platform('trim',1007,240,215);
-        g.platform('trim-top',1007,124,215);
-        g.platform('price',50,223,176);
+        trims.forEach(({x,y,w,h},i)=>{
+          g.platform(['trim-top','trim-middle','trim'][i],x,y,w);
+          g.button('trim-'+i,x,y,w,h,()=>select(g,i));
+        });
+        g.platform('price',priceCard.x,priceCard.y,priceCard.w);
         rows.forEach((v,i)=>{
           for(let j=0;j<2;j++) {
             const b=piston(i,j);
@@ -343,7 +350,6 @@
           }
         });
         g.button('compare',1086,343,149,42,()=>select(g,rival()));
-        models.forEach((m,i)=>g.button('trim-'+i,1007,124+39*i,215,32,()=>select(g,i)));
         paints.forEach((p,i)=>g.button('paint-'+i,1078+i*41,263,33,33,()=>{paint=i;}));
         g.button('rotate',573,297,120,35,()=>{rotating=!rotating;});
         if(driving())g.platform('test-roof',carX()-66,558,107);

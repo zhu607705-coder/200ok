@@ -19,7 +19,7 @@ core=read('../pointers.js')+'\n'+read('../art.js')
 rig=read('../../风隙/game/cursor-v13.js')
 enemies=read('enemies.js')
 if (here/'specimens.js').exists():
-    page('小怪图鉴.html','200 OK · 小怪图鉴','<canvas width="2880" height="1800" aria-label="卡顿杂点小虫与尖刺广告小弹窗的动作图鉴"></canvas>',[core,enemies,read('specimens.js').replace('/* @preview */',rig)],'canvas{width:min(100vw,160vh);margin:auto}body{display:grid;min-height:100dvh;align-items:center;background:#e9ecf2}')
+    page('小怪图鉴.html','200 OK · 小怪图鉴','<canvas width="2880" height="1800" aria-label="序章与热榜小怪动作图鉴"></canvas>',[core,enemies,read('../route/marks.js'),read('mark-sheet.js'),read('specimens.js').replace('/* @preview */',rig)],'canvas{width:min(100vw,160vh);margin:auto}body{display:grid;min-height:100dvh;align-items:center;background:#e9ecf2}')
 if (here/'controls.js').exists():
     pics=[None]*5
     for i in (1,2,4):

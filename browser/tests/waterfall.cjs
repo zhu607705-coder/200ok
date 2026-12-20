@@ -6,6 +6,11 @@ async function run(browser,width,height){
  const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,isMobile:width<1000});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'#waterfall');
+ await climb(page,width,height);
+ await page.keyboard.press('e');await page.waitForSelector('.repeat-banner',{timeout:3000});
+ assert.deepEqual(errors,[]);await page.close();
+}
+async function climb(page,width,height,story=false){
  const k=page.keyboard;
  let st,p,f;
  const step=async n=>{
@@ -44,7 +49,15 @@ async function run(browser,width,height){
   if(i===24){
    assert.equal(f.event.key,'pin');
    await k.press('Space');await step(18);await k.down('s');await k.press('j');await k.up('s');
-   await step(42);await shot('smash');await step(60);break;
+   await step(42);await shot('smash');
+   assert.equal(f.cleared,24);assert(st.finished&&!f.lost);
+   console.log('Cleared in',st.time,'seconds');
+   await step(60);await shot('done');
+   if(story){
+    assert.equal(st.station,1);assert.equal(st.player.on,'left-step');
+    assert.equal(st.scene.coreHp,15);
+   }else assert.equal(f.cleared,24);
+   return;
   }
   assert.equal(p.on,ambush?'card3':c.id,'missed '+i+' at '+p.x+' '+p.on);
   const key=f.event.key;
@@ -127,12 +140,10 @@ async function run(browser,width,height){
    await move(f.platforms[3].x);await move(c.x,true);assert.equal(p.on,c.id)
   }
  }
- assert.equal(f.cleared,24);assert(st.finished&&!f.lost);
- console.log('Cleared in',st.time,'seconds');await shot('done');
- await k.press('e');await page.waitForSelector('.repeat-banner',{timeout:3000});
- assert.deepEqual(errors,[]);await page.close();
+ throw Error('did not reach the pinned headline');
 }
-(async()=>{
+module.exports=climb;
+if(require.main===module)(async()=>{
  const b=await chromium.launch({channel:'chrome'});
  try{for(const size of [[1280,720],[390,844],[844,390]])if(!process.argv[2]||+process.argv[2]===size[0])await run(b,...size);}
  finally{await b.close()}

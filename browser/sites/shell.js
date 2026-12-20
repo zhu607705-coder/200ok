@@ -354,6 +354,19 @@ const siteUI = (() => {
     exit,
     suspend(){
       const id=active;
+      const editor=pages[id]?.el?.parentElement;
+      if(editor?.hasAttribute('data-work-page')){
+        editor.hidden=true;editor.removeAttribute('id');active='';
+        if(!root)chrome();
+        root.id='sites';root.hidden=true;canvas.inert=false;
+        root.classList.add('from-file');
+        return ()=>{
+          root.hidden=true;root.removeAttribute('id');root.classList.remove('from-file');
+          editor.id='sites';editor.hidden=false;active=id;canvas.inert=true;
+          document.body.classList.remove('work-playing');
+          pages[id].view.visible?.(true);
+        };
+      }
       if(id==='doubao'&&desk.mode==='single')root.classList.add('from-workbench');
       if(typeof newsLevel!=='undefined')newsLevel.view(null);
       root.hidden=true;

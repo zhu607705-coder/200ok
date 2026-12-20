@@ -9,14 +9,34 @@
   <link rel="stylesheet" href="browser/sites/doubao.css">
   <style>
     body {margin: 0}
-    #sites {display: block; height: 100dvh}
+    #sites[data-work-page] {display: block; height: 100dvh}
+    body:not(.work-playing)>canvas{display:none}
+    body.work-playing>canvas{position:fixed;inset:0}
+    [data-work-page][hidden]{display:none!important}
   </style>
 </head>
 <body>
   <script src="browser/pointers.js"></script>
-  <div id="sites" style="container: site / size"><section class="site-page doubao"></section></div>
+  <div id="sites" data-work-page style="container: site / size"><section class="site-page doubao"></section></div>
   <script src="browser/sites/shell.js"></script>
   <script src="browser/sites/doubao.js"></script>
+  <!-- @workbench-game -->
+  <script>
+    // Start the bundled runtime on the first story request only. The existing
+    // workbench, its input and drafts remain in this document.
+    function bootWorkbenchGame(){
+      document.body.classList.add('work-playing');
+      const template=document.getElementById('workbench-game');
+      if(!template){window.dispatchEvent(new Event('resize'));return}
+      for(const node of template.content.children){
+        if(node.tagName==='SCRIPT'){
+          const js=document.createElement('script');
+          js.textContent=node.textContent;document.body.append(js);
+        }else document.body.append(node.cloneNode(true));
+      }
+      template.remove();
+    }
+  </script>
   <script>siteUI.standalone('doubao',document.querySelector('.doubao'))</script>
 </body>
 </html>

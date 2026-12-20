@@ -275,9 +275,9 @@ function drawActor(){
  incognito.render(s);
  c.restore();
  const aim=shots.aim,face=aim?.face||(p.swing?p.bladeFace:p.face);
- const style=p.dive?'slashDown':aim?'castWave':p.swing?p.swingStyle:'idle';
- drawCursorWeapon(c,{x:p.x,y:p.y,face},s,gameTime,{style,
-  progress:p.dive?.4:aim?aim.progress:1-p.swing/(L.feed?feedSwingFrames:12),
+ const style=tabCursor.attack||'idle';
+ drawCursorWeapon(c,{x:p.x,y:p.y,face,on:p.on},s,gameTime,{style,
+  progress:tabCursor.progress,
   rotation:aim&&!p.dive?Math.atan2(Math.sin(aim.angle),face*Math.cos(aim.angle)):undefined});
  if(p.on==='link1')hand(p.x+25*s,p.y-82*s+Math.sin(clock/8)*2,.77*s);
 }
@@ -311,6 +311,6 @@ function draw(){
  if(L.stage!=='reflow'&&L.stage!=='airdrop'){
   line(0,layout.floor+1,W,layout.floor+1,'#dce1eb');
   box(0,layout.floor+2,W,H-layout.floor-2,0,'#fafbfd');
-  instruction();if(layout.touch)drawTouch();if(L.finished&&!rivals.finishFrame())endCard()
+  instruction();if(layout.touch)drawTouch();if(L.finished&&!rivals.finishFrame()&&!(embedded&&lessonHost.toRank&&L.feed?.finale!==undefined))endCard()
  }
 }

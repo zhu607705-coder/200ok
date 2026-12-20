@@ -3,11 +3,11 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
 const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../prologue.html')).href;
-async function runEcho(p){
+async function runEcho(p,alreadyStarted=false){
     const k=p.keyboard;
     const shot=async n=>process.env.SHOTS&&p.screenshot({path:path.join(process.env.SHOTS,n+'.png')});
     const step=n=>p.evaluate(n=>{advanceTime(1000*n/60);return JSON.parse(render_game_to_text())},n);
-    await p.locator('[data-ask="0"]').click();
+    if(!alreadyStarted)await p.locator('[data-ask="0"]').click();
     await k.press('k');assert.equal((await step(126)).enemy.hp,36);
     await k.press('s');let s=await step(29);
     assert.equal(s.player.on,'code-0');assert(s.scene.traced);await shot('bridge');
@@ -23,12 +23,16 @@ async function runEcho(p){
       await p.locator('[data-echo="'+id+'"]').click();s=await step(62);
       assert(s.scene.broken.includes(id));assert(!s.platforms.some(b=>b.id===id));
     }
-    assert.deepEqual(s.scene.links,[]);await attackUntil(3);assert.equal(s.enemy.hp,12);
+    assert.deepEqual(s.scene.links,[]);
+    const draft=p.locator('.echo-port .db-compose textarea');
+    await k.press('e');await draft.fill('不要发送的追问');await k.press('Escape');
+    await attackUntil(3);assert.equal(s.enemy.hp,12);
     const send=p.locator('.echo-port .db-send');
     await send.click();s=await step(3);assert.equal(s.scene.interrupts,0);
     await k.press('s');await k.down('d');await step(Math.round((1130-s.player.x)*60/376));
     await k.up('d');s=await step(7);await shot('interrupt');
     await send.click();s=await step(2);
+    assert.equal(await draft.inputValue(),'不要发送的追问');
     assert.equal(s.scene.interrupts,1);assert(s.scene.opened>4);
     // Let one vulnerability window expire and one charge complete.
     s=await step(520);assert(s.scene.casts===1&&s.scene.charging);
@@ -70,7 +74,7 @@ if(require.main===module)(async()=>{
     const s1=await step(28);assert(s1.scene.printing);
     const s2=await step(66);assert(s1.scene.width<s2.scene.width);
     assert.equal(s2.platforms.filter(b=>b.cover).length,3);
-    await input.click();await k.type('wasdjk rp');
+    await k.press('e');await k.type('wasdjk rp');
     assert.equal((await step(64)).clock,s2.clock);assert.equal(await input.inputValue(),'wasdjk rp');
     await input.fill('请帮我找视频');await p.locator('.echo-port .db-send').click();
     const a=await step(52),b=await step(24);

@@ -8,13 +8,16 @@ function listen(target,event,fn){
  },true);
 }
 function openReport(){
- if(embedded)lessonHost.finish();
+ if(embedded)lessonHost.finish(lessonHost.toRank&&location.hash!=='#tutorial');
  else if(location.hash==='#practice')startFeed(true);
- else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
+ else location.assign(location.protocol==='file:'?'prologue.html#hotrank':'./#hotrank');
 }
 function retryOrRead(){
  if(level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
- if(level.feed.finale!==undefined&&clock-level.feed.finale<16)return;
+ if(level.feed.finale!==undefined){
+  if(clock-level.feed.finale<16)return;
+  if(embedded&&lessonHost.toRank){lessonHost.finish(true);return}
+ }
  if(level.feed.lost)startFeed(true,level.feed.checkpoint);else openReport();
 }
 function replay(){
@@ -22,10 +25,10 @@ function replay(){
  if(level.stage!=='reflow')startFeed(true);
 }
 const buttons=new Set(),touches=new Map();
-let lastTap=-100,wasOnLink=false,queued=false;
+let lastTap=-100,wasOnLink=false,queued=null;
 const held=key=>buttons.has(key)||[...touches.values()].includes(key);
 function clearInput(){
- shots.clear();buttons.clear();touches.clear();thumb.clear();queued=false;lastTap=-100;wasOnLink=false;
+ shots.clear();buttons.clear();touches.clear();thumb.clear();queued=null;lastTap=-100;wasOnLink=false;
  if(player)player.jumpBuffer=0;
 }
 function soundOn(){
@@ -42,7 +45,7 @@ function confirmLink(skip=false){
  clearInput();level.tipTime=0;setStage('reflow');
  clickSound();clickSound(.112);dispatch('link-enter',{url:goURL});
 }
-function action(key){
+function action(key,aimFace){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
  if(L.finished){retryOrRead();return}
@@ -58,15 +61,17 @@ function action(key){
  }
  if(key==='hit'||key==='pogo'){
   const down=key==='pogo'||held('down');
+  const up=(held('up')||thumb.raised)&&!down;
+  const face=aimFace||Number(held('right'))-Number(held('left'))||p.face;
   if(!down&&p.swing>0){
-   if(L.feed?.event?.retry&&p.on==='card16'){queued=false;p.swing=0}
-   else{if(!L.feed||p.swing<=6)queued=true;return}
+   if(L.feed?.event?.retry&&p.on==='card16'){queued=null;p.swing=0}
+   else{if(p.swing<=6)queued={up,face};return}
   }
-  strike(down)
+  strike(down,up,face)
  }
 }
 const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'down',
- ArrowDown:'down',Space:'jump',KeyJ:'hit',KeyK:'wave',KeyE:'confirm',KeyF:'confirm'};
+ ArrowDown:'down',KeyW:'up',ArrowUp:'up',Space:'jump',KeyJ:'hit',KeyK:'wave',KeyE:'confirm',KeyF:'confirm'};
 listen(window,'keydown',e=>{
  const key=bindings[e.code];
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
@@ -124,8 +129,7 @@ listen(canvas,'pointerdown',e=>{
  lastTap=-100;
  if(level.stage==='links'&&player.on==='link1')return;
  if(e.pointerType==='touch'||e.pointerType==='pen'){shots.begin(e,true);return}
- if(Math.abs(player.x-x)>6)player.face=x>=player.x?1:-1;
- action('hit')
+ action('hit',Math.abs(player.x-x)>6?Math.sign(x-player.x):player.face)
 });
 listen(canvas,'dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
 for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>{thumb.end(e);shots.end(e)});
@@ -149,9 +153,16 @@ function simulate(ms){
    carry-=pause;level.stop-=pause;
    if(carry<dt-1e-10)break;
   }
-  if(queued&&player.swing===0){queued=false;strike(false)}
+  if(queued&&player.swing===0){
+    const next=queued;queued=null;strike(false,next.up,next.face);
+  }
   if(player.on!=='link1')wasOnLink=false;
-  tick();carry-=dt
+  tick();carry-=dt;
+  const finale=level.feed?.finale;
+  if(embedded&&lessonHost.toRank&&finale!==undefined&&clock-finale>=rivals.finaleFrames()){
+   lessonHost.finish(true);
+   return;
+  }
  }
  draw()
 }
@@ -167,7 +178,7 @@ listen(document,'visibilitychange',blurGame);
 listen(window,'resize',()=>{resizeGame();draw()});
 const describe=()=>JSON.stringify({
  stage:level.stage,pose:tabCursor.pose(),wave:shots.state(),plugin:{active:incognito.active(),safe:incognito.safe(),frames:level.hatTicks},pack:level.pack,pair:level.pair,nextPair:level.nextPair,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
- player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,
+ clip:tabCursor.frame,player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,
  protection:player.hp===1&&!level.feed,pogo:level.adPogo,unlocked,freeze:level.stop,
  surfaces:surfaces(),trigger:geometry().trigger,jump:geometry().jump,feed:level.feed,finished:level.finished
 },(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);

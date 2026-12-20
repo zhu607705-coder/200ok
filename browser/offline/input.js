@@ -3,10 +3,10 @@
 const networkControls=(()=>{
   const pointers=new Map();
   const stick=makeStick(v=>drag=v,()=>valley.act('jump'),()=>valley.act('dive'));
-  const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',Space:'jump',KeyJ:'attack',KeyK:'strong'};
+  const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',ArrowDown:'dive',KeyW:'up',ArrowUp:'up',Space:'jump',KeyJ:'attack',KeyK:'strong'};
   function clear(){
     stick.clear();pointers.clear();pressed.clear();drag=0;
-    if(valley.active)valley.data.charge=null;
+    if(valley.active){valley.data.charge=null;valley.clearBuffer()}
   }
   function enter(key='offline'){
     clear();canvas.style.cursor='';valley.start(key);draw();
@@ -27,7 +27,7 @@ const networkControls=(()=>{
     e.preventDefault();if(e.repeat)return;
     if(e.code==='Escape'){clear();valley.leave();return;}
     enableAudio();
-    if(name==='left'||name==='right')pressed.add(name);
+    if(name==='left'||name==='right'||name==='up')pressed.add(name);
     else if(name==='strong')valley.act('attack',true);
     else valley.act(name);
   }

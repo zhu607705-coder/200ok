@@ -35,7 +35,7 @@ async function test(browser,name,url){
  const b=await chromium.launch({channel:'chrome'});
  try{
   const results=[];
-  for(const h of ['','tutorial','waterfall','toutiao','doubao','level1','level2','level3','level4','offline','feishu']){
+  for(const h of ['','tutorial','waterfall','toutiao','doubao','level1','hotrank','level2','level3','level4','offline','feishu']){
    if(process.argv[2]&&!process.argv.slice(2).includes(h||'home'))continue;
    results.push(await test(b,h||'home',root+'#'+h))
   }

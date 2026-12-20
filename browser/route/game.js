@@ -5,7 +5,7 @@ const routePlay=(()=>{
   const isTouch=()=>navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches;
   const names=routeNames;
   const descriptions=[
-    '挥剑击中「展开全文」搭桥，击碎红框上的 × 清障。按住右键可连续发波，移动鼠标瞄准。击破榜首后用二段跳抵达置顶汽车链接。',
+    '点击「展开全文」搭桥。点两次红框上的 × 减少推荐，或用剑破墙。按住右键可连续发波，移动鼠标瞄准。红虚线预告横幅，跳过或迎面挥刀击碎。击破榜首后用二段跳抵达置顶汽车链接。',
     '切换对比车型，利用伸缩参数条起跳。留意试驾预警，跳上车顶可借力。',
     '用输入框或快捷提问生成道路。击破回声的两条引用，再到输入框右下角打断深度思考。',
     '切换视频时，位置和物品都会保留。找电音现场的火花，利用街头音响台回到厨房融冰，近身击中评论。收藏星可以存档，左下角的暂停键能让弹幕定格成跳板。直播中避开红色礼物和火箭，定格后踩上冰蓝礼物。'
@@ -185,10 +185,11 @@ const routePlay=(()=>{
     render();
     return true;
   }
-  function start(n,liveBoss=false,traversing=false){
+  function start(n,liveBoss=false,traversing=false,drivePreview=false){
     if(![1,2,3,4].includes(n))return;
     const routeKeys=['toutiao','dongchedi','doubao','douyin'];
-    if(typeof openedLevels!=='undefined')openedLevels.unlock(routeKeys[n-1]);
+    const ride=n===3?game?.drive:null;
+    if(!drivePreview&&!ride?.preview&&typeof openedLevels!=='undefined')openedLevels.unlock(routeKeys[n-1]);
     if(!game){
       if(typeof newsLevel!=='undefined')newsLevel.hideSearch();
       if(siteUI.active)restoreDesk=siteUI.suspend();
@@ -203,11 +204,16 @@ const routePlay=(()=>{
     }
     if(!hud)createHud();
     stream?.destroy();stream=null;typing=false;
-    stopInput();releaseAll();game?.leave();media.sync(false);
+    stopInput();releaseAll();game?.drive?.destroy();game?.leave();media.sync(false);
     hud.hidden=false;$('.run-modal').hidden=true;
     paused=help=ended=false;carry=0;
-    game=n===1?createToutiao(media.image,location.hash==='#hotrank'||lastStation>1):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image);
+    game=n===1?createToutiao(media.image):n===4?createLive(media.image,liveBoss?{phase:'boss'}:game?.number===4?game:null):createFight(n,media.image);
     game.bladeEffects=createRouteEffects(game);
+    if(ride){
+      game.takeLog?.(ride.record);
+      if(ride.ready&&!ride.finished)game.arrival=ride;
+    }
+    if(drivePreview)beginDrive(true,drivePreview==='short');
     if(game.echo)game.echo.bind(pointer,action=>{
       if(action==='reload')start(3);
       if(action==='back')leave();
@@ -233,11 +239,15 @@ const routePlay=(()=>{
     stream?.destroy();stream=null;typing=false;
     if(initialLabel)canvas.setAttribute('aria-label',initialLabel);
     else canvas.removeAttribute('aria-label');
-    game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
+    game.drive?.destroy();game.leave();stopInput();game=null;hud.hidden=true;canvas.title='';canvas.style.cursor='';document.title=origin;media.sync(false);
     releaseAll();draw();
     if(back)restoreDesk?.();restoreDesk=null;
   }
   function stopInput(){pad?.reset();orbit=null;pointers.clear();game?.release()}
+  function beginDrive(preview=false,short=false){
+    stopInput();canvas.style.cursor='';
+    game.drive=createDriveOutro(game,hud,{next:()=>start(3),short},preview);
+  }
   function pause(on,controls=false){
     stopInput();paused=on;help=on&&controls;
     hud.querySelectorAll('[data-run=pause]').forEach(b=>b.textContent=paused?'▶':'Ⅱ');
@@ -256,14 +266,11 @@ const routePlay=(()=>{
     $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${descriptions[id-1]}</p>
       <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>横斩或空中斩，迎击时可弹反</dd>
-      <dt>W + J</dt><dd>向上挑斩</dd>
+      <dt>W + J</dt><dd>上挑。触屏按住「跳」再点「斩」</dd>
       <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===3?'<dt>Q · E</dt><dd>换一种提问 · 输入问题、停止生成或打开视频</dd>':''}${id===1||id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互进入链接</dd>':''}${id===4?'<dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
       <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
-    if(game.digging&&!ended){
-      $('.run-copy p').textContent=isTouch()?'摇杆移动。靠近青色裂口后按住跳跃键连续破层，实心处轻点跳跃。':'靠近青色裂口后按住空格连续破层，实心处轻点跳跃。';
-    }
     if(isTouch()&&!ended){
-      if(id===1&&!game.digging)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
+      if(id===1)$('.run-copy p').textContent=descriptions[0].replace('按住右键可连续发波，移动鼠标瞄准','长按弧光键连续发波，拖动瞄准');
       $('.run-copy dl').innerHTML='<dt>左侧摇杆</dt><dd>左右移动，向上推配合挥剑上挑</dd><dt>右侧大剑</dt><dd>挥剑攻击</dd><dt>上箭头 / 倒剑</dt><dd>跳跃 / 下劈</dd><dt>双箭头 / 弧光</dt><dd>冲刺 / 发射剑波</dd>'+([1,4].includes(id)?'<dt>十字</dt><dd>消耗缓存回血</dd>':'');
     }
     $('[data-run=continue]').textContent=ended?(won?'下一站':'重新挑战'):'继续';
@@ -272,19 +279,24 @@ const routePlay=(()=>{
     const g=game;if(!g)return;
     ensureRoom();
     const v=screen();
-    const hidePad=!game.touch||paused||ended||typing||!!game.echo?.editing()||g.phase==='transfer';
+    if(g.arrival&&(g.phase!=='ready'||g.echo.editing()))g.arrival=null;
+    const hidePad=!game.touch||paused||ended||typing||!!g.drive||!!g.arrival||!!game.echo?.editing()||g.phase==='transfer';
     if($('.run-touch').hidden!==hidePad)$('.run-touch').hidden=hidePad;
     c.save();c.setTransform(pixel,0,0,pixel,0,0);
     if(v.rot){c.translate(W,0);c.rotate(Math.PI/2)}
     c.lineCap='round';c.lineJoin='round';
     if(g.echo){g.echo.place(v);c.clearRect(0,0,v.w,v.h)}
-    else{c.fillStyle=g.dark?'#171922':g.number===2?'#fff':'#f6f7f9';c.fillRect(0,0,v.w,v.h)}
+    else{c.fillStyle=g.drive?'#081227':g.dark?'#171922':g.number===2?'#fff':'#f6f7f9';c.fillRect(0,0,v.w,v.h)}
     if(v.stacked)g.belowPlayer(v.w,v.y+660*v.sy);
     c.translate(v.x,v.y);c.scale(v.sx,v.sy);
     c.beginPath();c.rect(0,0,1280,660);c.clip();
+    if(g.drive){
+      g.drive.layout(v,paused);g.drive.draw();c.restore();return;
+    }
     if(g.shake>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
       c.translate(Math.sin(g.t*104)*g.shake*18,Math.sin(g.t*130)*g.shake*14);
     c.save();g.draw();c.restore();
+    if(g.arrival)g.arrival.reveal();
     tabs(g);
     if(g.number===2||(g.number===3&&(!g.echo||g.phase!=='won'&&!g.echo.home)))drawFighters(g);
     c.restore();
@@ -299,7 +311,20 @@ const routePlay=(()=>{
         if(game.impactPause>0){
           game.impactPause--;carry-=1/60;continue;
         }
+        if(game.drive){
+          game.drive.tick();carry-=1/60;
+          if(game.drive.ready){
+            const remaining=carry;
+            start(3);carry=remaining;
+          }
+          continue;
+        }
+        if(game.arrival){
+          game.arrival.tick();
+          if(game.arrival.finished)game.arrival=null;
+        }
         game.update(1/60);game.bladeEffects.tick();carry-=1/60;
+        if(game.number===2&&game.phase==='won')beginDrive();
         if(game.nextStation){start(game.nextStation);return}
         if(game.offline){leave(false);networkControls.enter();return}
       }
@@ -317,6 +342,7 @@ const routePlay=(()=>{
   function pointer(ev,combatOnly=false){
     if(!game)return;
     ev.preventDefault();ev.stopImmediatePropagation();
+    if(game.drive)return;
     const point=game.echo?local(ev.clientX,ev.clientY):local(ev.offsetX,ev.offsetY);
     const onCar=game.orbit&&point.x>=332&&point.x<=936&&point.y>101&&point.y<294;
     if(orbit?.id===ev.pointerId){
@@ -355,6 +381,17 @@ const routePlay=(()=>{
   function keyboard(ev){
     if(!game)return;
     if(ev.target.closest?.('.stream-room')||game.echo?.editing())return;
+    if(game.drive&&!paused&&!ev.altKey&&!ev.ctrlKey&&!ev.metaKey){
+      if(ev.target.closest?.('button')&&['Enter','Space'].includes(ev.code))return;
+      if(!['KeyP','KeyH','KeyF','KeyR'].includes(ev.code)){
+        if(ev.code==='Tab')return;
+        ev.preventDefault();ev.stopImmediatePropagation();
+        if(ev.type!=='keydown'||ev.repeat)return;
+        if(ev.code==='Enter'||ev.code==='Space'){enableAudio();start(3)}
+        if(ev.code==='Escape')leave();
+        return;
+      }
+    }
     if(game.echo&&['KeyE','KeyQ','Enter'].includes(ev.code)&&!paused&&!ended&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){
       if(ev.target.matches('button')&&ev.code==='Enter')return;
       ev.stopImmediatePropagation();ev.preventDefault();
@@ -405,11 +442,13 @@ const routePlay=(()=>{
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
       coords:'1280x660. Origin top-left, feet anchors. x right, y down. Scale then translate. If rot, rotate clockwise.',viewport:v,
       player:actor(g.p),enemy:g.e?actor(g.e):null,speed:g.speed,gravity:g.gravity,ice:g.ice,wind:g.wind,move:g.move,bounds:[g.left,g.right],
-      platforms:g.platforms,buttons:g.buttons,bullets:g.bullets,scene:g.status()};
+      platforms:g.platforms,buttons:g.buttons,bullets:g.bullets,scene:g.status(),outro:(g.drive||g.arrival)?.status()};
   }
   function preview(){
     const key=location.hash.slice(1);
-    if(key==='story'||key==='hotrank')start(1);
+    if(key==='hotrank')start(1);
+    else if(key==='driveout')start(2,false,false,true);
+    else if(key==='todoubao')start(2,false,false,'short');
     else if(key==='level2')start(2);
     else if(key==='level3')start(3);
     else if(key==='level4')start(4);

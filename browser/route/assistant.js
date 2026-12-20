@@ -1,10 +1,5 @@
 'use strict';
 
-const echoPrompts=[
-    {title:'搭一座桥',text:'把两次点击之间的路径搭成桥。',answer:'我把两次点击排成了时间线。沿着生成的记录就能找到回声。'},
-    {title:'挡住弹幕',text:'帮我挡住回声的弹幕。',answer:'已分出三段缓存。站在绿色屏障后面，弹幕会被吸收。'},
-    {title:'追踪原视频',text:'能找到第二次点击的原视频吗？',answer:'找到了移动的时间片。站上去，它会载你靠近原视频。'}
-  ];
 routeStage(3,()=>{
   const prompts=echoPrompts;
   const s={time:0,phase:1,route:-1,age:0,printing:false,platforms:[],traced:false,
@@ -166,6 +161,10 @@ routeStage(3,()=>{
       ui=g.echo=mountEchoWorkspace(g,{state:s,prompts,ask:(text,i)=>ask(g,text,i),next:()=>{if(s.won)g.nextStation=4}});
       links=ui.links;
       g.askEcho=(text,route)=>ask(g,text,route);
+      g.takeLog=({first,interval,paint})=>{
+        s.testDrive={first,interval,paint};
+        s.intro='豆包工作 · 试驾记录中的两次点击相隔 '+interval+' 毫秒';
+      };
     },
     leave(){ui.destroy()},
     build(g){

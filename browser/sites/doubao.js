@@ -1,4 +1,10 @@
 'use strict';
+const echoPrompts=[
+    {title:'搭一座桥',text:'把两次点击之间的路径搭成桥。',answer:'我把两次点击排成了时间线。沿着生成的记录就能找到回声。'},
+    {title:'挡住弹幕',text:'帮我挡住回声的弹幕。',answer:'已分出三段缓存。站在绿色屏障后面，弹幕会被吸收。'},
+    {title:'追踪原视频',text:'能找到第二次点击的原视频吗？',answer:'找到了移动的时间片。站上去，它会载你靠近原视频。'}
+  ];
+
 siteUI.register(
   'doubao',
   '豆包工作',
@@ -458,7 +464,11 @@ siteUI.register(
     }
     // Leave ordinary tasks, attachments, selected writing skills and quoted
     // conversations with the workbench. Only explicit game prompts opt in.
-    const inGame=typeof routePlay!=='undefined'&&typeof echoPrompts!=='undefined';
+    const inGame=typeof routePlay!=='undefined'||!!document.getElementById('workbench-game');
+    function askEcho(text,route){
+      if(typeof bootWorkbenchGame==='function')bootWorkbenchGame();
+      return routePlay.askEcho(text,route);
+    }
     if(inGame){
       const row=document.createElement('div');
       row.className='db-followups';
@@ -471,7 +481,7 @@ siteUI.register(
         b.append(prompt.title);
         b.onclick=e=>{
           e.stopPropagation();
-          routePlay.askEcho(prompt.text,i);
+          askEcho(prompt.text,i);
         };
         row.append(b);
       }
@@ -495,7 +505,7 @@ siteUI.register(
       }
       if(gameQuestion(text)&&siteUI.active==='doubao'){
         input.value='';resizeInput();
-        if(routePlay.askEcho(text))return;
+        if(askEcho(text))return;
         input.value=text;resizeInput();
       }
       if(current?.clip&&newsChat){

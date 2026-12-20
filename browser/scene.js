@@ -218,7 +218,7 @@ function drawElement(t) {
 }
 function drawSword(){
   const a=bladePose(),s=actorScale(),charge=bladeFx.power();
-  const hot=charge===1,attack=player.cast>0||player.diving;
+  const hot=charge===1;
   const shine=hot?'#bc4b09':'#087399';
   if(charging!==null){
     const target=aimPoint();
@@ -236,11 +236,11 @@ function drawSword(){
   }
   if(inBattle()&&charging===null&&gameTime<boss.tip)
     label('距离太远，按住再松开发波',clamp(player.x,94,W-94),player.y-105*s,12,'#135c79','center',600);
-  const style=player.diving?'slashDown':attack?player.melee?(player.slashStyle||'slash1'):'castWave':'idle';
+  const style=tabCursor.attack||'idle';
   const goal=player.lastAim;
   const rot=goal?Math.atan2(goal.y-a.handY,a.face*(goal.x-a.handX)):0;
   drawCursorWeapon(c,player,s,gameTime,{style,anchor:a,hot,charge:charging===null?null:charge,
-    progress:player.diving?.4:1-player.cast/(player.melee?.24:.22),rotation:player.diving?Math.PI/2:rot});
+    progress:tabCursor.progress,rotation:player.diving?Math.PI/2:rot});
 }
 function drawStory(){
   if(boss)return;

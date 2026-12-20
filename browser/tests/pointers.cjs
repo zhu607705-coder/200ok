@@ -50,6 +50,10 @@ const root=process.env.GAME_URL||file('prologue');
     assert.equal(await cursor('.db-send'),link);
     assert.equal(await cursor('textarea'),'text');
     await open(file('小怪图鉴'));
+    assert.equal(await move(100,100),arrow); // Outside the hot rank grid.
+    assert.equal(await move(288,220),link);
+    await p.mouse.click(851,49);
+    await p.waitForURL(file('小怪图鉴')+'#tutorial');
     assert.equal(await move(100,100),link);
     assert.deepEqual(errors,[]);
     console.log('Cursors OK: arrow, link, disabled navigation, text, drag and resize, tutorial, offline, workbench and gallery');

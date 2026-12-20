@@ -2,29 +2,36 @@
 // Share the host canvas, clock and audio. The training room owns input only
 // while it is on screen. Its camera and character cannot mutate the sandbox.
 const lessonRun=(()=>{
+ const homeTitle=document.title;
  const lessonHost={
-   active:false,
-   finish(){
+   active:false,toRank:false,
+   finish(rank=false){
      if(!lessonHost.active)return;
      clearInput();
      lessonHost.active=false;
-     canvas.style.cursor='';
+     document.title=homeTitle;canvas.style.cursor='';
      restoreHostCanvas();
-     newsLevel.enter();
+     if(rank)routePlay.start(1);
+     else newsLevel.enter();
    }
  };
  function start(fromLink,quick=false){
    if(lessonHost.active||siteUI.active)return;
    releaseAll();
    newsLevel.hideSearch();
+   lessonHost.toRank=quick==='main'||quick==='#finalhit'||!fromLink;
    lessonHost.active=true;canvas.style.cursor='';
    canvas.focus({preventScroll:true});
    carry=last=0;
    configure();reset();
    if(fromLink){
+     if(quick==='main'){
+       document.title='今日头条 · 200 OK';
+       openedLevels.unlock('toutiao');
+     }
      audio=hostSound();
      if(rivals.preview[quick])rivals.spawn(rivals.preview[quick]);
-     else if(quick==='waterfall')startFeed();
+     else if(quick==='waterfall'||quick==='main')startFeed();
      else if(quick&&unlocked)startFeed(true);
      else confirmLink(true);
    }
@@ -363,6 +370,11 @@ const poses = {
     {base:18,lean:-2,sway:.6,compression:.95,spread:4,lift:2,steps:[[[3,18],[4,22]],[[-3,20],[-5,21]]]}
   ],
   apex: [{base:17,lean:1.8,sway:.6,spread:4,lift:1,steps:[[[4,17],[3,21]],[[-4,19],[-7,18]]]}],
+  windup: [
+    {base:19,lean:-1,sway:.4,compression:.96,spread:2,lift:.6,steps:[[[2,21],[4,24]],[[-3,21],[-5,24]]]},
+    {base:19.8,lean:-3,sway:1.4,compression:.92,spread:3,lift:1.2,steps:[[[3,21],[5,24]],[[-4,21],[-6,24]]]},
+    {base:20.5,lean:-4.8,sway:2.2,compression:.87,spread:5,lift:2.7,steps:[[[4,21],[6,24]],[[-5,21],[-8,24]]]}
+  ],
   brace:[{base:20.9,lean:4.4,sway:1,compression:.78,spread:4,lift:2,steps:[[[4,21],[3,24]],[[-4,22],[-6,24]]]}],
   flinch:[{base:19,lean:-5,sway:1,compression:.9,spread:2,lift:2,steps:[[[4,20],[6,23]],[[-2,21],[-4,23]]]}]
 };
@@ -506,20 +518,28 @@ const colors = { crown:"#f1e8d7", crownLight:"#f5dfbf", crownFace:"#ddc3a4", hai
 const warmPalette={...colors,hood:'#f0b394',hoodBack:'#b77166',hoodRim:'#ffe2bc',hoodLining:'#c49787',
  cloak:'#ed9976',cloakShade:'#c07e70',rim:'#ffd399',near:'#ffd6ac',far:'#c59384'};
 const count=8;
+function sample(name,index,action){
+ const pose=poses[name][index];
+ if(!shapes[name][index])shapes[name][index]=makeGlyphFrame(pose);
+ return {name,index,pose,action};
+}
 function select(p){
- if(p.stun>0&&!p.attackPose)return {name:'flinch',index:0,pose:poses.flinch[0]};
+ if(p.stun>0&&!p.attackPose)return sample('flinch',0);
+ if(p.winding>0&&p.ground>=0&&!p.attackPose){
+  const index=Math.min(2,Math.floor(3*p.winding));
+  return sample('windup',index);
+ }
  if(p.attackPose&&poses[p.attackPose]){
   const air=p.ground<0;
   const key=(air&&({slash1:'slashAir',slash2:'slashAir2',slashUp:'vault',castWave:'airCast'})[p.attackPose])||p.attackPose;
-  const frames=poses[key];
   const prog=clamp(p.attackProgress??.5,0,.999);
   const index=key==='slashDown'?Math.min(3,Math.floor(prog*4)):
     prog<.1?0:prog<.17?1:prog<.33?2:prog<.46?3:prog<.59?4:prog<.72?5:prog<.86?6:7;
-  return {name:p.attackPose,key,index,pose:frames[index]};
+  return sample(key,index,p.attackPose);
  }
  const name=p.dash?'dash':p.ground<0?(Math.abs(p.vy)<(p.apexSpeed||95)?'apex':p.vy<0?'jump':'fall'):p.land>=5?'brace':p.brake?'brake':Math.abs(p.vx)>.5?'run':'idle';
  const index=name==='dash'?dashFrameAt(p.dash/60):Math.floor(frame*1000/(60*(name==='idle'?95:78)))%poses[name].length;
- return {name,index,pose:poses[name][index]};
+ return sample(name,index);
 }
 function attach(p,pose){
  return {x:p.x+p.face*pose.lean*1.12,y:p.y+(pose.base-24.45-3.35)*4.05}
@@ -577,26 +597,26 @@ function step(p){
  }
 }
 function render(g,p,f,ghost=false,zoom=1){
- const {name,key=name,index,pose}=select(p);
+ const {name,index,pose}=select(p);
  const x=mix(p.px,p.x,f),y=mix(p.py,p.y,f);
  const dir=p.face,ink=p.id===1?colors:warmPalette;
  const a=g.globalAlpha,t=Math.floor(clock*1000/(60*86));
  const squish=p.land?3*Math.sin(p.land*Math.PI/8):0;
  const bob=(name==='run'&&index===2?-1.6:0)+squish;
  const lean=p.recoil?-p.recoil*.34:p.stun?-3:0;
- const rows=shapes[key][index]??=makeGlyphFrame(pose);
+ const rows=shapes[name][index];
  const shine=p.flash>1;
  g.save();g.translate(x,y);g.scale(zoom,zoom);
  font(g,5.55);
  const draw=(col,row,shade,edge,id)=>{
-  const n=Math.abs((Math.round(id)*59)^((edge?t:0)*131))%51;
+  const n=Math.abs((Math.round(id)*59)^(t*131))%51;
   const foot=shade==='near'||shade==='far';
   const fade=name==='idle'&&edge&&!foot&&shade!=='rim';
   if(fade&&n<6)return;
   g.globalAlpha=a*(fade&&n<20?.51:1);
   const face=shade.startsWith('crown')||shade==='hair';
-  const mark=foot?'ikW/M'[Math.abs(Math.round(id))%5]:fade&&n<20?'.':edge?'+=/i'[n%4]:
-   face?'=#@'[n%3]:'W+#@m#0Mv'[n%9];
+  const mark=foot?'i;lj+'[Math.abs(id)%5]:fade&&n<20?'.':edge?';:+i'[n%4]:
+   face?'=#@'[n%3]:'=+#@m#0vx'[n%9];
   label(g,mark,col,row,shine?'#fffbee':ink[shade])
  };
  const nodes=p.cloth;
@@ -625,28 +645,9 @@ function render(g,p,f,ghost=false,zoom=1){
  }
  for(const cell of rows){
   const {x:cx,y:cy,shade,edge}=cell;
-  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-3)continue;
+  if(!ghost&&shade==='cloakShade'&&cx<pose.lean*.39-1)continue;
   const upper=clamp((24-cy)/11,0,1);
   draw((cx*2.84+lean*upper)*dir,(cy-24.45)*4.04+bob*upper,shade,edge,cx*13+cy*3);
- }
- // The dark visor and two small bracket eyes stay fixed to the hood.
- if(!ghost){
-  const hx=((1.7+9/13*pose.lean+(pose.quarterView?.25:1))*2.84+lean)*dir;
-  const hy=(pose.base-9*(pose.compression||1)-3.25-24.45)*4.04+bob;
-  g.globalAlpha=a;
-  g.fillStyle=p.id===1?'#09283e':'#451f29';
-  g.beginPath();g.ellipse(hx,hy,pose.quarterView?11.6:10.3,8.9,-.1*dir,0,Math.PI*2);g.fill();
-  const eyes=p.id===1?'#8effff':'#ffc48c';
-  g.font='bold 8px Menlo,Consolas,monospace';
-  const blink=name==='idle'&&frame%210>201;
-  for(const side of [-1,1]){
-   g.fillStyle=shine?'#fff':eyes;
-   const ex=hx+dir*(side*(pose.quarterView?4.8:4.2)+(pose.quarterView?.3:1.1));
-   g.fillText(blink?'–':p.stun?'×':'[]',ex,hy+.6);
-  }
-  g.fillStyle=p.id===1?'#ffad36':'#fff0c6';
-  g.font='bold 9px Menlo,Consolas,monospace';
-  g.fillText('+',hx-3*dir,hy+13);
  }
  g.restore()
 }
@@ -657,7 +658,7 @@ return {init,step,render,select};
     const p=playerModel;
     frame=clock=0;motes.length=0;
     actor={id:1,x:p.x,y:p.y,px:p.x,py:p.y,
-      land:0,brake:0,face:1,vx:0,vy:0,ground:0,dash:0};
+      land:0,brake:0,face:p.face||1,vx:0,vy:0,ground:p.on===null?-1:0,dash:0};
     cursorV13.init(actor);
   }
   function step(playerModel=player,verticalUnits=1){
@@ -670,6 +671,7 @@ return {init,step,render,select};
     a.ground=p.on===null?-1:0;
     a.face=p.face;a.vx=p.vx;a.vy=p.vy*verticalUnits;
     a.stun=p.stun||0;a.flash=p.hitFlash||0;
+    a.winding=p.winding||0;
     if(p===player && typeof bladePose==='function' && (charging!==null||p.cast>0)){
       a.face=bladePose().face;
     }
@@ -691,9 +693,11 @@ return {init,step,render,select};
     // upward speed, but the blade must stay on the target during hitstop.
     if(p.impactPose){
       a.attackPose=p.impactPose;
-      a.attackProgress=p.impactPose==='slashDown'?.96:Math.max(.27,a.attackProgress);
+      a.attackProgress=p.impactPose==='slashDown'?.96:Math.max(.255,a.attackProgress);
+      a.hitPose=p.impactPose;
       p.impactPose=null;
-    }
+    }else if(a.hitPose&&a.hitPose===a.attackPose&&a.attackProgress<.255)a.attackProgress=.255;
+    else a.hitPose=null;
     a.swingLeft=p.swing||0;
     if(Math.abs(a.py-a.y)>100)cursorV13.init(a);
     for(const n of motes){n.life--;n.x+=n.vx;n.y+=n.vy;}
@@ -712,10 +716,10 @@ return {init,step,render,select};
     cursorV13.render(ctx,actor,1,false,.8*scale);
     ctx.restore();
   }
-  return {init,step,render,pose:()=>cursorV13.select(actor).name,
+  return {init,step,render,pose:()=>actor.attackPose||cursorV13.select(actor).name,
     get attack(){return actor.attackPose},
     get progress(){return actor.attackProgress||0},
-    get frame(){const clip=cursorV13.select(actor);return {pose:clip.key||clip.name,frame:clip.index}}};
+    get frame(){const clip=cursorV13.select(actor);return {pose:clip.name,frame:clip.index}}};
 })();
 
 'use strict';
@@ -1199,17 +1203,22 @@ function drop(){
  if(!p.on||p.on==='floor')return;
  p.drop=p.on;p.on=null;p.y+=2;p.vy=2;p.gravity=.62*layout.scale;p.coyote=p.jumpBuffer=0;
 }
-function strike(down=false){
+function strike(down=false,up=false,face=player.face){
  const p=player,L=level;
- if(L.stage==='reflow'||L.stage==='airdrop'||L.finished)return;
+ if(L.stage==='reflow'||L.stage==='airdrop'||L.finished||lockedInTrain())return;
  if(down&&p.on==='search'&&L.stage==='links')drop();
  if(down&&!p.on&&!p.dive){
-  p.dive=true;p.swing=0;p.vy=Math.max(16*layout.scale,geometry().gap/19);p.jumpBuffer=0;
+  queued=null;shots.cancelPose();p.bladeFace=p.face=face;
+  p.dive=true;p.swing=0;p.hit=false;p.vy=Math.max(16*layout.scale,geometry().gap/19);p.jumpBuffer=0;
   tone(540,100,.12);return;
  }
  if(p.dive||p.swing>0)return;
- p.swing=L.feed?feedSwingFrames:12;p.hit=false;p.bladeFace=p.face;L.slashId++;p.swingStyle=L.slashId%2?'slash1':'slash2';
- tone(670,185,L.feed?.145:.088,0,.03);
+ shots.cancelPose();
+ p.swing=p.swingFrames=L.feed?feedSwingFrames:12;
+ p.hit=false;p.bladeFace=p.face=face;L.slashId++;
+ p.swingStyle=up?'slashUp':clock-(p.lastSlash??-100)>36||p.swingStyle!=='slash1'?'slash1':'slash2';
+ p.lastSlash=clock;
+ tone(up?440:670,up?890:185,L.feed?.105:.078,0,.023);
 }
 function damage(from,amount=1){
  const p=player;
@@ -1219,16 +1228,21 @@ function damage(from,amount=1){
  if(!level.feed&&p.hp===1&&!level.protection){
   level.protection=true;hint('新手保护已开启，保留最后一格血。',100);dispatch('protection');
  }
- level.healthGlow=17;tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
+ level.healthGlow=17;p.hitFlash=5;
+ shots.emit('hurt',p.x,p.y-30*layout.scale,Math.sign(p.x-from)||1);
+ tone(230,72,.16);burst(p.x,p.y-22*layout.scale,'#d63146',8);
  if(p.hp===0){level.finished=true;level.feed.lost=true}
 }
-function hitBug(b){
+function hitBug(b,source='blade'){
  const p=player;
  b.hp--;b.hurt=10;b.flash=2;b.hitBy=level.slashId;
  b.x=clamp(b.x+Math.sign(b.x-p.x||p.face)*5*layout.scale,16,W-16);
- if(!p.hit)clickSound();level.stop=.035;p.hit=true;
+ const plunge=source==='dive';
+ if(source!=='wave')p.impactPose=plunge?'slashDown':p.swingStyle;
+ if(!p.hit)clickSound();level.stop=plunge?.062:.035;p.hit=true;
  p.cache=Math.min(3,p.cache+1);level.cacheGlow=17;
- shots.emit('hit',b.x,b.y-11*layout.scale);
+ shots.emit(plunge?'bounce':'hit',b.x,b.y-11*layout.scale,p.bladeFace||p.face,
+   plunge?Math.PI/2:p.swingStyle==='slashUp'?-Math.PI/2:-.18);
  burst(b.x,b.y-11*layout.scale,'#6d44c6',9);
  if(!b.hp){if(b===level.bug)releasePack();fracture('bug',b.x,b.y-11*layout.scale);tone(680,1310,.17,.05)}
  dispatch('bug-hit',{hp:b.hp,cache:p.cache})
@@ -1284,8 +1298,22 @@ function fightBug(b,lo,hi,swarm=false){
  const dx=b.x-p.x;
  const extra=swarm?4:0;
  const vertical=p.y>=b.y-(16+extra)*s&&p.y<=b.y+46*s;
- if(vertical&&p.swing>=6&&b.hitBy!==level.slashId&&dx*p.bladeFace>=-18*s&&Math.abs(dx)<=geometry().reach)hitBug(b);
+ const reach=p.swingStyle==='slashUp'?Math.abs(dx)<35*s:dx*p.bladeFace>=-14*s&&Math.abs(dx)<=geometry().reach;
+ const swing=p.swing>0&&p.swing<p.swingFrames&&p.swing>=p.swingFrames-6;
+ if(vertical&&swing&&b.hitBy!==level.slashId&&reach)hitBug(b);
  else if(!incognito.active()&&b.hp&&!b.hurt&&vertical&&Math.abs(dx)<(21+extra)*s)damage(b.x)
+}
+// Intersect the path of the feet before resolving the floor. This also
+// catches the exact frame in which a fast downward strike would land.
+function diveOnBug(lastY){
+ const p=player,L=level,s=layout.scale;
+ if(!p.dive||p.vy<=0||L.age<30||lastY>layout.floor-12*s)return;
+ const b=[L.bug,...L.pack].find(b=>b.hp&&!b.hurt&&Math.abs(b.x-p.x)<21*s&&p.y>=b.y-33*s);
+ if(!b)return;
+ p.y=b.y-25*s;hitBug(b,'dive');
+ lift(Math.min(77*s,geometry().jump*.55),16);
+ p.inv=Math.max(p.inv,10);p.push=0;
+ dispatch('pogo',{target:'bug'});
 }
 function combat(lastY){
  const m=geometry(),L=level,p=player,b=L.bug,a=L.ad;
@@ -1302,7 +1330,9 @@ function combat(lastY){
  const d=Math.abs(p.x-a.x);
  if(p.dive&&d<16*m.s&&lastY<=a.y+3*m.s&&p.y+18*m.s>=a.y){
   a.alive=false;L.adPogo=true;L.attempt=false;
+  p.impactPose='slashDown';
   fracture('ad',a.x,a.y+11*m.s);chime();
+  shots.emit('bounce',a.x,a.y,p.face,Math.PI/2);
   p.y=a.y-6*m.s;lift(p.y-layout.searchTop+21*m.s,23);
   p.inv=Math.max(40,p.inv);p.push=0;
   dispatch('pogo',{target:'ad'});return;
@@ -1341,7 +1371,7 @@ function tickPlayer(){
  const p=player,L=level,s=layout.scale;
  const axis=Number(held('right'))-Number(held('left'));
  const speed=L.feed?feedSpeed():clamp(W/2,252,406)*s;
- if(axis)p.face=axis;
+ if(axis&&!p.dive&&p.swing<=0)p.face=axis;
  p.vx+=clamp(axis*speed-p.vx,-speed*.28,speed*.28);
  p.x=clamp(p.x+p.vx*dt+p.push,15*s,W-15*s);p.push*=.74;
  if(L.stage==='approach'&&p.x>=geometry().trigger)trigger();
@@ -1361,6 +1391,7 @@ function tickPlayer(){
   p.vy+=p.gravity||.65*s;p.y+=p.vy;
   const ceiling=L.feed?-Infinity:layout.shell+75*s;
   if(p.y<ceiling){p.y=ceiling;p.vy=Math.max(0,p.vy)}
+  if(L.stage==='combat')diveOnBug(lastY);
   if(p.vy>0){
    const b=platforms.filter(a=>lastY<=a.y+.01&&p.y>=a.y&&a.id!==p.drop&&
     Math.abs(p.x-a.x)<=a.w/2+6*s).sort((a,b)=>a.y-b.y)[0];
@@ -1378,7 +1409,7 @@ function tickPlayer(){
   if(L.age>=32){setStage('links');tone(260,650,.16)}
  }
  if(L.feed)tickFeed();
- for(const key of ['jumpBuffer','coyote','swing','inv'])if(p[key])p[key]--;
+ for(const key of ['jumpBuffer','coyote','swing','inv','hitFlash'])if(p[key])p[key]--;
 }
 function tick(){
  const L=level;
@@ -1397,7 +1428,8 @@ function tick(){
    else tickPlayer()
   }
  }
- tabCursor.step()
+ shots.observe();
+ tabCursor.step(player,60)
 }
 
 'use strict';
@@ -1677,9 +1709,9 @@ function drawActor(){
  incognito.render(s);
  c.restore();
  const aim=shots.aim,face=aim?.face||(p.swing?p.bladeFace:p.face);
- const style=p.dive?'slashDown':aim?'castWave':p.swing?p.swingStyle:'idle';
- drawCursorWeapon(c,{x:p.x,y:p.y,face},s,gameTime,{style,
-  progress:p.dive?.4:aim?aim.progress:1-p.swing/(L.feed?feedSwingFrames:12),
+ const style=tabCursor.attack||'idle';
+ drawCursorWeapon(c,{x:p.x,y:p.y,face,on:p.on},s,gameTime,{style,
+  progress:tabCursor.progress,
   rotation:aim&&!p.dive?Math.atan2(Math.sin(aim.angle),face*Math.cos(aim.angle)):undefined});
  if(p.on==='link1')hand(p.x+25*s,p.y-82*s+Math.sin(clock/8)*2,.77*s);
 }
@@ -1713,7 +1745,7 @@ function draw(){
  if(L.stage!=='reflow'&&L.stage!=='airdrop'){
   line(0,layout.floor+1,W,layout.floor+1,'#dce1eb');
   box(0,layout.floor+2,W,H-layout.floor-2,0,'#fafbfd');
-  instruction();if(layout.touch)drawTouch();if(L.finished&&!rivals.finishFrame())endCard()
+  instruction();if(layout.touch)drawTouch();if(L.finished&&!rivals.finishFrame()&&!(embedded&&lessonHost.toRank&&L.feed?.finale!==undefined))endCard()
  }
 }
 
@@ -1804,7 +1836,7 @@ const feedStories=[
  ['音乐','在第四声鼓点后，灯光恢复','pulse',4,5],
  ['视频','接住四帧遗失的画面','catch',4,2],
  ['追踪','拦截最后四道异常信号','intercept',4,6],
- ['置顶','修复信息流，打开现场报道','pin',1,2]
+ ['置顶','击碎封印，修复置顶信息','pin',1,2]
 ].map(([category,title,key,goal,art],i)=>({category,title,key,goal,art,index:i+1}));
 // Different book routes, reproducible on restart.
 const deliveryOrder={6:[0,2,1,0],11:[2,1,0,2,1]};
@@ -2076,9 +2108,13 @@ function tickEvent(){
 // trail after the projectile is consumed, independent of the scrolling camera.
 const shots=(()=>{
  const scale=()=>clamp(layout.scale*.73,.46,.8);
- const fx=createBladeFx({scale,floor:()=>layout.floor,charging:()=>false,power:()=>0});
- let cursor=null,list=[],pointer=null,cool=0,pose=0,angle=0,face=1;
- function stop(){pointer=null}
+ const fx=createBladeFx({scale,verticalUnits:60,floor:()=>layout.floor-(level?.feed?.scroll||0),charging:()=>false,power:()=>0});
+ let cursor=null,list=[],pointer=null,cool=0,pose=0,angle=0,face=1,queuedAim=null;
+ function stop(acceptTap=false){
+  if(acceptTap&&pointer&&!pointer.pending&&!pointer.fired&&!player.dive&&cool<=6&&player.swing<=6)
+   queuedAim={x:pointer.x,y:pointer.y};
+  pointer=null;
+ }
  function point(e){
   if(e.pointerType==='mouse'||e.pointerType==='pen'){
    cursor={x:e.offsetX,y:e.offsetY};
@@ -2088,17 +2124,19 @@ const shots=(()=>{
  function keyboard(){
   if(pointer||!allowed())return;
   const p=player;
-  const target=cursor||{x:p.x+p.face*300,y:p.y-30*layout.scale+(level.feed?.scroll||0)};
+  const target=held('up')?{x:p.x,y:p.y-300+(level.feed?.scroll||0)}:
+    cursor||{x:p.x+p.face*300,y:p.y-30*layout.scale+(level.feed?.scroll||0)};
   pointer={id:'key',...target,pending:false,age:0};
   shoot()
  }
- function releaseKey(){if(pointer?.id==='key')stop()}
- function clear(){stop();list=[];cool=pose=0;if(player)player.wavePose=0;fx.clear()}
+ function releaseKey(){if(pointer?.id==='key')stop(true)}
+ function clear(){stop();queuedAim=null;list=[];cool=pose=0;if(player)player.wavePose=0;fx.clear()}
  function allowed(){return !level.finished&&!lockedInTrain()&&!['airdrop','reflow'].includes(level.stage)}
- function shoot(){
-  if(!pointer||cool||!allowed())return;
+ function shoot(aim=pointer){
+  if(!aim||cool||!allowed()||player.dive||player.swing>6)return;
+  aim.fired=true;queuedAim=null;
   const p=player,s=layout.scale;
-  const dx=pointer.x-p.x,dy=pointer.y-(level.feed?.scroll||0)-(p.y-30*s);
+  const dx=aim.x-p.x,dy=aim.y-(level.feed?.scroll||0)-(p.y-30*s);
   angle=Math.hypot(dx,dy)<2?(p.face<0?Math.PI:0):Math.atan2(dy,dx);
   face=p.face=dx===0?p.face:Math.sign(dx);
   const speed=clamp(W/68,9,18);
@@ -2128,10 +2166,9 @@ const shots=(()=>{
  function end(e){
   if(pointer?.id!==e.pointerId)return;
   const tap=pointer.pending&&e.type==='pointerup';
-  stop();
+  stop(e.type==='pointerup');
   if(tap){
-   if(Math.abs(e.offsetX-player.x)>6)player.face=e.offsetX>=player.x?1:-1;
-   action('hit')
+   action('hit',Math.abs(e.offsetX-player.x)>6?Math.sign(e.offsetX-player.x):player.face)
   }
  }
  function impact(w,x,y,r){
@@ -2146,7 +2183,7 @@ const shots=(()=>{
    const victims=[L.bug,...L.pack].filter(b=>b.hp&&impact(w,b.x,b.y-12*s,24*s));
    if(victims.length){
     const b=victims.sort((a,b)=>Math.abs(a.x-w.x)-Math.abs(b.x-w.x))[0];
-    hitBug(b);contact=true
+    hitBug(b,'wave');contact=true
    }else if(L.ad.alive&&impact(w,L.ad.x,L.ad.y+9*s,19*s)){
     hint('广告会挡住剑波，跳到上方再下劈。',62);contact=true
    }
@@ -2175,10 +2212,11 @@ const shots=(()=>{
   fx.sample(w);return true
  }
  function tick(){
-  fx.step();fx.motion(player);
+  fx.step();
   if(cool)cool--;
   if(pose)pose--;
   player.wavePose=pose;player.waveFace=face;
+  if(queuedAim&&!cool){shoot(queuedAim);queuedAim=null}
   if(pointer){
    if(++pointer.age>=16)pointer.pending=false;
    if(!pointer.pending)shoot()
@@ -2186,6 +2224,8 @@ const shots=(()=>{
   list=list.filter(advance);
  }
  return {clear,stop,begin,move,end,tick,point,keyboard,releaseKey,emit:fx.emit,draw:ctx=>fx.draw(ctx),
+   observe(){fx.motion(player)},
+   cancelPose(){queuedAim=null;pose=player.wavePose=0},
    get aim(){return pose?{angle,face,progress:1-pose/12}:null},
    state:()=>({cool,held:!!pointer,projectiles:list,...fx.state()})}
 })();
@@ -2410,6 +2450,7 @@ const rivals=(()=>{
  const active=()=>level?.feed?.event?.key==='bug'?level.feed.bugs.find(b=>b.index===level.feed.cleared+1):null;
  const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const pauseMotion=()=>lessMotion.matches;
+ const finaleFrames=()=>pauseMotion()?18:76;
  function phase(b,name,duration){
   b.phase=name;b.frames=duration;b.age=0;
   dispatch('rank-attack',{index:b.index,phase:name,hp:b.hp});
@@ -2431,7 +2472,7 @@ const rivals=(()=>{
  }
  function crack(b,power,ink){
   b.impact=power;b.shake=pauseMotion()?0:power;
-  for(let j=0;j<power*4;j++){
+  for(let j=0;j<power*(pauseMotion()?1:2);j++){
    const a=j*2.4,v=1+(j*31%19)*.42;
    b.fx.push({x:b.lane,y:-25,vx:v*Math.cos(a),vy:v*Math.sin(a)-2,life:18+j%17,ink:j%3?ink:'#ffad23',mark:'×+/!#*'[j%6]});
   }
@@ -2483,11 +2524,14 @@ const rivals=(()=>{
   phase(b,'open',tempo(b).open);b.block=0;
   crack(b,7,'#19ac99');tone(850,1260,.16);
  }
- function wound(b,parry=false){
+ function wound(b,parry=false,plunge=false){
   if(b.hurt||!b.hp)return;
   b.hits++;b.hp--;b.hurt=15;b.flash=4;b.hitBy=level.slashId;
   level.feed.event.count=b.max-b.hp;
-  player.hit=true;shots.emit('hit',b.x,b.y-24*layout.scale);
+  player.hit=true;
+  if(plunge||player.swing>0)player.impactPose=plunge?'slashDown':player.swingStyle;
+  const angle=plunge?Math.PI/2:player.swingStyle==='slashUp'?-Math.PI/2:player.swingStyle==='slash2'?.4:-.14;
+  shots.emit(plunge?'bounce':parry?'parry':'hit',b.x,b.y-24*layout.scale,player.bladeFace||player.face,angle);
   level.stop=parry?.087:.043;
   if(parry){b.parries++;player.inv=Math.max(player.inv,12);b.reward=30;}
   crack(b,parry?10:6,roster[b.index].color);
@@ -2558,25 +2602,26 @@ const rivals=(()=>{
    b.lane=lerp(b.from,b.to,smooth(u));sync()
   }
   const dx=b.x-p.x,dy=card.y-p.y,ground=Math.abs(dy)<20*s;
-  const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=-12*s&&dy<=49*s;
-  const reach=d=>Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
+  const rising=p.swingStyle==='slashUp';
+  const swing=swordLive(p)&&b.hitBy!==level.slashId&&dy>=(rising?-94:-12)*s&&dy<=(rising?9:49)*s;
+  const reach=d=>rising?Math.abs(d)<40*s:Math.abs(d)<82*s&&d*p.bladeFace>=-10*s;
   const blade=swing&&reach(dx);
   const mirror=b.index===12,clone=card.x-b.lane*card.w;
   const dive=p.dive&&p.vy>0&&dy>0&&dy<50*s&&Math.abs(dx)<28*s;
   // A pogo on a stunned rival never restarts its damage window.
   if(dive&&!b.hurt&&!b.tagged&&b.phase!=='tell'){
-   lift(geometry().step*.86,16);wound(b,b.phase!=='open');return
+   lift(geometry().step*.86,16);wound(b,b.phase!=='open',true);return
   }
   const counter=swing&&p.swing>=feedSwingFrames-5&&p.bladeFace*dx>=0&&!b.tagged;
   if(b.phase==='open'){
    if(blade)wound(b);
    else if(mirror&&swing&&reach(clone-p.x)){
-    b.block=24;b.hitBy=level.slashId;tone(310,120,.13);
+    b.block=24;b.hitBy=level.slashId;shots.emit('block',clone,card.y-24*s,p.bladeFace);
    }
    if(end&&b.phase==='open')warn(b);return
   }
   if(b.phase==='tell'){
-   if(blade&&!b.block){b.block=12;tone(210,90,.065)}
+   if(blade&&!b.block){b.block=12;shots.emit('block',b.x,card.y-24*s,p.bladeFace)}
    return
   }
   if(b.phase==='rush'){
@@ -2810,9 +2855,9 @@ const rivals=(()=>{
    label(q.mark,card.x+q.x*card.w,y+q.y*s,15*k,q.ink,'center',900,mono)
   }
   c.globalAlpha=1;
-  if(b.impact){
-   c.save();c.translate(x,y-28*k);c.rotate(-.52);c.globalAlpha=Math.min(1,b.impact/6);
-   for(const d of [-1,1])path('M0 -4L'+(d*124*k)+' 0L0 4Z',d===1?'#0ad6c0':'#f89628');
+  if(b.impact&&!b.hurt&&!pauseMotion()){
+   c.save();c.translate(x,y-28*k);c.rotate(-.52);c.globalAlpha=Math.min(.8,b.impact/8);
+   for(const d of [-1,1])path('M0 -3L'+(d*66*k)+' 0L0 3Z',d===1?'#0ad6c0':'#f89628');
    c.restore()
   }
   const msg=out?'击破！':b.phase==='recover'?(b.tagged?'未破防':'重新架防'):enter?'热榜入侵  /  '+r.name:b.reward?'完美反击':b.phase==='rage'?'强占榜首！':open?(moth?'青眼是真身':'破防 · 剩 '+(2-b.hits)+' 击'):b.phase==='swap'?'分身交换':b.block?'护甲格挡':r.move;
@@ -2853,7 +2898,7 @@ const rivals=(()=>{
  function finishFrame(){
   const f=level.feed;
   if(!f||f.finale===undefined)return false;
-  const t=(clock-f.finale)/76;
+  const t=(clock-f.finale)/finaleFrames();
   if(t>=1||pauseMotion())return false;
   const x=player.x,y=player.y+f.scroll;
   c.save();
@@ -2870,8 +2915,8 @@ const rivals=(()=>{
   at(W/2,cy,Math.min(1,W/430)*(1+.18*(1-t)**4),()=>{
    c.rotate(-.076);
    path('M-186 -42H201L179 39H-201Z','#de1734');
-   label('热 榜 夺 回',0,-3,46,WHITE,'center',950);
-   label('24  /  24     ·     200 OK',0,66,16,WHITE,'center',800,mono)
+   label(embedded&&lessonHost.toRank?'置 顶 解 除':'热 榜 夺 回',0,-3,46,WHITE,'center',950);
+   label(embedded&&lessonHost.toRank?'24 / 24  ·  热榜仍在异常推送':'24  /  24     ·     200 OK',0,66,16,WHITE,'center',800,mono)
   });
   c.restore();return true
  }
@@ -2879,7 +2924,7 @@ const rivals=(()=>{
   if(b.phase==='open'&&!b.hurt&&b.hits<2)wound(b);
   else if(b.phase!=='return'){b.block=14;tone(260,130,.08)}
  }
- return {waveHit,active,begin,step,hintText,render,sprite,rankRow,spawn,preview,detonate,finishFrame};
+ return {waveHit,active,begin,step,hintText,render,sprite,rankRow,spawn,preview,detonate,finishFrame,finaleFrames};
 })();
 
 'use strict';
@@ -3466,13 +3511,16 @@ function listen(target,event,fn){
  },true);
 }
 function openReport(){
- if(embedded)lessonHost.finish();
+ if(embedded)lessonHost.finish(lessonHost.toRank&&location.hash!=='#tutorial');
  else if(location.hash==='#practice')startFeed(true);
- else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
+ else location.assign(location.protocol==='file:'?'prologue.html#hotrank':'./#hotrank');
 }
 function retryOrRead(){
  if(level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
- if(level.feed.finale!==undefined&&clock-level.feed.finale<16)return;
+ if(level.feed.finale!==undefined){
+  if(clock-level.feed.finale<16)return;
+  if(embedded&&lessonHost.toRank){lessonHost.finish(true);return}
+ }
  if(level.feed.lost)startFeed(true,level.feed.checkpoint);else openReport();
 }
 function replay(){
@@ -3480,10 +3528,10 @@ function replay(){
  if(level.stage!=='reflow')startFeed(true);
 }
 const buttons=new Set(),touches=new Map();
-let lastTap=-100,wasOnLink=false,queued=false;
+let lastTap=-100,wasOnLink=false,queued=null;
 const held=key=>buttons.has(key)||[...touches.values()].includes(key);
 function clearInput(){
- shots.clear();buttons.clear();touches.clear();thumb.clear();queued=false;lastTap=-100;wasOnLink=false;
+ shots.clear();buttons.clear();touches.clear();thumb.clear();queued=null;lastTap=-100;wasOnLink=false;
  if(player)player.jumpBuffer=0;
 }
 function soundOn(){
@@ -3500,7 +3548,7 @@ function confirmLink(skip=false){
  clearInput();level.tipTime=0;setStage('reflow');
  clickSound();clickSound(.112);dispatch('link-enter',{url:goURL});
 }
-function action(key){
+function action(key,aimFace){
  const p=player,L=level;
  if(L.stage==='reflow'||L.stage==='airdrop')return;
  if(L.finished){retryOrRead();return}
@@ -3516,15 +3564,17 @@ function action(key){
  }
  if(key==='hit'||key==='pogo'){
   const down=key==='pogo'||held('down');
+  const up=(held('up')||thumb.raised)&&!down;
+  const face=aimFace||Number(held('right'))-Number(held('left'))||p.face;
   if(!down&&p.swing>0){
-   if(L.feed?.event?.retry&&p.on==='card16'){queued=false;p.swing=0}
-   else{if(!L.feed||p.swing<=6)queued=true;return}
+   if(L.feed?.event?.retry&&p.on==='card16'){queued=null;p.swing=0}
+   else{if(p.swing<=6)queued={up,face};return}
   }
-  strike(down)
+  strike(down,up,face)
  }
 }
 const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'down',
- ArrowDown:'down',Space:'jump',KeyJ:'hit',KeyK:'wave',KeyE:'confirm',KeyF:'confirm'};
+ ArrowDown:'down',KeyW:'up',ArrowUp:'up',Space:'jump',KeyJ:'hit',KeyK:'wave',KeyE:'confirm',KeyF:'confirm'};
 listen(window,'keydown',e=>{
  const key=bindings[e.code];
  if(!key||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
@@ -3582,8 +3632,7 @@ listen(canvas,'pointerdown',e=>{
  lastTap=-100;
  if(level.stage==='links'&&player.on==='link1')return;
  if(e.pointerType==='touch'||e.pointerType==='pen'){shots.begin(e,true);return}
- if(Math.abs(player.x-x)>6)player.face=x>=player.x?1:-1;
- action('hit')
+ action('hit',Math.abs(player.x-x)>6?Math.sign(x-player.x):player.face)
 });
 listen(canvas,'dblclick',e=>{if(overLink(e.offsetX,e.offsetY))confirmLink()});
 for(const name of ['pointercancel','pointerup','lostpointercapture'])listen(canvas,name,e=>{thumb.end(e);shots.end(e)});
@@ -3607,9 +3656,16 @@ function simulate(ms){
    carry-=pause;level.stop-=pause;
    if(carry<dt-1e-10)break;
   }
-  if(queued&&player.swing===0){queued=false;strike(false)}
+  if(queued&&player.swing===0){
+    const next=queued;queued=null;strike(false,next.up,next.face);
+  }
   if(player.on!=='link1')wasOnLink=false;
-  tick();carry-=dt
+  tick();carry-=dt;
+  const finale=level.feed?.finale;
+  if(embedded&&lessonHost.toRank&&finale!==undefined&&clock-finale>=rivals.finaleFrames()){
+   lessonHost.finish(true);
+   return;
+  }
  }
  draw()
 }
@@ -3625,7 +3681,7 @@ listen(document,'visibilitychange',blurGame);
 listen(window,'resize',()=>{resizeGame();draw()});
 const describe=()=>JSON.stringify({
  stage:level.stage,pose:tabCursor.pose(),wave:shots.state(),plugin:{active:incognito.active(),safe:incognito.safe(),frames:level.hatTicks},pack:level.pack,pair:level.pair,nextPair:level.nextPair,frame:clock,age:level.age,time:gameTime,viewport:[W,H],origin:'top-left, y down; player at feet',
- player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,
+ clip:tabCursor.frame,player,bug:level.bug,ad:level.ad,lock:level.lock,misses:level.misses,
  protection:player.hp===1&&!level.feed,pogo:level.adPogo,unlocked,freeze:level.stop,
  surfaces:surfaces(),trigger:geometry().trigger,jump:geometry().jump,feed:level.feed,finished:level.finished
 },(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);
@@ -3638,15 +3694,22 @@ if(!embedded){
  draw();requestAnimationFrame(loop);
 }
 
+ function preview(){
+   const hash=location.hash;
+   if(hash==='#level1'||hash==='#story')start(true,'main');
+   else if(rivals.preview[hash])start(true,hash);
+   else if(hash==='#tutorial')start(false);
+   else if(hash==='#waterfall')start(true,'waterfall');
+ }
  window.addEventListener('hashchange',()=>{
    if(lessonHost.active){
-     clearInput();lessonHost.active=false;restoreHostCanvas();
+     clearInput();lessonHost.active=false;
+     if(!routePlay.active)document.title=homeTitle;
+     restoreHostCanvas();
    }
-   if(rivals.preview[location.hash])start(true,location.hash);
-   if(location.hash==='#tutorial')start(false);
-   if(location.hash==='#waterfall')start(true,'waterfall');
+   preview();
  });
- return {start,preview:rivals.preview,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
+ return {start,preview,pests,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
 })();
 function restoreHostCanvas(){resize();draw()}
 function hostSound(){enableAudio();return audio}
