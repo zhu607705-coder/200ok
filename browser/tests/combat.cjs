@@ -112,6 +112,21 @@ async function check(browser){
   assert(contact(s,'parry')&&s.player.hitstop>0);await shot('duel');
   assert.equal((await step(2)).clock,s.clock);
 
+  // A sustained block reduces posture, never damages HP, and cannot stop red slams.
+  await open('track');await k.down('l');s=await step(154);
+  assert.equal(s.player.hp,12);assert.equal(s.enemy.hp,s.enemy.max);
+  assert.equal(s.scene.marshal.blocks,1);assert.equal(s.scene.marshal.parries,0);
+  assert.equal(s.scene.marshal.posture,s.scene.marshal.maxPosture-9);
+  s=await step(738);
+  assert.equal(s.scene.marshal.move,'brake');assert(!s.scene.marshal.blockable);
+  await shot('red');s=await step(50);await k.up('l');
+  assert.equal(s.player.hp,11);assert.equal(s.scene.marshal.blocks,3);
+  // A cut that lands just before an incoming hit still has its parry frames.
+  await open('track');await k.press('s');await step(146);
+  await k.press('j');s=await step(12);
+  assert.equal(s.scene.marshal.parries,1);assert.equal(s.player.hp,12);
+  assert.equal(s.scene.marshal.state,'counter');
+
   await open('offline');
   await k.press('Space');await step(34);await k.press('j');s=await step(9);
   assert.equal(s.player.on,'floor');assert.equal(s.pose,'slash1');
