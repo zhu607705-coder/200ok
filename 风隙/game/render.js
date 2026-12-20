@@ -128,10 +128,26 @@ function drawFx(g){
   }
   g.restore()
  }
- for(const p of particles){
-  const fade=p.age/p.life;
-  font(g,Math.round(p.size));
-  glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color)
+ if(particles.length){
+  const buckets=drawFx.b||(drawFx.b=Array.from({length:33},()=>[]));
+  let minS=32,maxS=0;
+  for(let i=0;i<particles.length;i++){
+   const p=particles[i];
+   const sz=Math.min(32,Math.max(7,Math.round(p.size)));
+   if(sz<minS)minS=sz;
+   if(sz>maxS)maxS=sz;
+   buckets[sz].push(p);
+  }
+  for(let sz=minS;sz<=maxS;sz++){
+   const list=buckets[sz];
+   if(!list.length)continue;
+   font(g,sz);
+   for(let i=0;i<list.length;i++){
+    const p=list[i],fade=p.age/p.life;
+    glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color);
+   }
+   list.length=0;
+  }
  }
  g.restore()
 }

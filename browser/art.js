@@ -14,8 +14,19 @@ function box(x,y,w,h,r,fill,stroke,lw=1) {
   if(stroke){ c.strokeStyle=stroke; c.lineWidth=lw; c.stroke(); }
 }
 function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
+const pathCache=new Map();
+function cachedPath(d){
+  if(typeof d!=='string')return d;
+  let p=pathCache.get(d);
+  if(!p){
+    if(pathCache.size>=2048)pathCache.clear();
+    p=new Path2D(d);
+    pathCache.set(d,p);
+  }
+  return p;
+}
 function path(d,fill,stroke,lw=1.8) {
-  const p = typeof d==='string'?new Path2D(d):d;
+  const p = cachedPath(d);
   if(fill){c.fillStyle=fill;c.fill(p);}
   if(stroke){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke(p);}
 }
@@ -124,8 +135,48 @@ function keyboardNote(text,x,y,w,accent='#536984'){
 }
 // One set of v13 glyphs for the new tab, workbench, tutorial and arenas.
 // Bright pages need dark lettering. Dark pages keep the native luminous ink.
+const grayCache=new Map();
+function grayTone(color,amount){
+  if(!color||amount<=0)return color;
+  const q=Math.min(256,Math.max(0,Math.round(amount*256)));
+  if(!q)return color;
+  const key=color+'@'+q;
+  const hit=grayCache.get(key);
+  if(hit)return hit;
+  const g=q/256;
+  let r=0,gr=0,b=0,alpha='';
+  if(color[0]==='#'){
+    if(color.length===4||color.length===5){
+      r=parseInt(color[1]+color[1],16);
+      gr=parseInt(color[2]+color[2],16);
+      b=parseInt(color[3]+color[3],16);
+      if(color.length===5)alpha=color[4]+color[4];
+    }else{
+      r=parseInt(color.slice(1,3),16);
+      gr=parseInt(color.slice(3,5),16);
+      b=parseInt(color.slice(5,7),16);
+      if(color.length===9)alpha=color.slice(7,9);
+    }
+  }else if(color.startsWith('rgb')){
+    const nums=color.match(/[\d.]+/g);
+    if(!nums||nums.length<3)return color;
+    r=+nums[0];gr=+nums[1];b=+nums[2];
+    if(nums.length>3)alpha=Math.round(clamp(+nums[3],0,1)*255).toString(16).padStart(2,'0');
+  }else return color;
+  // Exact W3C Filter Effects Rec.709 grayscale(amount) matrix.
+  const luma=.2126*r+.7152*gr+.0722*b;
+  const nr=Math.round(clamp(r+(luma-r)*g,0,255)).toString(16).padStart(2,'0');
+  const ng=Math.round(clamp(gr+(luma-gr)*g,0,255)).toString(16).padStart(2,'0');
+  const nb=Math.round(clamp(b+(luma-b)*g,0,255)).toString(16).padStart(2,'0');
+  const out='#'+nr+ng+nb+alpha;
+  if(grayCache.size>=2048)grayCache.clear();
+  grayCache.set(key,out);
+  return out;
+}
 const cursorGlyphs=(()=>{
   const paper=new Map();
+  let gray=0;
+  function setGray(v=0){gray=v}
   function font(ctx,size){
     ctx.font='bold '+(size*1.07)+'px '+mono;
     ctx.textAlign='center';ctx.textBaseline='middle';
@@ -135,10 +186,11 @@ const cursorGlyphs=(()=>{
       const channels=color.slice(1).match(/../g).map(hex=>parseInt(hex,16));
       paper.set(color,'rgb('+channels.map(v=>Math.max(7,(v-139)*1.33)).join(',')+')');
     }
-    ctx.fillStyle=night?color:paper.get(color);
+    const resolved=night?color:paper.get(color);
+    ctx.fillStyle=gray>0?grayTone(resolved,gray):resolved;
     ctx.fillText(mark,x,y);
   }
-  return {font,paint};
+  return {font,paint,setGray};
 })();
 
 function asciiSword(len,time,options={}){
@@ -158,6 +210,8 @@ function bladeTrack(style,t,air=false){
   return {first,sweep,cut,settle};
 }
 const combatMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const gleamOuterPath=new Path2D('M-18 0L-3 -2L0 -12L2 -2L21 0L2 2L0 12L-3 2Z');
+const gleamInnerPath=new Path2D('M-12 0L0 -2L13 0L0 2Z');
 // The moving edge is continuous, the tail breaks into a few printed glyphs.
 // All positions are in the fighter's hand space and share the physical swing.
 function drawBladeArc(g,style,t,ink,edge,night,rotation=0,air=false,length=67,mode='dual'){
@@ -229,8 +283,8 @@ function drawBladeArc(g,style,t,ink,edge,night,rotation=0,air=false,length=67,mo
       g.globalAlpha=alpha*gleam;
       g.translate(length*Math.cos(tip),length*Math.sin(tip));g.rotate(tip+.55);
       g.scale(gleam,gleam);
-      g.fillStyle=rim;g.fill(new Path2D('M-18 0L-3 -2L0 -12L2 -2L21 0L2 2L0 12L-3 2Z'));
-      g.fillStyle='#fffde8';g.fill(new Path2D('M-12 0L0 -2L13 0L0 2Z'));
+      g.fillStyle=rim;g.fill(gleamOuterPath);
+      g.fillStyle='#fffde8';g.fill(gleamInnerPath);
     }
   }
   g.restore();
@@ -269,7 +323,7 @@ function drawThrust(g,t,down,ink,edge,night){
   }
   g.restore()
 }
-function drawImpactCross(c,im){
+function drawImpactCross(c,im,core='#ffffff'){
   const k=clamp(im.life/im.maxLife,0,1);
   c.save();c.translate(im.x,im.y);c.rotate(im.ang);
   // Long crisp impact slash cross (Hollow Knight hit-spark!)
@@ -279,12 +333,12 @@ function drawImpactCross(c,im){
   c.fillStyle=im.ink;
   c.beginPath();
   c.moveTo(-len,0);c.lineTo(0,-thick);c.lineTo(len,0);c.lineTo(0,thick);c.closePath();c.fill();
-  c.fillStyle='#ffffff';
+  c.fillStyle=core;
   c.beginPath();
   c.moveTo(-len*.78,0);c.lineTo(0,-thick*.55);c.lineTo(len*.78,0);c.lineTo(0,thick*.55);c.closePath();c.fill();
   c.rotate(Math.PI/2);
   c.globalAlpha=k*.75;
-  c.fillStyle='#ffffff';
+  c.fillStyle=core;
   c.beginPath();
   c.moveTo(-len*.42,0);c.lineTo(0,-thick*.45);c.lineTo(len*.42,0);c.lineTo(0,thick*.45);c.closePath();c.fill();
   c.restore();

@@ -22,12 +22,22 @@ function createBladeFx(overlay=null){
   };
   // Canvas filters composite each glyph separately. Resolve the night colours once.
   const nightInk=Object.create(null);
-  for(const [source,hex] of Object.entries(ink)){
-    nightInk[source]='#'+(0xffffff-parseInt(hex.slice(1),16)).toString(16).padStart(6,'0');
+  const invHexCache=Object.create(null);
+  function invHex(hex){
+    let out=invHexCache[hex];
+    if(!out){
+      out=invHexCache[hex]='#'+(0xffffff-parseInt(hex.slice(1),16)).toString(16).padStart(6,'0');
+    }
+    return out;
   }
+  for(const [source,hex] of Object.entries(ink)){
+    nightInk[source]=invHex(hex);
+  }
+  const fontTable=Array.from({length:40},(_,n)=>'bold '+Math.max(7,n)+'px Menlo,Consolas,monospace');
   let palette=ink;
   function font(g,n){
-    g.font='bold '+Math.max(7,n)+'px Menlo,Consolas,monospace';
+    const sz=Math.max(7,n|0);
+    g.font=sz<40?fontTable[sz]:'bold '+sz+'px Menlo,Consolas,monospace';
     g.textAlign='center';g.textBaseline='middle';
   }
   function label(g,str,x,y,color){
@@ -323,10 +333,26 @@ function drawFx(g){
   }
   g.restore()
  }
- for(const p of particles){
-  const fade=p.age/p.life;
-  font(g,Math.round(p.size));
-  glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color)
+ if(particles.length){
+  const buckets=drawFx.b||(drawFx.b=Array.from({length:33},()=>[]));
+  let minS=32,maxS=0;
+  for(let i=0;i<particles.length;i++){
+   const p=particles[i];
+   const sz=Math.min(32,Math.max(7,Math.round(p.size)));
+   if(sz<minS)minS=sz;
+   if(sz>maxS)maxS=sz;
+   buckets[sz].push(p);
+  }
+  for(let sz=minS;sz<=maxS;sz++){
+   const list=buckets[sz];
+   if(!list.length)continue;
+   font(g,sz);
+   for(let i=0;i<list.length;i++){
+    const p=list[i],fade=p.age/p.life;
+    glyph(g,dissolve(p.chars,fade,p.size),p.x,p.y,decay(fade,.10,1),p.color);
+   }
+   list.length=0;
+  }
  }
  g.restore()
 }
@@ -356,8 +382,11 @@ function drawFx(g){
     else if(guard)tone(910,660,.05);
     else if(!landing)tone(kind==='bounce'?197:145,48,.08);
   }
-  function drawImpacts(g){
+  function drawImpacts(g,night=false){
+    const altShard=night?invHex('#ffb93b'):'#ffb93b';
+    const crossCore=night?'#000000':'#ffffff';
     for(const a of impacts){
+      const mainInk=night?invHex(a.ink):a.ink;
       const u=a.age/a.life,fade=(1-u)**1.55,slam=a.kind==='slam';
       g.save();g.translate(a.x,a.y);g.scale(a.dir*a.size,a.size);
       if(!slam)g.rotate(a.angle);
@@ -365,23 +394,23 @@ function drawFx(g){
       if(!calm.matches){
         const radius=8+44*(1-(1-u)**3);
         g.globalAlpha=alpha*fade*.78;
-        g.lineWidth=3*(1-u)+.7;g.strokeStyle=a.ink;
+        g.lineWidth=3*(1-u)+.7;g.strokeStyle=mainInk;
         g.beginPath();g.ellipse(0,0,radius*1.14,radius*(slam?.19:.74),0,0,TAU);g.stroke();
         // Strong near the contact, brief and directional at the far edge.
         for(let j=0;j<8;j++){
           const theta=slam?-Math.PI*(j+.5)/8:(j-3.5)*.35+(j%3===0?Math.PI:0);
           const tip=(28+((j*19)%29))*(.55+u),start=tip*(.15+.85*u);
           g.save();g.rotate(theta);
-          g.fillStyle=j%2?a.ink:'#ffb93b';
+          g.fillStyle=j%2?mainInk:altShard;
           g.beginPath();g.moveTo(start,-2.3*fade);g.lineTo(tip,0);g.lineTo(start,2.3*fade);g.closePath();g.fill();
           g.restore();
         }
       }
       if(!slam){
         g.globalAlpha=alpha*fade;
-        g.fillStyle=a.ink;
+        g.fillStyle=mainInk;
         g.beginPath();g.arc(0,0,8*fade,0,TAU);g.fill();
-        drawImpactCross(g,{x:0,y:0,life:a.life-a.age,maxLife:a.life,ang:-.48,len:calm.matches?18:39,thick:6,ink:a.ink});
+        drawImpactCross(g,{x:0,y:0,life:a.life-a.age,maxLife:a.life,ang:-.48,len:calm.matches?18:39,thick:6,ink:mainInk},crossCore);
       }
       g.restore();
     }
@@ -473,11 +502,12 @@ function drawFx(g){
     const z=scale();
     g.scale(z,z);
     drawTraces(g,1);drawFx(g);
-    // Only the occasional solid impact shapes still need inversion.
-    if(night&&(impacts.length||arcs.some(a=>a.kind==='clash')))g.filter='invert(1)';
-    drawImpacts(g);
+    // Invert solid impact colors directly in sRGB to avoid per-shape full-canvas Skia filter passes.
+    drawImpacts(g,night);
+    const clashInk=night?invHex('#088fac'):'#088fac';
+    const clashCore=night?'#000000':'#ffffff';
     for(const a of arcs)if(a.kind==='clash'){
-      drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:'#088fac'});
+      drawImpactCross(g,{x:a.x,y:a.y,life:a.span-a.age,maxLife:a.span,ang:-.44,len:65,thick:5,ink:clashInk},clashCore);
     }
     g.restore();
   }

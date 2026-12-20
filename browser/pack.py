@@ -36,8 +36,9 @@ image = base64.b64encode((assets / 'offline.png').read_bytes()).decode()
 def inline(match, included=None):
     name = match.group(1) or match.group(2)
     text = (assets/name).read_text()
+    prefix = ''
     if name == 'sites/shell.js':
-        media = {}
+        blobs = []
         for path in sorted((assets/'sites/assets').iterdir()):
             # Exclude the legacy reference logos from all playable bundles.
             if path.name in {'work.png', 'toutiao.png', 'yuezhen.svg'}:
@@ -46,13 +47,16 @@ def inline(match, included=None):
                 continue
             mime = mimetypes.guess_type(path.name)[0]
             if path.is_file() and mime and mime.startswith(('image/', 'video/')):
-                media[path.name] = f'data:{mime};base64,' + base64.b64encode(path.read_bytes()).decode()
+                uri = f'data:{mime};base64,' + base64.b64encode(path.read_bytes()).decode()
+                blobs.append(f'<script type="text/plain" data-site-asset="{path.name}">{uri}</script>')
         marker = '/* @site-files */'
         if text.count(marker) != 1:
             raise ValueError('Missing site asset table')
-        text = text.replace(marker, json.dumps(media)[1:-1])
+        text = text.replace(marker, '')
+        if blobs:
+            prefix = '\n'.join(blobs) + '\n'
     tag = 'style' if name.endswith('.css') else 'script'
-    return f'<{tag}>\n{text}\n</{tag}>'
+    return f'{prefix}<{tag}>\n{text}\n</{tag}>'
 
 tags = re.compile(r'<link rel="stylesheet" href="browser/([^"]+)">|<script src="browser/([^"]+)"></script>')
 packed = tags.sub(inline, (root/'index.html').read_text())

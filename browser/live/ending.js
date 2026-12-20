@@ -1,12 +1,12 @@
 'use strict';
-function liveAddress(address,broken=false){
+function liveAddress(address,broken=false,tint=v=>v){
   box(0,0,1280,42,0,'#fff');
-  for(const [i,key] of ['back','forward','reload'].entries())icon(key,22+36*i,21,18,i===1?'#9b9fa4':'#404650');
-  box(118,5,1090,32,18,'#eff3f9');
-  label('☷',138,21,17,'#5b6371');
-  label(address,160,21,14,broken?'#b44033':'#363940','left',400,sans);
-  icon('star',1185,21,17,'#677384');icon('puzzle',1230,21,18,broken?'#d53139':'#606571');
-  for(let i=-1;i<=1;i++)dot(1260,21+i*5,1.4,'#5c6576');
+  for(const [i,key] of ['back','forward','reload'].entries())icon(key,22+36*i,21,18,tint(i===1?'#9b9fa4':'#404650'));
+  box(118,5,1090,32,18,tint('#eff3f9'));
+  label('☷',138,21,17,tint('#5b6371'));
+  label(address,160,21,14,tint(broken?'#b44033':'#363940'),'left',400,sans);
+  icon('star',1185,21,17,tint('#677384'));icon('puzzle',1230,21,18,tint(broken?'#d53139':'#606571'));
+  for(let i=-1;i<=1;i++)dot(1260,21+i*5,1.4,tint('#5c6576'));
 }
 function drawLiveTop(g){
   if(!g.domChrome&&g.phase!=='boss')liveAddress('https://www.douyin.com');
@@ -67,35 +67,40 @@ function drawLiveEnding(g){
     return;
   }
   const gray=clamp((t-2.8)/.3,0,1);
+  // Avoid per-primitive full-canvas Skia filter layers (~450ms/frame stall);
+  // desaturate exact Rec.709 colors directly in sRGB instead.
+  const tint=gray>0?col=>grayTone(col,gray):col=>col;
   c.save();
-  if(gray>0)c.filter='grayscale('+gray+')';
   box(0,0,1280,660,0,'#fff');
-  if(!g.domChrome)liveAddress(t>=3.1?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.example',t>=3.1);
+  if(!g.domChrome)liveAddress(t>=3.1?'ERR_INTERNET_DISCONNECTED':'https://www.feishu.example',t>=3.1,tint);
   const a=clamp((t-.3)/.5,0,1);
   if(t<3.1){
-    box(0,42,1280*Math.min(.99,t*.45),3,1,'#3370ff');
+    box(0,42,1280*Math.min(.99,t*.45),3,1,tint('#3370ff'));
     c.save();c.globalAlpha=a*(1-gray);
-    box(0,46,231,614,0,'#f6f7f9');
+    box(0,46,231,614,0,tint('#f6f7f9'));
+    const skel=tint('#e5e9ef');
     for(let i=0;i<10;i++){
       const y=114+48*i;
-      dot(44,y,11,'#e5e9ef');box(68,y-7,96+22*(i%3),14,6,'#e5e9ef');
+      dot(44,y,11,skel);box(68,y-7,96+22*(i%3),14,6,skel);
     }
-    box(279,103,289,28,6,'#e7eaf0');
-    for(let i=0;i<7;i++)box(279,166+i*57,775-80*(i%3),14,7,'#f2f4f7');
+    box(279,103,289,28,6,tint('#e7eaf0'));
+    const rowFill=tint('#f2f4f7');
+    for(let i=0;i<7;i++)box(279,166+i*57,775-80*(i%3),14,7,rowFill);
     box(542,239,236,162,18,'#fff');
     at(660,304,1,()=>{
       c.rotate((t<2.2?t:Math.floor(t*6)/6)*6.5);
-      c.beginPath();c.arc(0,0,22,0,4.8);c.strokeStyle='#3370ff';c.lineWidth=4;c.stroke();
+      c.beginPath();c.arc(0,0,22,0,4.8);c.strokeStyle=tint('#3370ff');c.lineWidth=4;c.stroke();
     });
-    label(t<2.2?'正在加载…':'正在加载… 99%',660,359,17,'#64718a');
-    line(277,542,1210,542,'#dde0e9',2);c.restore();
+    label(t<2.2?'正在加载…':'正在加载… 99%',660,359,17,tint('#64718a'));
+    line(277,542,1210,542,tint('#dde0e9'),2);c.restore();
   }
   if(t>=2.8&&t<3.18){
     const slide=(t-2.8)*1800;
-    at(1030-slide,34,.88,()=>path('M-23 -12L0 -28 21 -14 32 10 5 6 -12 16 -44 15Z','#161820'));
+    const shardLight=tint('#ccd2dbab'),shardDark=tint('#161922bb');
+    at(1030-slide,34,.88,()=>path('M-23 -12L0 -28 21 -14 32 10 5 6 -12 16 -44 15Z',tint('#161820')));
     for(let i=0;i<110;i++){
       const y=(i*137+slide*.7)%657;
-      box((i*173+Math.sin(i)*slide+1700)%1280,y,38+i%13*16,2+i%6,0,i%6?'#ccd2dbab':'#161922bb');
+      box((i*173+Math.sin(i)*slide+1700)%1280,y,38+i%13*16,2+i%6,0,i%6?shardLight:shardDark);
     }
   }
   if(t>=3.1){
@@ -104,8 +109,9 @@ function drawLiveEnding(g){
     dinoSprite(955,542,1.09,t<3.3?1:-1,'idle',t);
     label('未连接到互联网',635,258,29,'#414141','center',500);
     label('ERR_INTERNET_DISCONNECTED',635,301,14,'#777','center',400,mono);
-    label('离线模式不可用',1164,65,13,'#8d423e','right');
+    label('离线模式不可用',1164,65,13,tint('#8d423e'),'right');
   }
-  arenaRig.draw(g.p,false);
+  cursorGlyphs.setGray(gray);
+  try{arenaRig.draw(g.p,false);}finally{cursorGlyphs.setGray(0);}
   c.restore();
 }

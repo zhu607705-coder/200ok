@@ -4,7 +4,26 @@ const siteUI = (() => {
   const files = {
     /* @site-files */
   };
-  const asset = (name) => files[name] || 'browser/sites/assets/' + name;
+  let assetNodes = null;
+  const asset = (name) => {
+    if (files[name]) return files[name];
+    if (assetNodes === null) {
+      assetNodes = Object.create(null);
+      for (const el of document.querySelectorAll('script[type="text/plain"][data-site-asset]')) {
+        assetNodes[el.dataset.siteAsset] = el;
+      }
+    }
+    const node = assetNodes[name];
+    if (node) {
+      const data = node.textContent;
+      files[name] = data;
+      node.textContent = '';
+      node.remove();
+      delete assetNodes[name];
+      return data;
+    }
+    return 'browser/sites/assets/' + name;
+  };
   const icons = {
     back: 'M20 12H4l7-7M4 12l7 7',
     forward: 'M4 12h16l-7-7m7 7-7 7',
