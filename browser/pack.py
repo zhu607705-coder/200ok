@@ -54,6 +54,7 @@ def inline(match, included=None):
 tags = re.compile(r'<link rel="stylesheet" href="browser/([^"]+)">|<script src="browser/([^"]+)"></script>')
 packed = tags.sub(inline, (root/'index.html').read_text())
 (root/'prologue.html').write_text(packed)
+(root/'懂车帝·试车官.html').write_text(packed.replace('<body>', '<body data-story="2">'))
 (root/'抖音·无限刷屏机.html').write_text(packed.replace('<body>', '<body data-story="4">'))
 (root/'200 OK·主线.html').write_text(packed.replace('<body>', '<body data-story="prologue">'))
 
