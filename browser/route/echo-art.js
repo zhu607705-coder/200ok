@@ -11,7 +11,7 @@ function drawEcho(g,s,links){
   }
   for(const node of links){
     if(!node.linked)continue;
-    const sy=node.y+17;
+    const sy=node.y+node.h/2;
     c.save();
     c.beginPath();c.moveTo(222,sy);
     c.bezierCurveTo(316,sy,x-200,y+(sy<y?-85:94),x-36,y);
@@ -64,10 +64,16 @@ function drawEcho(g,s,links){
       const a=t*.95+turn*i/3;
       at(Math.cos(a)*82,Math.sin(a)*56,1,()=>path('M-4 0L0 -6L4 0L0 6Z',ink+'ac'));
     }
+    // Put health on the actor instead of reserving a second toolbar.
+    for(let i=0;i<3;i++){
+      const left=-39+27*i,fraction=clamp((g.e.hp-i*12)/12,0,1);
+      box(left,-72,24,4,2,'#dadde5');
+      if(fraction)box(left,-72,24*fraction,4,2,ink);
+    }
     if(s.charging||s.opened||shield){
       const text=s.charging?'深度思考中':shield?'引用保护 × '+links.filter(v=>v.linked).length:'已打断  '+s.opened.toFixed(1)+'s';
       box(-55,-101,110,25,12,ink);
       label(text,0,-88,13,'white','center',600);
-    }
+    }else label('回声',0,-85,13,'#4d5272','center',600);
   });
 }

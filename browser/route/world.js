@@ -89,7 +89,7 @@ function createFight(number, image){
     if(['left','right','down','blade','wave'].includes(key))keys.add(key);
     if(key==='jump')pendingJump=.16;
     if(key==='down'&&p.y<624){
-      p.on=null;p.vy=740;p.drop=.16;p.dive=true;
+      p.on=null;p.vy=740;p.drop=stage.workspace?.10:.16;p.dive=true;
     }
     if(key==='dash')dash(+keys.has('right')-keys.has('left')||p.face);
     if(key==='blade'||key==='wave'){heldAim=aim;attack(key,aim)}
@@ -295,7 +295,7 @@ function createFight(number, image){
     }
   }
   stage.init?.(g);
-  Object.assign(p,{x:640,y:number===1?60:70,on:'start-search'});
+  Object.assign(p,stage.spawn||{x:640,y:number===1?60:70,on:'start-search'});
   if(number===3)e.max=e.hp=36;
   build();
   for(const a of [p,e]){a.px=a.x;a.py=a.y;arenaRig.init(a);arenaRig.step(a,0)}

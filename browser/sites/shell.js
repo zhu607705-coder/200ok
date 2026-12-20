@@ -120,6 +120,10 @@ const siteUI = (() => {
       if (!item?.matches('.window-layout')) showPanel(false);
       if (!item) return;
       const { action, key } = item.dataset;
+      if(root.classList.contains('echo-open')&&item.closest('.tabbar')){
+        routePlay.leave();
+        if(action==='exit'||key==='doubao')return;
+      }
       switch (action) {
         case 'split':
           if (desk.mode !== 'single') {
@@ -252,7 +256,7 @@ const siteUI = (() => {
       const entry=document.createElement('button');
       entry.className='db-case-entry';
       entry.type='button';
-      entry.innerHTML=ico('sparkle',18)+'<span>追踪第二次点击</span><small>第三关</small>';
+      entry.innerHTML=ico('chat',18)+'<span>追踪第二次点击</span>';
       entry.onclick=e=>{ e.stopPropagation();routePlay.start(3); };
       p.el.querySelector('.db-recent').before(entry);
     }
@@ -350,12 +354,14 @@ const siteUI = (() => {
     exit,
     suspend(){
       const id=active;
+      if(id==='doubao'&&desk.mode==='single')root.classList.add('from-workbench');
       if(typeof newsLevel!=='undefined')newsLevel.view(null);
       root.hidden=true;
       active='';
       canvas.inert=false;
       updatePlayback();
       return ()=>{
+        root.classList.remove('from-workbench');
         root.hidden=false;
         canvas.inert=true;
         switchTo(id,true);

@@ -58,6 +58,14 @@ if(require.main===module)(async()=>{
     await p.locator('.db-case-entry').click();
     const s0=await step(0);
     assert.equal(s0.station,3);assert.equal(s0.phase,'ready');
+    assert(await p.locator('.echo-port .db-hero img').isVisible());
+    assert.equal(await p.locator('.echo-port .db-skills button:visible').count(),7);
+    assert.equal(await p.locator('.echo-port .db-followups:visible').count(),0);
+    assert.equal(await p.locator('.ec-chrome .address span').textContent(),'doubao.com/work');
+    const model=p.locator('.echo-port [data-tool=model]');
+    await model.click();
+    await p.locator('.echo-port .db-menu button').last().click();
+    assert.match(await model.innerText(),/Pro/);
     await input.fill('帮我挡住弹幕');await k.press('Enter');
     const s1=await step(28);assert(s1.scene.printing);
     const s2=await step(66);assert(s1.scene.width<s2.scene.width);
@@ -69,7 +77,7 @@ if(require.main===module)(async()=>{
     assert.equal(a.scene.route,2);assert.notEqual(a.scene.platforms[0].x,b.scene.platforms[0].x);
     await k.press('r');assert.equal((await step(2)).scene.route,-1);
     await runEcho(p);
-    await p.locator('#run-hud header [data-run=home]').click();
+    await p.locator('#run-hud [data-run=home]:visible').first().click();
     assert.equal(await input.inputValue(),'离开第三关时应该还在的草稿');
     assert.equal(await p.locator('.db-recent').innerText(),history);
     assert.equal(await p.locator('.echo-port').count(),0);

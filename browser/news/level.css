@@ -191,7 +191,7 @@
 @media(min-width:651px) and (not (any-pointer:coarse)){.news-stick-zone{display:none}}
 
 /* Leave the walking surface clear below the in-game workbench. */
-#sites[data-layout=single] .doubao:not(.db-quoted) .db-bottom{padding-bottom:88px}
+#sites[data-layout=single] .doubao:not(.db-quoted) .db-bottom{padding-bottom:24px}
 @media(any-pointer:coarse),(max-width:650px){
   #sites[data-layout=single] .doubao:not(.db-quoted) .db-bottom{padding-bottom:108px}
 }

@@ -2,58 +2,74 @@
 // The feed and its hazards share world coordinates. Only the camera scrolls.
 function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
   const {p}=g;
-  const L=194, R=986, top=238, step=113, bottom=100;
+  const L=194, R=986, top=238, step=113;
   const red='#e92e43', teal='#007e84', dark='#1a273c', grey='#697589', amber='#b45b06';
   const yOf=n=>top+step*n, fmt=n=>String(n).padStart(2,'0');
   // Each section adds a new tell. The same inputs always encounter the same layout on retry.
+  // Each news channel is a short sequence, with one saved landing.
   const sections=[
-    ['推荐','新鲜事','. . ^ . ! . ^ . !'],
-    ['热点','真假热搜','! ^ ? . ! ^ ? ! ^'],
-    ['科技','滚动加载','> . ^ > ! ? > ^ !'],
-    ['体育','抢跑现场','~ ^ ! ~ ? ^ ~ > !'],
-    ['财经','行情反转','< ^ < ! ? ~ < > ^'],
-    ['社会','标题党出没','B ! ^ B > ~ B ? <'],
-    ['汽车','快慢车道','F ~ B S > ^ F ! S'],
-    ['国际','反向推送','? F < S B ? ~ F ^'],
-    ['娱乐','真假预告','S ? B F ~ > S ? F'],
-    ['热榜','最后十层','F S ? B ~ F < S F']
+    ['推荐','山野影像','+..^!',[747,401,799,492,780]],
+    ['热点','真假热搜','+!?>~',[350,741,324,705,386]],
+    ['社会','突发快讯','+<BF^',[746,364,824,420,745]],
+    ['娱乐','现场直击','+S?BF',[321,765,354,801,311]]
   ];
+  const feed=sections.flatMap(([channel,title,pattern,lanes],zone)=>
+    [...pattern].map((kind,i)=>({kind,zone,home:lanes[i],dir:i===0?1:Math.sign(lanes[i]-lanes[i-1])})));
+  const bottom=feed.length;
+  feed.push({kind:'#',zone:sections.length,home:590,dir:1});
+  const channelAt=n=>sections[feed[n].zone]?.[0]||'热榜';
   const types={
-    '.':['普通','沿缺口下落'], '^':['尖刺','空格跳过红刺'], '!':['伏刺','红框锁定后立刻离开'],
-    '?':['假出口','虚线缺口会挪位'], '>':['伸缩','等缺口移动到脚下'], '~':['传送','逆着传送带移动'],
-    '<':['回弹','靠近时缺口会弹开'], 'B':['水军','挥刀清怪，或从头顶跳过'],
-    'F':['快讯','红色快刀，跳起或挥刀格挡'], 'S':['延迟','橙色虚晃，变红再出刀'],
+    '.':['普通','踩到青色裂口，空格劈穿'], '^':['尖刺','空格跳过红刺'], '!':['伏刺','红框锁定后立刻离开'],
+    '?':['假出口','裂口会突然挪位'], '>':['伸缩','瞄准移动的裂口'], '~':['传送','逆着传送带移动'],
+    '<':['回弹','靠近时裂口会弹开'], 'B':['水军','空格越过或下劈水军'],
+    'F':['快讯','快刀到身前时按空格'], 'S':['延迟','橙色虚晃，变红再跳'],
     '+':['存档','踩稳后自动存档'],'#':['热榜','进入热榜核心区']
   };
-  const lanes=[
-    [747,401,799,492,780,350,641,324,705,386],
-    [697,326,800,514,316,581,827,357,760,342],
-    [783,509,301,765,423,704,359,854,512,305],
-    [757,467,814,389,677,321,754,459,786,374],
-    [690,364,824,490,745,330,593,850,543,303],
-    [760,380,685,327,612,852,481,811,538,302],
-    [744,382,621,864,524,293,715,368,709,324],
-    [761,425,821,482,796,352,594,845,589,310],
-    [812,457,730,348,590,849,489,789,556,311],
-    [673,332,765,484,810,456,731,338,656,321]
-  ];
-  const rows=Array.from({length:bottom+1},(_,n)=>{
-    const zone=Math.min(9,Math.floor(n/10)),index=n%10;
-    const kind=n===bottom?'#':index===0?'+':sections[zone][2].split(' ')[index-1];
-    const home=lanes[zone][index];
-    const dir=index===0?1:Math.sign(home-lanes[zone][index-1]);
-    const double=n>=80&&(kind==='S'||kind==='F');
-    return {n,kind,double,y:yOf(n),home,x:home,w:n===bottom?0:156-zone*7,
+  const rows=feed.map(({kind,zone,home,dir},n)=>{
+    const double=zone===sections.length-1&&(kind==='S'||kind==='F');
+    return {n,kind,double,y:yOf(n),home,x:home,w:n===bottom?0:156-zone*17,
       dir,age:-1,cleared:false,shift:0};
   });
   let floor=0,checkpoint=0,retries=0,active=true,failed=0,landTime=0;
+  let jaw, running,buffer,broken,reason,swallowed;
+  const aligned=r=>Math.abs(p.x-r.x)<=r.w/2+3;
+  function press(){
+    running=true;
+    buffer=.17;
+  }
+  function drive(held){
+    const r=rows[floor];
+    if(r.broken||(!held&&!buffer))return;
+    if(!p.on){
+      if(p.vy<0||!aligned(r))return;
+      // Catch the weak spot on the downswing even when crossing it at speed.
+      p.vy=860;p.vx*=.32;
+      if(p.y<r.y-15)return;
+    }
+    if(aligned(r)){
+      r.broken=true;broken++;buffer=0;
+      p.vy=825;p.vx*=.32;p.on=null;p.dive=true;p.burst=0;p.coyote=0;
+      p.slashStyle='slashDown';p.slash=p.slashDur=.19;p.attackAge=0;
+      g.fx(p.x,r.y,teal,28,0,1);
+      g.fx(r.x-r.w*.32,r.y+12,'#0d485f',10,-1,-.35);
+      g.fx(r.x+r.w*.32,r.y+12,'#0d485f',10,1,-.35);
+      g.rings.push({x:p.x,y:r.y,r0:5,r1:66,life:.2,maxLife:.2,ink:teal});
+      tone(780,110,.12);tone(160,42,.15);g.shake=.093;
+    }else if(buffer){
+      // An off-target press vaults the obstacle and strikes on the way down.
+      buffer=0;p.vy=-530;p.on=null;p.jumps=0;
+      p.slashStyle='slashDown';p.slash=p.slashDur=.46;p.attackAge=0;
+      tone(320,590,.09);
+    }
+  }
   g.cameraY=0;
   function place() {
-    const r=rows[checkpoint],x=checkpoint===0?475:r.home-r.w/2-96;
-    floor=checkpoint;
+    const r=rows[checkpoint],x=r.home;
+    floor=checkpoint;buffer=0;broken=floor;running=false;reason='';
+    jaw=r.y-125;swallowed=checkpoint-1;
     g.cameraY=step*floor;
-    for(const row of rows.slice(floor,floor+11))Object.assign(row,{age:-1,x:row.home,shift:0,cleared:false,back:null});
-    Object.assign(p,{x,y:r.y,px:x,py:r.y,on:'feed-'+floor+'-L',vx:0,vy:0,face:1,jumps:1,
+    for(const row of rows.slice(floor))Object.assign(row,{age:-1,x:row.home,shift:0,cleared:false,back:null,broken:false});
+    Object.assign(p,{x,y:r.y,px:x,py:r.y,on:'feed-'+floor,vx:0,vy:0,face:1,jumps:1,
       drop:0,stun:0,inv:0,coyote:0,burst:0,evade:0,slash:0,castPose:0,dive:false,hurt:0});
     g.cache=Math.max(36,g.cache);
     landTime=0;
@@ -65,20 +81,17 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
   }
   function build(){
     for(const r of nearby()){
-      if(!r.w){g.platform('feed-end',L,r.y,R-L,8,{level:r.n});continue}
-      const a=r.x-r.w/2,b=r.x+r.w/2;
-      g.platform('feed-'+r.n+'-L',L,r.y,a-L,8,{level:r.n});
-      g.platform('feed-'+r.n+'-R',b,r.y,R-b,8,{level:r.n});
+      if(!r.broken)g.platform('feed-'+r.n,L,r.y,R-L,8,{level:r.n});
     }
   }
   // A hazard never targets the player after its first tell.
   function hazard(r) {
-    if(r.cleared)return null;
+    if(r.cleared||r.broken)return null;
     const d=r.dir,k=r.kind,lip=r.x-d*r.w/2;
     if(k==='^')return {type:'spike',x:lip-d*78,w:48,h:24,live:true};
     if(k==='B')return {type:'bug',x:lip-d*(106+46*Math.sin(r.age*3)),w:40,h:32,live:true};
     if(k==='!'&&r.age>=0&&r.age<.92){
-      const t=r.age-(r.n>60?.32:.47);
+      const t=r.age-(.47);
       return {type:'snap',x:r.target,w:72,h:32,live:t>=0,t};
     }
     if(k==='F'||k==='S'){
@@ -113,13 +126,14 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     }
     return false;
   }
-  function fail(r){
+  function fail(r,eaten=false){
+    reason=eaten?"吞噬":types[r.kind][0];
     retries++;failed=.38;
     g.shake=.15;
     g.release();
     g.fx(p.x,p.y-24,red,34,0,-1);
     tone(275,55,.18);
-    g.tip(fmt(r.n)+' 层 · '+types[r.kind][1]+'　↺ '+fmt(checkpoint)+' 层',1.55);
+    g.tip((eaten?'被吞掉了，别停在原地':types[r.kind][1])+'　↺ 回到'+channelAt(checkpoint)+'频道',1.55);
   }
   function before(dt) {
     if(failed){
@@ -132,7 +146,19 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
       if(landTime>.58){active=false;reset();g.cameraY=0;finish()}
       return false;
     }
+    buffer=Math.max(0,buffer-dt);
+    if(p.vx||!p.on||p.slash>0||p.castPose>0)running=true;
+    if(running){
+      jaw=Math.max(jaw+dt*(51+floor/bottom*24),p.y-142);
+      const eaten=Math.floor((jaw-top)/step);
+      if(eaten>swallowed){
+        swallowed=eaten;tone(140,50,.09);
+        for(let x=L+30;x<R;x+=85)g.fx(x,jaw,'#dd2945',3,0,1);
+      }
+      if(jaw>=Math.max(p.y,rows[floor].y)-30){fail(rows[floor],true);return false}
+    }
     for(const r of nearby()){
+      if(r.broken)continue;
       if(r.age>=0)r.age+=dt;
       if(r.double&&r.age>=0&&r.back==null){
         const h=hazard(r);
@@ -155,14 +181,14 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
       const r=rows[floor];
       r.age=0;r.target=p.x;
       g.cache=Math.min(100,g.cache+4);
-      if(floor%10===0){
+      if(r.kind==='+'||r.kind==='#'){
         checkpoint=floor;g.cache=Math.min(100,g.cache+18);
         g.fx(p.x,p.y-3,teal,24,0,-1);
         tone(640,920,.14);tone(880,1150,.18,.10);
-        g.tip(floor===bottom?'已到底部 · 热榜加载中':fmt(floor)+' 层已存档',1.15);
+        g.tip(floor===bottom?'已到底部 · 热榜加载中':channelAt(floor)+'频道 · 已保存进度',1.15);
       }
     }
-    const target=Math.min(Math.max(p.y-top,step*floor),step*bottom-300);
+    const target=Math.min(Math.max(p.y-top,step*floor),step*bottom-260);
     g.cameraY+=(target-g.cameraY)*(1-Math.exp(-dt*12));
     for(const r of nearby()){
       const h=hazard(r);
@@ -171,8 +197,8 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     }
   }
   function status(){
-    return {active,floor,checkpoint,total:bottom,retries,failed,cameraY:g.cameraY,
-      rows:nearby().map(r=>({n:r.n,y:r.y,gap:r.x,width:r.w,kind:r.kind,age:r.age,hazard:hazard(r)}))};
+    return {active,floor,running,jaw,broken,reason,checkpoint,channel:channelAt(floor),total:bottom,retries,failed,cameraY:g.cameraY,
+      rows:nearby().map(r=>({n:r.n,y:r.y,gap:r.x,broken:r.broken,width:r.w,kind:r.kind,double:r.double,age:r.age,hazard:hazard(r)}))};
   }
   const photos=[
     ['爬树比赛，熊猫又抢跑了','山野影像'],['海湾入夜，万家灯火亮起','城市画报'],
@@ -191,7 +217,7 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     S:['熊猫假装睡着了','退潮后还有一个浪头','末班车临时晚点','落雪前的短暂平静','桥头的灯闪了两次','小鸟虚晃了一下','领头马突然停步']
   };
   function drawTile(r,x,w,main){
-    const current=r.n===floor,save=r.n%10===0;
+    const current=r.n===floor,save=r.kind==='+'||r.kind==='#';
     const ink=save?teal:current?red:'#61728b';
     const y=r.y;
     box(x,y+4,w,58,8,'#1e35560b');
@@ -199,7 +225,7 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     line(x+6,y+1,x+w-6,y+1,ink,3);
     if(!main){
       if(w<62)return;
-      if(save)label(r.n===0?'下滑阅读':'断点续读',x+w/2,y+29,13,ink,'center',700,sans,w-10);
+      if(save)label(r.n===0?'推荐':'断点续读',x+w/2,y+29,13,ink,'center',700,sans,w-10);
       else {
         const likes=1+(r.n*97%930)/100;
         const cx=x+w/2-(w>186?36:0);
@@ -214,18 +240,18 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     const title=r.kind==='.'?original:headlines[r.kind]?.[ix]||original;
     if(r.n===0){
       icon('search',x+28,y+29,19,grey);
-      label('寻找下方缺口，潜入热榜',x+50,y+29,17,dark,'left',650);
+      label('头条更新中，正在清理旧内容',x+50,y+29,17,dark,'left',650);
       box(x+w-98,y+10,88,38,19,red);
-      label('出发 ↓',x+w-54,y+29,15,'white','center',750);
+      label('实时快讯',x+w-54,y+29,15,'white','center',750);
       return;
     }
     const thumb=w>340;
     const margin=thumb?99:16;
     const offset=Math.min(62,w*.19);
-    label(fmt(r.n),x+offset/2,y+29,r.n===100?18:21,ink,'center',800,mono);
+    label(fmt(r.n),x+offset/2,y+29,21,ink,'center',800,mono);
     line(x+offset-4,y+14,x+offset-4,y+45,'#e0e6ee',1);
     const tx=x+offset+10,room=w-offset-margin-11;
-    label(save?(r.n===100?'到底了，热榜就在眼前':'第 '+r.n+' 层 · 存档点'):title,tx,y+20,16,dark,'left',700,sans,room);
+    label(save?(r.n===bottom?'热榜就在眼前':channelAt(r.n)+'频道'):title,tx,y+20,16,dark,'left',700,sans,room);
     label(save?'断点续读':source+'　·　'+(83+37*r.n%617)+' 评论',tx,y+41,12,save?teal:grey,'left',500,sans,room);
     if(thumb)g.image('pic'+ix+'.jpg',x+w-89,y+7,81,45,5);
   }
@@ -276,19 +302,19 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
   function drawRow(r){
     if(!r.w){drawTile(r,L,R-L,true);return}
     const a=r.x-r.w/2,b=r.x+r.w/2;
-    drawTile(r,L,a-L,r.dir===1);
-    drawTile(r,b,R-b,r.dir===-1);
-    const color=r.n===floor?teal:'#96a7bd';
-    const y=r.y+21+3*Math.sin(g.t*4);
-    for(const off of [0,8]){
-      line(r.x-8,y+off,r.x,y+off+6,color,2.6);
-      line(r.x,y+off+6,r.x+8,y+off,color,2.6);
-    }
-    if(['?','<','>'].includes(r.kind)){
-      c.save();c.setLineDash([4,4]);
-      for(const x of [a,b])line(x,r.y+4,x,r.y+54,amber,2);
+    const mainLeft=a-L>=R-b;
+    drawTile(r,L,a-L,mainLeft);
+    drawTile(r,b,R-b,!mainLeft);
+    if(!r.broken){
+      const live=r.n===floor,ready=live&&aligned(r);
+      const ink=ready?'#fff':teal;
+      box(a+3,r.y,r.w-6,58,6,ready?teal:'#dcf5f4',teal,1.5);
+      c.save();c.setLineDash([5,4]);
+      for(const x of [a+13,b-13])line(x,r.y+6,x,r.y+52,ink,1);
       c.restore();
-      label(r.kind==='>'?'↔':'?',r.x,r.y-10,17,amber,'center',800);
+      const y=r.y+17+(live?3*Math.sin(g.t*6):0);
+      label(r.kind==='>'?'↔':r.kind==='?'||r.kind==='<'?'?':'⌄',r.x,y-2,23,ink,'center',900,mono);
+      label(ready?(navigator.maxTouchPoints?'下劈':'空格下劈'):'▼ ▼ ▼',r.x,r.y+39,14,ink,'center',800);
     }
     if(r.kind==='~'){
       const left=r.dir===1?L:b,right=r.dir===1?a:R;
@@ -298,32 +324,57 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
     const h=hazard(r);
     if(h)drawHazard(r,h);
   }
-  function panels(){
-    const zone=Math.min(9,Math.floor(floor/10));
-    const [channel,title]=sections[zone];
-    // The sidebar marks depth. Its numbers grow downward, in the direction of play.
-    box(16,102,158,508,13,'#fff','#e1e5ec');
-    label('下百层',37,130,18,dark,'left',800);
-    label(fmt(floor),36,177,floor===100?32:39,red,'left',850,mono);
-    label('/ 100',152,182,15,grey,'right',600,mono);
-    line(40,222,40,510,'#e0e6ed',3);
-    line(40,222,40,222+288*floor/100,red,3);
-    for(let i=0;i<=10;i++){
-      const y=222+i*28.8,current=i===Math.floor(floor/10);
-      dot(40,y,current?6:4,i*10<=floor?red:'#cbd3df');
-      label(fmt(i*10),57,y,13,current?red:grey,'left',current?850:500,mono);
-      label(i===10?'核心':sections[i][0],148,y,13,current?red:grey,'right',current?800:500);
+  function drawJaw(){
+    const y=Math.max(jaw,g.cameraY+116), warning=running&&rows[floor].y-jaw<82;
+    const color=warning?'#ac1936':'#202539';
+    const open=Math.sin(g.t*(warning?21:10));
+    const start=g.cameraY+86;
+    if(y<start)return;
+    box(L,start,R-L,Math.max(0,y-start-12),0,color);
+    for(let i=0;i<44;i++){
+      const t=Math.floor(g.t*9)+i*7;
+      for(let j=0;j<5;j++){
+        const y0=y-34-13*j;
+        if(y0<start)break;
+        label('01#/%+{}'[Math.abs(t*(j+3)+i)%8],L+i*18+9,y0,12,'#ffffff38','center',700,mono);
+      }
+      const x=L+9+i*18;
+      const tip=y-6+open*3+Math.sin(i*1.7+g.t*14)*3;
+      label('##',x,y-18,16,color,'center',900,mono);
+      label('V',x,tip,21,color,'center',900,mono);
+      label('v',x,tip-3,15,'#ff4658','center',900,mono);
+      if(i%4===0)label('×',x,tip+8+6*Math.sin(i+g.t*8),10,red,'center',700,mono);
     }
-    line(34,535,155,535,'#e7eaf0',1);
-    label('存档　'+fmt(checkpoint)+' 层',36,558,13,teal,'left',700);
-    label('重试　'+retries+' 次',36,585,13,grey,'left',550);
+    const x=clamp(p.x,L+65,R-65);
+    for(let i=0;i<5;i++)label([' .+%@@@@@@%+. ',' /@@#@@@@#@@\\ ','|@@@@@@@@@@@@|',' \\#%@@@@%%#/ ','  V V vv V V  '][i],x,y-22+i*9,13,color,'center',900,mono);
+    label(warning?'[ X  X ]':'[ >  < ]',x,y-9,14,'#fff','center',900,mono);
+    label(open>0?'VvvvvV':'v----v',x,y+6,14,'#ff6776','center',900,mono);
+  }
+  function panels(){
+    const zone=feed[floor].zone;
+    const [channel,title]=sections[zone]||['热榜','热榜加载中'];
+    box(16,102,158,508,10,'#fff','#e1e5ec');
+    [...sections.map(item=>item[0]),'热榜'].forEach((name,i)=>{
+      const y=137+i*47,current=i===zone;
+      if(current)box(29,y-18,132,36,6,'#fff0f1');
+      label(name,95,y,16,current?red:dark,'center',current?800:500);
+    });
+    line(35,365,155,365,'#e7eaf0',1);
+    label('阅读进度',95,397,14,grey,'center',600);
+    label(fmt(floor)+' / '+bottom,95,431,21,dark,'center',800,mono);
+    box(36,456,118,5,2,'#e5ebf1');
+    if(floor)box(36,456,118*floor/bottom,5,2,teal);
+    const close=running&&rows[floor].y-jaw<82;
+    label(!running?'等待出发':close?'即将吞没':'吞噬追击',95,513,16,close?red:dark,'center',750);
+    for(let i=0;i<10;i++)box(36+i*12,535,9,16,2,i<(rows[floor].y-jaw-30)/10?(close?red:teal):'#e8ebf1');
+    label('重试 '+retries+' 次',95,580,13,grey,'center',500);
     box(1006,102,258,508,13,'#fff','#e1e5ec');
     label('头条热榜',1025,131,19,dark,'left',800);
     label(channel,1244,131,14,red,'right',700);
     const pic=(zone+3)%7;
     g.image('pic'+pic+'.jpg',1024,155,222,120,8);
     label(title,1024,300,19,dark,'left',800);
-    label(fmt(zone*10)+' — '+fmt(zone*10+9)+' 层',1244,300,12,grey,'right',550,mono);
+    label('正在热议',1244,300,12,grey,'right',550);
     line(1024,325,1246,325,'#e7eaf0',1);
     const next=rows.slice(floor).filter(r=>r.kind!=='.'&&r.n!==0).slice(0,4);
     next.forEach((r,i)=>{
@@ -334,9 +385,9 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
       if(r.n===floor)label('当前',1244,y,12,color,'right',700);
     });
     box(0,624,1280,36,0,'#fff');line(0,624,1280,624,'#d9e1eb',1);
-    const hint=g.noticeTime>0?g.notice:floor===0?'向右走，从箭头处落下 ↓':rows[floor].back!=null&&!rows[floor].cleared?'小心身后！跳过回刀或转身格挡':types[rows[floor].kind][1];
+    const hint=g.noticeTime>0?g.notice:!running?'劈穿青色裂口，甩开吞噬者':rows[floor].back!=null&&!rows[floor].cleared?'小心身后！跳过回刀或转身格挡':types[rows[floor].kind][1];
     label(hint,24,642,14,failed?red:teal,'left',700);
-    label('A / D  移动　 双击方向冲刺　 空格跳跃　 左键挥刀　 右键发波',1254,642,13,'#475668','right',550);
+    label(navigator.maxTouchPoints?'◀ ▶ 移动　按住下劈连续破层　实心处轻点跃过障碍':'← → 或 A / D 移动　 空格劈穿青色裂口 · 按住连劈　 其他位置按空格跃过障碍',1254,642,13,'#475668','right',550);
   }
   function draw(){
     box(0,86,1280,538,0,'#f1f4f8');
@@ -348,12 +399,14 @@ function createHeadlineDescent(g, {finish, bounce, strike, reset}) {
       drawRow(r);
     }
     c.globalAlpha=1;
+    if(floor<bottom)drawJaw();
     if(failed)c.globalAlpha=failed/.38;
     drawFighters(g);
+    c.globalAlpha=1;
     c.restore();
     panels();
     if(landTime>.25)box(0,86,1280,574,0,'rgba(255,255,255,'+clamp((landTime-.25)*3,0,1)+')');
   }
   return {get active(){return active},get frozen(){return failed>0||floor===bottom},
-    L,R,before,after,build,attack,draw,status};
+    L,R,press,drive,before,after,build,attack,draw,status};
 }

@@ -1,15 +1,16 @@
 'use strict';
 
-routeStage(3,()=>{
-  const prompts=[
-    {title:'搭一座桥',text:'把两次点击之间的路径搭成桥。',answer:'已把重复请求写成代码桥。沿着正在生成的蓝线接近回声。'},
+const echoPrompts=[
+    {title:'搭一座桥',text:'把两次点击之间的路径搭成桥。',answer:'我把两次点击排成了时间线。沿着生成的记录就能找到回声。'},
     {title:'挡住弹幕',text:'帮我挡住回声的弹幕。',answer:'已分出三段缓存。站在绿色屏障后面，弹幕会被吸收。'},
     {title:'追踪原视频',text:'能找到第二次点击的原视频吗？',answer:'找到了移动的时间片。站上去，它会载你靠近原视频。'}
   ];
+routeStage(3,()=>{
+  const prompts=echoPrompts;
   const s={time:0,phase:1,route:-1,age:0,printing:false,platforms:[],traced:false,
     question:'我只点了一次，怎么有两条请求？',intro:'豆包工作',width:438,
     answer:'有个回声在模仿你的落点。选一个追问，我来铺路。',
-    tint:'#4e62d8',stageLabel:'01  复写落点',caption:'',target:null,
+    tint:'#4e62d8',stageLabel:'复写落点',caption:'',target:null,
     remaining:0,opened:0,charging:false,interrupts:0,casts:0,won:false};
   let ui,links,fire=1,warning='',until=0,flash=false;
   const touch=()=>navigator.maxTouchPoints>0||W<650;
@@ -39,8 +40,8 @@ routeStage(3,()=>{
     };
     switch(s.route){
       case 0:
-        add(0,'code',338,336,565,'01    const  bridge  =  trace(firstClick, echo)   →',.16,1.9);
-        add(1,'code',525,418,200,'02    await bridge()',.3,.7);break;
+        add(0,'code',338,326,540,'01　还原现场　　同一帧里，为什么出现了两次点击？',.16,1.9);
+        add(1,'code',525,405,235,'02　核对第二条请求',.3,.7);break;
       case 1:
         add(0,'block',333,408,194,'✓　过滤重复请求',.12,.49);
         add(1,'block',508,345,196,'✓　吸收弹幕',.39,.5);
@@ -55,20 +56,21 @@ routeStage(3,()=>{
     g.sound(810);
     if(next===2){
       // Restore a corrupted copy if all of a category was cleared in advance.
+      ui.expand();
       for(const kind of ['task','history']){
         const group=links.filter(l=>l.kind===kind);
         const l=group.find((v,i)=>i>0&&!v.broken)||group.find(v=>!v.broken)||group[0];
         l.broken=false;l.linked=true;
       }
       s.intro='豆包工作 · 检测到两条强制引用';
-      s.tint='#db492c';s.stageLabel='02  强制引用';
+      s.tint='#db492c';s.stageLabel='强制引用';
     }else{
       charge();
     }
   }
   function charge(){
     s.intro='豆包工作 · 回声接管了生成按钮';
-    s.stageLabel='03  深度思考';s.tint='#db344e';
+    s.stageLabel='深度思考';s.tint='#db344e';
     s.charging=true;s.remaining=4;s.opened=0;
   }
   function stop(g,source){
@@ -77,7 +79,7 @@ routeStage(3,()=>{
       note(g,'离得太远了，先移动到右下角的红色方块附近。');return;
     }
     s.charging=false;s.remaining=0;s.opened=4.5;s.interrupts++;
-    s.stageLabel='03  生成中断';s.tint='#078875';s.intro='豆包工作 · 已停止生成';
+    s.stageLabel='生成中断';s.tint='#078875';s.intro='豆包工作 · 已停止生成';
     until=0;g.clearShots();g.fx(1145,590,s.tint,18);g.sound(988);
   }
   function breakLink(g,l,source){
@@ -94,7 +96,7 @@ routeStage(3,()=>{
     if(!active)return;
     g.heal(g.p,1);s.target=null;fire=1.65;flash=true;
     if(!linked().length){
-      s.intro='豆包工作 · 引用已解除';s.tint='#7861cc';s.stageLabel='02  护盾解除';
+      s.intro='豆包工作 · 引用已解除';s.tint='#7861cc';s.stageLabel='护盾解除';
       note(g,'两条引用都已断开，继续攻击回声。');
     }
   }
@@ -144,35 +146,36 @@ routeStage(3,()=>{
   function caption(g){
     if(s.won)return touch()?'点现场录像前往抖音':'点击现场录像或按 Enter 前往抖音';
     if(until>g.t)return warning;
-    if(s.route===-1)return '选一个追问，或在输入框里告诉豆包你想怎么过去';
+    if(s.route===-1)return '选一个技能或输入问题，追踪第二次点击';
     if(touch()){
-      if(!s.traced)return '点 ↓ 穿过搜索栏，落在刚生成的平台上';
+      if(!s.traced)return '点 ↓ 穿过回复，落在刚生成的平台上';
       if(s.charging)return nearStop(g.p)?'点红色方块停止生成':'移动到输入框右下角，点红色方块打断回声';
       if(linked().length)return '点左边标红的任务和历史记录，斩断引用';
       if(!s.opened)return '点「斩」近战，点「波」远攻。换个追问试试新路线';
     }
-    if(!s.traced)return '踩上生成的平台来定位回声　按 S 向下穿过搜索栏，空格跳跃';
+    if(!s.traced)return '踩上生成的平台来定位回声　按 S 向下穿过回复，空格跳跃';
     if(s.charging)return nearStop(g.p)?'点击红色方块或按 E 停止生成':'移动到输入框右下角，按 S 落下，再点 ■ 停止生成';
     if(s.opened)return '护盾消失了，立刻攻击！';
     if(linked().length)return '点击左边标红的任务与历史记录，或靠近后按 J 斩断引用';
     return 'A / D 移动　空格跳跃　S 下落　J 近战　K 剑波　Q 换路线';
   }
   return {
-    workspace:true,
+    workspace:true,spawn:{x:640,y:200,on:'reply'},
     init(g){
       Object.assign(g.e,{x:1000,y:324,radius:42,on:null});
       ui=g.echo=mountEchoWorkspace(g,{state:s,prompts,ask:(text,i)=>ask(g,text,i),next:()=>{if(s.won)g.nextStation=4}});
       links=ui.links;
+      g.askEcho=(text,route)=>ask(g,text,route);
     },
     leave(){ui.destroy()},
     build(g){
       stream();
-      g.platform('start-search',475,70,330);
+      if(s.route===-1)g.platform('landing',337,200,440,8);
       g.platform('question',856,103,324,41);
-      g.platform('reply',337,200,s.width,46);
+      g.platform('reply',337,200,Math.max(s.width,340),34);
       g.platform('input',330,516,850,8);
       for(const b of s.platforms)g.platform(b.id,b.x,b.y,b.w,b.h,{cover:b.cover});
-      for(const l of links)if(!l.broken){
+      for(const l of links)if(!l.broken&&!l.hidden){
         g.platform(l.id,l.x,l.y,l.w,6);
         g.button(l.id,l.x,l.y,l.w,l.h,(_,src)=>breakLink(g,l,src));
       }
@@ -183,6 +186,7 @@ routeStage(3,()=>{
     command(g,key){
       if(s.won){if(key==='use')g.nextStation=4;return true}
       if(g.phase==='lost')return true;
+      if(s.route===-1&&!['use','switch'].includes(key))ask(g,prompts[0].text,0);
       if(key==='switch'){
         const i=(s.route+1)%3;ask(g,prompts[i].text,i);return true;
       }
@@ -216,7 +220,7 @@ routeStage(3,()=>{
       if(s.won){s.stageLabel='已清除';s.tint='#078875';s.opened=0;g.bullets=[]}
     },
     draw(g){
-      s.caption=caption(g);ui.render(s);drawEcho(g,s,links);
+      s.caption=caption(g);ui.render(s);if(!ui.home)drawEcho(g,s,links);
     },
     status(){
       return {...s,links:linked().map(l=>l.id),broken:links.filter(l=>l.broken).map(l=>l.id),editing:ui.editing()};

@@ -73,6 +73,7 @@ function createToutiao(image) {
         mobs: mobs.length, cache: Math.round(g.cache),
       };
     },
+    get digging(){return descent.active},
     act, point, update, draw,
   };
 
@@ -395,6 +396,9 @@ function createToutiao(image) {
       } else lastTap = { key, at: g.t };
     }
     if (horizontal || key === 'up' || key === 'down') keys.add(key);
+    if (key === 'jump' && descent.active) {
+      keys.add('jump');descent.press();return;
+    }
     if (key === 'jump') {
       if (!descent.active && keys.has('down') && p.on && p.on !== 'floor') {
         p.on = null; p.drop = .18; p.vy = 180;
@@ -628,6 +632,7 @@ function createToutiao(image) {
     p.land = Math.max(0, p.land - dt * 60);
     p.px = p.x; p.py = p.y;
 
+    if(descent.active)descent.drive(keys.has('jump'));
     build();
 
     // Player movement (crisp zero-inertia Hollow Knight feel)
@@ -691,7 +696,9 @@ function createToutiao(image) {
     }
 
     // Slash hit detection
-    resolveSlash();
+    if(descent.active&&p.slashStyle==='slashDown'&&p.slash>0&&p.vy>0){
+      descent.attack((x,y,w,h)=>p.x>=x-26&&p.x<=x+w+26&&p.y>=y-35&&p.y<=y+h);
+    }else resolveSlash();
 
     // Update mobs
     for (const m of mobs) {

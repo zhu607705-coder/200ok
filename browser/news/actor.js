@@ -152,6 +152,10 @@ const newsActor=(()=>{
       }
       active=true;aim=null;freeze=dtRest=time=0;last=performance.now();wasdFloor=floor();
       hero={x:Math.max(leftEdge()+6,(innerWidth-1080)/2-34),y:floor(),vx:0,vy:0,on:'base',face:1,cast:0};
+      if(siteUI.active==='doubao'&&!compact()){
+        const edge=document.querySelector('.doubao:not([hidden]) .db-side')?.getBoundingClientRect().right;
+        if(edge)hero.x=edge+34;
+      }
       fit();raf=requestAnimationFrame(loop);
     }
     cancelShot();

@@ -144,7 +144,7 @@ async function test(browser, width, height, choice, entry) {
   await gate.click();
   assert(await p.locator('#sites').isHidden());
   assert.equal(await p.evaluate(()=>JSON.parse(render_game_to_text()).station),1);
-  await p.click('[data-run=home]');
+  await p.locator('#run-hud [data-run=home]:visible').first().click();
   assert(await p.locator('#sites').isVisible());await checkDesktop();
   assert.deepEqual(errors, []);
   await p.close();

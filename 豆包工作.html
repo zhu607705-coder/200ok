@@ -1085,6 +1085,94 @@
   }
 }
 
+/* In-game suggestions reuse the workbench's compact skill-button styling. */
+#sites .db-followups{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:100%}
+#sites .db-followups button{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;
+  background:white;border:1px solid #e7e7e9;border-radius:12px;color:#393a40;font-size:14px;white-space:nowrap}
+#sites .db-followups svg{color:#5266da}
+#sites .db-followups button:hover,#sites .db-followups button:focus-visible{color:#1956ba;background:#f1f6ff}
+#sites:not([data-layout="single"]):not(.echo-open) .db-followups{display:none}
+#sites .db-side .db-case-entry{background:transparent;color:#424550;margin:0;gap:11px}
+#sites .db-side .db-case-entry:hover{background:#0000000a}
+#sites .db-side .db-case-entry svg{color:#3375d6}
+@container (max-width:480px){
+ #sites .db-followups{gap:4px}
+ #sites .db-followups button{padding:7px 8px;gap:4px;font-size:13px}
+}
+@media(max-height:540px){
+ #sites:not(.echo-open) .db-hero:has(.db-followups){gap:7px}
+ #sites:not(.echo-open) .db-hero:has(.db-followups) img{display:none}
+}
+@media(min-height:525px){
+ #sites.from-workbench.echo-open>.tabbar{display:flex!important;height:41px;position:relative;z-index:3}
+ body:has(#sites.from-workbench.echo-open) #run-hud.echo-tabs header{display:none}
+}
+
+/* Show optional story prompts only while composing. Keep the initial work
+   page aligned with the public desktop demo, including its seven skills. */
+#sites .db-work:not(:has(.db-compose:focus-within,.db-followups:focus-within)) .db-followups{display:none}
+
+
+/* Keep reading and typing at normal phone size. The playable layers still
+   use the actor camera's exact world origin, including the top of the form. */
+#sites .echo-port.ec-portrait, #sites .echo-port.ec-portrait .doubao{overflow:visible}
+#sites .echo-port.ec-portrait .db-work header,#sites .echo-port.ec-portrait .db-work .db-bottom,
+#sites .echo-port.ec-portrait .ec-caption,#sites .echo-port.ec-portrait .ec-finish{
+ position:absolute;left:0;width:100vw;transform-origin:0 0;transform:var(--ec-normal)
+}
+#sites .echo-port.ec-portrait .db-work header{top:var(--ec-header);height:42px}
+#sites .echo-port.ec-portrait .doubao .db-work .db-bottom{top:516px;left:38px;width:calc(100vw - 24px);height:108px;overflow:visible;container-type:inline-size}
+#sites .echo-port.ec-portrait .db-work .db-compose{padding:9px 12px;height:108px}
+#sites .echo-port.ec-portrait .db-work .db-tools{gap:2px}
+#sites .echo-port.ec-portrait .db-work .db-tools [data-tool=project],
+#sites .echo-port.ec-portrait .db-work .db-tools [data-tool=access],
+#sites .echo-port.ec-portrait .db-work .db-tools [data-tool=connectors]{display:none}
+#sites .echo-port.ec-portrait .db-work .db-skills{position:absolute;bottom:100%;width:100%;height:35px;padding:0 0 3px;gap:5px}
+#sites .echo-port.ec-portrait .db-skills button{height:30px;font-size:12px}
+#sites .echo-port.ec-portrait .ec-caption{top:var(--ec-caption-y);font-size:12px;line-height:15px;padding:0 5px}
+#sites .echo-port.ec-portrait .ec-question{top:12px;right:38px;font-size:28px;max-width:810px}
+#sites .echo-port.ec-portrait .ec-intro{left:260px;top:113px;font-size:28px}
+#sites .echo-port.ec-portrait .ec-intro img{height:64px;width:64px}
+#sites .echo-port.ec-portrait .ec-answer{font-size:27px;height:auto;white-space:normal;width:620px!important}
+#sites .echo-port.ec-portrait .ec-step{font-size:24px;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:34px}
+#sites .echo-port.ec-portrait .ec-finish{top:40px;padding:0 12px}
+#sites .echo-port.ec-portrait .ec-finish button{max-width:calc(100vw - 32px)}
+#sites .echo-port.ec-portrait .ec-stop-label{display:none}
+#sites .echo-port.ec-portrait .ec-home .db-hero{transform:var(--ec-normal);width:90vw;position:absolute;left:50%;top:50%;translate:-50% -50%}
+#sites .echo-port.ec-portrait .ec-home .db-hero img{height:55px;width:55px}
+#sites .echo-port.ec-portrait .ec-home .db-hero h1{font-size:19px}
+#sites .echo-port.ec-portrait .db-side:not(:has(.ec-linked)){visibility:hidden}
+#sites .echo-port.ec-portrait .db-side:has(.ec-linked) [data-echo]:not(.ec-linked){opacity:.22}
+#sites .echo-port.ec-portrait .ec-linked{font-size:24px;overflow:hidden}
+#sites.from-workbench.echo-open .ec-chrome{top:41px}
+
+/* Shared desktop proportions for the editor and its in-game conversation. */
+@container site (min-width: 1160px) and (min-height: 570px){
+ .doubao .db-hero img{width:108px;height:108px}
+ .doubao .db-hero h1{font-size:28px}
+ .doubao .db-skills{gap:10px}
+ .doubao .db-skills button{padding-inline:13px}
+ .doubao .db-work header{background:transparent;border-bottom-color:transparent}
+ .doubao .db-side{background:#f5f5f6}
+}
+
+#sites .echo-port.ec-portrait .db-tools .db-send{flex:none;margin-left:auto}
+#sites .echo-port.ec-portrait .db-tools button[data-tool]{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#sites .echo-port.ec-portrait .db-menu{transform-origin:0 100%;transform:var(--ec-normal);left:40px!important;right:auto;bottom:220px}
+#sites .echo-port.ec-portrait .db-menu[data-echo-tool=model]{left:auto!important;right:36px;transform-origin:100% 100%}
+#sites .echo-port.ec-portrait .ec-question{top:var(--ec-question-y);right:40px;transform:var(--ec-normal);transform-origin:100% 0;font-size:14px;max-width:78vw}
+#sites .echo-port.ec-portrait .ec-intro{top:70px;left:48px;transform:var(--ec-normal);transform-origin:0 0;font-size:14px}
+#sites .echo-port.ec-portrait .ec-intro img{width:28px;height:28px}
+#sites .echo-port.ec-portrait .ec-answer{left:48px;font-size:30px;width:824px!important;max-height:78px}
+#sites .echo-port.ec-portrait .ec-step{height:36px!important;font-size:25px}
+#sites .echo-port.ec-portrait .ec-board[data-mode=phase2] .ec-intro,
+#sites .echo-port.ec-portrait .ec-board[data-mode=phase2] .ec-answer{left:255px}
+#sites .echo-port.ec-portrait .ec-home .db-work .db-body{margin-bottom:125px}
+@media(max-width:400px){
+ #sites .echo-port.ec-portrait .db-skills button{font-size:12px;padding-inline:8px;height:27px}
+ #sites .echo-port.ec-portrait .ec-step{font-size:28px}
+}
+
 </style>
   <style>
     body {margin: 0}
@@ -1261,6 +1349,10 @@ const siteUI = (() => {
       if (!item?.matches('.window-layout')) showPanel(false);
       if (!item) return;
       const { action, key } = item.dataset;
+      if(root.classList.contains('echo-open')&&item.closest('.tabbar')){
+        routePlay.leave();
+        if(action==='exit'||key==='doubao')return;
+      }
       switch (action) {
         case 'split':
           if (desk.mode !== 'single') {
@@ -1393,7 +1485,7 @@ const siteUI = (() => {
       const entry=document.createElement('button');
       entry.className='db-case-entry';
       entry.type='button';
-      entry.innerHTML=ico('sparkle',18)+'<span>追踪第二次点击</span><small>第三关</small>';
+      entry.innerHTML=ico('chat',18)+'<span>追踪第二次点击</span>';
       entry.onclick=e=>{ e.stopPropagation();routePlay.start(3); };
       p.el.querySelector('.db-recent').before(entry);
     }
@@ -1491,12 +1583,14 @@ const siteUI = (() => {
     exit,
     suspend(){
       const id=active;
+      if(id==='doubao'&&desk.mode==='single')root.classList.add('from-workbench');
       if(typeof newsLevel!=='undefined')newsLevel.view(null);
       root.hidden=true;
       active='';
       canvas.inert=false;
       updatePlayback();
       return ()=>{
+        root.classList.remove('from-workbench');
         root.hidden=false;
         canvas.inert=true;
         switchTo(id,true);
@@ -1976,6 +2070,33 @@ siteUI.register(
       if (topic) formats[index].splice(1, 0, topic);
       return formats[index].join('\n\n');
     }
+    // Leave ordinary tasks, attachments, selected writing skills and quoted
+    // conversations with the workbench. Only explicit game prompts opt in.
+    const inGame=typeof routePlay!=='undefined'&&typeof echoPrompts!=='undefined';
+    if(inGame){
+      const row=document.createElement('div');
+      row.className='db-followups';
+      row.setAttribute('aria-label','追踪第二次点击');
+      for(const [i,prompt] of echoPrompts.entries()){
+        const b=document.createElement('button');
+        b.type='button';b.dataset.followup=i;
+        b.onpointerdown=e=>e.preventDefault();
+        b.innerHTML=ico(['stack','sidebar','play'][i],16);
+        b.append(prompt.title);
+        b.onclick=e=>{
+          e.stopPropagation();
+          routePlay.askEcho(prompt.text,i);
+        };
+        row.append(b);
+      }
+      $('.db-hero').append(row);
+    }
+    function gameQuestion(text){
+      if(!inGame||current||selectedSkill!=null||!$('.db-file').hidden)return false;
+      const q=text.replace(/[。？！?!，,\s]/g,'');
+      return echoPrompts.some(p=>p.text.replace(/[。？！?!，,\s]/g,'')===q)||
+        /^(?:请|麻烦)?(?:帮我|给我|能不能|可以)?(?:搭(?:一座|个)?桥|挡住(?:回声的)?弹幕|追踪(?:第二次点击|原视频)|找到第二次点击的原视频|我只点了一次怎么有两条请求)(?:吗|吧)?$/.test(q);
+    }
     const newsChat = typeof bindNewsChat==='function'
       ? bindNewsChat({page,input,messages,selectTask,resizeInput,current:()=>current}) : null;
     $('form').onsubmit = (e) => {
@@ -1985,6 +2106,11 @@ siteUI.register(
       if (!text) {
         input.focus();
         return;
+      }
+      if(gameQuestion(text)&&siteUI.active==='doubao'){
+        input.value='';resizeInput();
+        if(routePlay.askEcho(text))return;
+        input.value=text;resizeInput();
       }
       if(current?.clip&&newsChat){
         const task=current;

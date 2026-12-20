@@ -5,7 +5,7 @@ const routePlay=(()=>{
   const isTouch=()=>navigator.maxTouchPoints>0||W<650;
   const names=routeNames;
   const descriptions=[
-    '从新闻卡的缺口向下走 100 层，每十层自动存档。跳过尖刺，等横扫变红后用刀格挡。到底后砍「展开全文」搭桥，击碎热榜核心，获得二段跳前往懂车帝。',
+    '左右移动，站在青色裂口上按空格劈穿，按住可连劈。实心处按空格跳过障碍。躲开上方的吞噬者，进入新频道自动存档。到底后砍「展开全文」搭桥，击碎热榜核心，获得二段跳前往懂车帝。',
     '切换对比车型，利用伸缩参数条起跳。留意试驾预警，跳上车顶可借力。',
     '用输入框或快捷提问生成道路。击破回声的两条引用，再到输入框右下角打断深度思考。',
     '切换视频时，位置和物品都会保留。找电音现场的火花，利用街头音响台回到厨房融冰，近身击中评论。收藏星可以存档，左下角的暂停键能让弹幕定格成跳板。'
@@ -15,9 +15,12 @@ const routePlay=(()=>{
     const loading=g.phase==='transfer',won=g.phase==='rest'||loading;
     const reached=loading?5:g.number;
     const offline=loading&&g.transition>=3.1;
-    const state=[reached,won,offline].join('-');
+    const digging=g.number===1&&g.digging;
+    const state=[reached,won,offline,digging].join('-');
     if(lastTabs===state)return;
     lastTabs=state;
+    hud.classList.toggle('digging',digging);
+    hud.querySelector('[data-move=jump]').textContent=digging?'下劈':'跳';
     hud.classList.toggle('unplugged',offline);
     $('nav').innerHTML=Array.from({length:reached},(_,i)=>{
       const icon=i===2||i===3?`<img width="16" height="16" src="${siteUI.asset(i===2?'work.png':'douyin.ico')}" alt="">`:
@@ -25,7 +28,7 @@ const routePlay=(()=>{
       const clickable=i<4&&!loading;
       const tag=clickable?'button':'span';
       const attr=clickable?` type="button" data-run="station" data-station="${i+1}" title="切换到${names[i]}"`:'';
-      return `<${tag} class="run-tab"${attr} ${i===reached-1?'aria-current="page"':''}>${icon}<span>${names[i]||'飞书'}</span>${i<reached-1||(i===reached-1&&won)?'<em>✓</em>':''}${i===4?'<i></i>':''}</${tag}>`;
+      return `<${tag} class="run-tab"${attr} ${i===reached-1?'aria-current="page"':''}>${icon}<span>${g.echo&&i===2?'豆包工作':names[i]||'飞书'}</span>${i<reached-1||(i===reached-1&&won)?'<em>✓</em>':''}${i===4?'<i></i>':''}</${tag}>`;
     }).join('');
     $('[aria-current=page]').scrollIntoView({block:'nearest',inline:'nearest'});
   }
@@ -46,8 +49,14 @@ const routePlay=(()=>{
     stream.sync(game);
   }
   function screen(){
+    // A question submitted from a portrait workbench stays in portrait.
+    if(game?.echo?.inline&&portraits()&&H>=525){
+      const bottom=isTouch()?55:0,top=88,sx=W/1280;
+      const sy=Math.min(sx*1.38,(H-top-bottom-143)/516);
+      return {compactDesk:true,rot:false,w:W,h:H,top,bottom,sx,sy,x:0,y:H-bottom-143-516*sy};
+    }
     const rot=portraits(), w=rot?H:W,h=rot?W:H;
-    const top=h<525?34:44,bottom=isTouch()?h<480?44:55:0;
+    const top=(game?.echo||game?.number===1)&&h>=525?88:h<525?34:44,bottom=isTouch()?h<480?44:55:0;
     if(stream&&game?.phase==='boss'){
       const f=stream.field;
       const sw=f.clientWidth,sh=f.clientHeight;
@@ -66,18 +75,28 @@ const routePlay=(()=>{
   function resizeHud(){
     if(!game)return;
     const v=screen();
-    hud.style.cssText=`width:${v.w}px;height:${v.h}px;--bar:${v.top}px;--touch:${v.bottom}px;transform:${v.rot?'translateX('+W+'px) rotate(90deg)':'none'}`;
+    hud.classList.toggle('echo-tabs',!!game.echo);
+    hud.style.cssText=`width:${v.w}px;height:${v.h}px;--bar:${v.top===88?41:v.top}px;--touch:${v.bottom}px;transform:${v.rot?'translateX('+W+'px) rotate(90deg)':'none'}`;
+    hud.classList.toggle('news-tabs',game.number===1);
+    $('.news-address').hidden=game.number!==1||v.top!==88;
     $('.run-touch').hidden=!isTouch();
     hud.classList.toggle('compact',v.w<900||v.h<525);
   }
   function createHud(){
     hud=document.createElement('section');hud.id='run-hud';
     hud.innerHTML=`<header><button data-run="home" title="返回新标签页" aria-label="返回新标签页">‹</button>
+      <button class="newtab-link" data-run="home"><i></i>新标签页</button>
       <nav aria-label="当前进度"></nav>
       <button data-run="restart" aria-label="重新开始" title="重新开始 R">↻</button>
       <button data-run="pause" aria-label="暂停" title="暂停 P">Ⅱ</button>
       <button data-run="help" aria-label="操作方式" title="操作方式">?</button>
       </header>
+      <div class="news-address" hidden>
+      <button data-run="home" aria-label="返回新标签页">←</button><span aria-hidden="true">→</span>
+      <button data-run="restart" aria-label="刷新关卡">↻</button>
+      <div><b>头</b>https://www.toutiao.com<span aria-hidden="true">☆</span></div>
+      <button data-run="pause" aria-label="暂停或继续">Ⅱ</button><button data-run="help" aria-label="游戏菜单">⋮</button>
+      </div>
       <div class="run-touch">${[['left','◀'],['right','▶'],['down','↓'],['dash','闪'],['jump','跳'],['blade','斩'],['wave','波']].map(([key,label])=>`<button data-move="${key}">${label}</button>`).join('')}</div>
       <div class="run-modal" hidden><section><small></small><h2></h2><div class="run-copy"></div>
         <div class="run-actions"><button data-run="home">返回</button><button data-run="continue"></button></div></section></div>`;
@@ -107,6 +126,15 @@ const routePlay=(()=>{
     });
     for(const type of ['pointerup','pointercancel','lostpointercapture'])hud.addEventListener(type,release);
   }
+  // A real workbench question can start the encounter in one action.
+  function askEcho(text,route){
+    if(game||siteUI.active!=='doubao')return false;
+    enableAudio();
+    start(3);
+    game.askEcho(text,route);
+    render();
+    return true;
+  }
   function start(n){
     if(![1,2,3,4].includes(n))return;
     const routeKeys=['toutiao','dongchedi','doubao','douyin'];
@@ -124,11 +152,21 @@ const routePlay=(()=>{
     paused=help=ended=false;carry=0;
     game=n===1?createToutiao(media.image):n===4?createLive(media.image,game?.number===4?game:null):createFight(n,media.image);
     game.bladeEffects=createRouteEffects(game);
-    if(game.echo)game.echo.bind(pointer);
+    if(game.echo)game.echo.bind(pointer,action=>{
+      if(action==='reload')start(3);
+      if(action==='back')leave();
+      if(action==='more')pause(true,true);
+      if(action==='split'){
+        const wasOpen=!!restoreDesk;
+        leave();
+        if(wasOpen)document.querySelector('#sites .desk-launch').click();
+        else siteBridge.visit('doubao','stack');
+      }
+    });
     resizeHud();
     document.title=names[n-1]+' · 200 OK';
     lastTabs='';tabs(game);
-    $('[data-run=pause]').textContent='Ⅱ';
+    hud.querySelectorAll('[data-run=pause]').forEach(b=>b.textContent='Ⅱ');
 
     canvas.removeAttribute('title');canvas.style.cursor='';
     canvas.focus({preventScroll:true});
@@ -144,7 +182,7 @@ const routePlay=(()=>{
   function stopInput(){orbit=null;pointers.clear();game?.release()}
   function pause(on,controls=false){
     stopInput();paused=on;help=on&&controls;
-    $('[data-run=pause]').textContent=paused?'▶':'Ⅱ';
+    hud.querySelectorAll('[data-run=pause]').forEach(b=>b.textContent=paused?'▶':'Ⅱ');
     if(paused)modal();else $('.run-modal').hidden=true;
     render();
   }
@@ -158,10 +196,10 @@ const routePlay=(()=>{
     $('.run-modal small').textContent=String(id).padStart(2,'0')+'   ·     '+routeDomains[id-1];
     $('.run-modal h2').textContent=ended?(won?names[id-1]+' · 连接成功':'连接中断'):help?'操作方式':'已暂停';
     $('.run-copy').innerHTML=ended&&won?('下一站　'+names[id]):`<p>${descriptions[id-1]}</p>
-      <dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
+      ${game.digging?'<dl><dt>← → 或 A D</dt><dd>左右移动</dd><dt>空格</dt><dd>青色位置下劈，其他位置跳跃</dd><dt>P</dt><dd>暂停</dd></dl>':`<dl><dt>A D · ← →</dt><dd>移动，连按同方向冲刺</dd><dt>Space · S</dt><dd>跳跃、二段跳 · 下劈穿台</dd>
       <dt>J · 左键</dt><dd>挥刀、拼刀、反弹，点控件可触发机关</dd>
       <dt>Shift</dt><dd>闪避冲刺</dd><dt>K · 右键</dt><dd>发波 · 指向发波</dd>${id===3?'<dt>Q · E</dt><dd>换一种提问 · 输入问题、停止生成或打开视频</dd>':''}${id===1||id===4?'<dt>F5 · E</dt><dd>缓存回血 · 交互进入链接</dd>':''}${id===4?'<dt>Ctrl+V</dt><dd>通关后消耗 50 缓存释放穿透波</dd>':''}
-      <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`;
+      <dt>P · F</dt><dd>暂停 · 全屏</dd></dl>`}`;
     $('[data-run=continue]').textContent=ended?(won?'下一站':'重新挑战'):'继续';
   }
   function render(){
@@ -179,7 +217,7 @@ const routePlay=(()=>{
       c.translate(Math.sin(g.t*104)*g.shake*18,Math.sin(g.t*130)*g.shake*14);
     c.save();g.draw();c.restore();
     if(g.number===1||g.number===4||g.echo)tabs(g);
-    if(g.number===2||(g.number===3&&(!g.echo||g.phase!=='won')))drawFighters(g);
+    if(g.number===2||(g.number===3&&(!g.echo||g.phase!=='won'&&!g.echo.home)))drawFighters(g);
     c.restore();
     media.sync(!paused&&!ended,g.speed);
     if(!ended&&g.resultTime>.58&&!(g.echo&&g.phase==='won')){ended=true;stopInput();modal()}
@@ -208,7 +246,10 @@ const routePlay=(()=>{
     if(orbit?.id===ev.pointerId){
       if(ev.type==='pointermove'){
         game.orbit(point.x-orbit.x);orbit.x=point.x;
-      }else orbit=null;
+      }else{
+        orbit=null;
+        browserPointer.set(canvas,onCar?'grab':'arrow');
+      }
       return;
     }
     if(ev.type==='pointermove'&&onCar){canvas.style.cursor='grab';return}
@@ -293,6 +334,6 @@ const routePlay=(()=>{
       start(Number(document.body.dataset.story));
   }
   window.addEventListener('hashchange',()=>{if(game)leave(false);preview()});
-  return {start,preview,update,render,resizeHud,info,get active(){return !!game}};
+  return {start,askEcho,leave,preview,update,render,resizeHud,info,get active(){return !!game}};
 })();
 

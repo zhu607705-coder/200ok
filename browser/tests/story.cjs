@@ -24,6 +24,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     assert.equal(s.page,name);
     assert.equal(s.station,i+1);
     if(i===0)assert.equal(s.scene.descent.floor,0);
+    else if(i===2)assert.equal(s.player.on,'reply');
     else assert.match(s.player.on,/search/);
     assert.equal(await p.locator('.run-tab').count(),i+1);
     await p.keyboard.press('9');assert.equal((await step(1)).station,i+1);

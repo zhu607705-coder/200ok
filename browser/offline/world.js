@@ -45,7 +45,10 @@ const valley=(()=>{
     if(!state)return;
     state=null;lastBeat=-1;
     restore(saved);saved=null;
-    history.replaceState(null,'',location.pathname+location.search);
+    // A navigation may have already selected a different station.
+    if(['#offline','#feishu'].includes(location.hash))
+      history.replaceState(null,'',location.pathname+location.search);
+    canvas.style.cursor='';
     draw();
   }
   function sync(){

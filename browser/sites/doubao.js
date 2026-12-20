@@ -456,6 +456,33 @@ siteUI.register(
       if (topic) formats[index].splice(1, 0, topic);
       return formats[index].join('\n\n');
     }
+    // Leave ordinary tasks, attachments, selected writing skills and quoted
+    // conversations with the workbench. Only explicit game prompts opt in.
+    const inGame=typeof routePlay!=='undefined'&&typeof echoPrompts!=='undefined';
+    if(inGame){
+      const row=document.createElement('div');
+      row.className='db-followups';
+      row.setAttribute('aria-label','追踪第二次点击');
+      for(const [i,prompt] of echoPrompts.entries()){
+        const b=document.createElement('button');
+        b.type='button';b.dataset.followup=i;
+        b.onpointerdown=e=>e.preventDefault();
+        b.innerHTML=ico(['stack','sidebar','play'][i],16);
+        b.append(prompt.title);
+        b.onclick=e=>{
+          e.stopPropagation();
+          routePlay.askEcho(prompt.text,i);
+        };
+        row.append(b);
+      }
+      $('.db-hero').append(row);
+    }
+    function gameQuestion(text){
+      if(!inGame||current||selectedSkill!=null||!$('.db-file').hidden)return false;
+      const q=text.replace(/[。？！?!，,\s]/g,'');
+      return echoPrompts.some(p=>p.text.replace(/[。？！?!，,\s]/g,'')===q)||
+        /^(?:请|麻烦)?(?:帮我|给我|能不能|可以)?(?:搭(?:一座|个)?桥|挡住(?:回声的)?弹幕|追踪(?:第二次点击|原视频)|找到第二次点击的原视频|我只点了一次怎么有两条请求)(?:吗|吧)?$/.test(q);
+    }
     const newsChat = typeof bindNewsChat==='function'
       ? bindNewsChat({page,input,messages,selectTask,resizeInput,current:()=>current}) : null;
     $('form').onsubmit = (e) => {
@@ -465,6 +492,11 @@ siteUI.register(
       if (!text) {
         input.focus();
         return;
+      }
+      if(gameQuestion(text)&&siteUI.active==='doubao'){
+        input.value='';resizeInput();
+        if(routePlay.askEcho(text))return;
+        input.value=text;resizeInput();
       }
       if(current?.clip&&newsChat){
         const task=current;

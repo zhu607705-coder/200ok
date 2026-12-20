@@ -24,57 +24,32 @@ async function runDescent(page){
   await k.press('a');await step(3);await k.down('a');await step(3);
   assert(p.evade>0&&p.vx<-500);await k.up('a');await step(0);
   await k.press('r');await step(10);
-  await k.down('s');await k.press('Space');await k.up('s');await step(40);
-  assert.equal(f.floor,0);
-  const seen=new Set();
-  let retried=false,deflected=false;
-  for(let i=0;i<140&&f.floor<100;i++){
-    const n=f.floor,kind=row.kind;
-    seen.add(n);
-    if([3,10,14,27,50,51,62,78,92,99].includes(n))await shot(n);
-    if(n%10===0)console.log('Floor',n,s.clock,'retries',f.retries);
-    if(n===11&&!retried){
-      await step(30);assert(f.failed>0);await shot('retry');
-      await step(26);assert.equal(f.floor,10);assert.equal(f.retries,1);
-      retried=true;continue;
-    }
-    const dir=row.gap>p.x?1:-1,key=dir>0?'d':'a';
-    if(kind==='B'){
-      await aim(row.hazard.x,row.y-16);await step(2);
-      assert(s.effects.flying>0||!row.hazard);await shot('wave');await step(25);
-      assert.equal(row.hazard,null);
-    }
-    if(kind==='F'||kind==='S'){
-      if(kind==='S'){assert(row.hazard.bait);await shot('bait')}
-      for(let cut=0;cut<(n>=80?2:1);cut++){
-        assert.equal(row.hazard.returning,cut===1);
-        await step(Math.ceil((-row.hazard.t)*60));
-        for(let ticks=0;ticks<90&&row.hazard&&Math.abs(row.hazard.x-p.x)>83;ticks++)await step(1);
-        assert(row.hazard?.live&&!f.failed);
-        await aim(row.hazard.x,row.y-14,'left');await step(3);
-        deflected=true;await shot(cut?'return':'counter');
-        await step(20);
+  await step(210);assert.equal(f.retries,0);
+  await k.press('Space');await step(4);assert.equal(p.pose,'slashDown');await shot('break');
+  await step(15);assert.equal(f.floor,1);
+  await step(95);await shot('chase');await step(100);
+  assert.equal(f.retries,1);assert.equal(f.floor,0);assert(!f.running);
+  await k.down('Space');
+  for(let i=0;i<f.total;i++){
+    assert.equal(f.floor,i);
+    const key=row.gap>p.x?'ArrowRight':'ArrowLeft';
+    if(i)await k.down(key);
+    let jumped=false;
+    for(let j=0;j<120&&f.floor===i&&!f.failed;j++){
+      if(row.hazard?.live&&!jumped&&Math.abs(row.hazard.x-p.x)<(row.hazard.type==='cut'?123:86)){
+        await k.up('Space');await k.down('Space');jumped=true;
       }
-      assert.equal(row.hazard,null);
+      await step(1);
+      if(row.broken){await k.up(key);await step(9);break}
     }
-    if(kind==='^'){
-      const dx=Math.abs(row.hazard.x-p.x);
-      await k.down(key);await step(Math.max(2,Math.round((dx-81)/5.667)+2));
-      await k.press('Space');await step(31);if(n===3)await shot('jump');
-    }else await k.down(key);
-    for(let j=0;j<48&&!f.failed&&p.on;j++)await step(3);
     await k.up(key);
-    for(let j=0;j<20&&!f.failed&&f.floor===n;j++)await step(3);
-    if(f.failed||f.floor!==n+1){
-      console.log({n,kind,p,row,now:f.floor,failed:f.failed});await shot('failed');
-      throw Error('missed landing after '+n)
-    }
-    assert.equal(f.checkpoint,10*Math.floor(f.floor/10));
+    if(f.failed||f.floor!==i+1){await shot('failed');console.log(i,p,row,f.jaw,f.reason);throw Error('failed on floor '+i)}
+    if(f.floor%5===0){console.log('checkpoint',f.floor,s.clock);assert.equal(f.checkpoint,f.floor);await shot(f.floor)}
   }
-  assert(retried&&deflected);assert.equal(seen.size,100);assert.equal(f.floor,100);
-  await shot('100');await step(44);await shot('arena');
+  await k.up('Space');
+  await shot('end');await step(44);await shot('arena');
   assert(!f.active);assert.equal(p.on,'left-step');assert.equal(s.scene.coreHp,15);
-  console.log('100 floors reached, checkpoint restart, dash, wave, parry and arena OK',s.clock);
+  console.log('All channels reached, checkpoint restart, pursuit and space-only attacks and arena OK',s.clock);
   async function walk(key,n){
     await k.down(key);await step(n);await k.up(key);await step(6);
   }
