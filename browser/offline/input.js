@@ -4,9 +4,11 @@ const networkControls=(()=>{
   const pointers=new Map();
   const stick=makeStick(v=>drag=v,()=>valley.act('jump'),()=>valley.act('dive'));
   const actions={KeyA:'left',ArrowLeft:'left',ArrowRight:'right',KeyD:'right',KeyS:'dive',ArrowDown:'dive',KeyW:'up',ArrowUp:'up',Space:'jump',KeyJ:'attack',KeyK:'strong'};
+  const nightKeys={...actions,KeyK:'wave',KeyL:'guard',KeyE:'execute',KeyQ:'heal',
+    ShiftLeft:'roll',ShiftRight:'roll',Enter:'enter',Escape:'pause',KeyP:'pause',KeyH:'pause',KeyR:'restart'};
   function clear(){
     stick.clear();pointers.clear();pressed.clear();drag=0;
-    if(valley.active){valley.data.charge=null;valley.clearBuffer()}
+    if(valley.active){valley.data.charge=null;valley.clearBuffer();valley.duel?.release()}
   }
   function enter(key='offline'){
     clear();canvas.style.cursor='';valley.start(key);draw();
@@ -15,13 +17,32 @@ const networkControls=(()=>{
     return valley.active&&!siteUI.active;
   }
   function route(){
-    const key=location.hash.slice(1);
-    if(['offline','feishu'].includes(key)&&!siteUI.active)enter(key);
+    const key=location.hash.slice(1)||(document.body.dataset.story==='longnight'?'dino-hard':'');
+    if(['offline','feishu',...nightLinks].includes(key)&&!siteUI.active)enter(key);
     else if(valley.active){clear();valley.leave();}
+  }
+  function select(key){
+    history.replaceState(null,'',location.pathname+location.search+'#'+key);
+    enter(key);
+  }
+  function action(key){
+    if(key==='home'){select('offline');return}
+    if(key==='pause'||key==='restart')clear();
+    valley.duel?.press(key);
   }
   function keydown(e){
     if(!active()||e.altKey||e.ctrlKey||e.metaKey)return;
     e.stopImmediatePropagation();
+    if(valley.duel){
+      const key=nightKeys[e.code];if(!key)return;
+      e.preventDefault();
+      if(!e.repeat){enableAudio();action(key)}
+      return;
+    }
+    if(e.code==='KeyH'&&nightArt.entry()){
+      e.preventDefault();if(!e.repeat){enableAudio();select('dino-hard')}
+      return;
+    }
     const name=actions[e.code];
     if(!name&&e.code!=='Escape')return;
     e.preventDefault();if(e.repeat)return;
@@ -33,6 +54,7 @@ const networkControls=(()=>{
   }
   function up(e){
     if(!active())return;
+    if(valley.duel){valley.duel.up(nightKeys[e.code]);e.stopImmediatePropagation();return}
     pressed.delete(actions[e.code]);
   }
   function press(e){
@@ -43,11 +65,26 @@ const networkControls=(()=>{
     if(y<layout.shell){
       const nav=navAt(x,y);
       if(nav===0||x>W-33){clear();valley.leave();}
-      else if(nav===2)enter(valley.data.stage==='feishu'?'feishu':'offline');
+      else if(nav===2)enter(valley.duel?'dino-hard':valley.data.stage==='feishu'?'feishu':'offline');
       else if(Math.abs(x-W+58)<19)valley.toggleSound();
       return;
     }
+    const hit=nightArt.atPoint(x,y);
+    if(hit==='challenge'){select('dino-hard');return}
     canvas.setPointerCapture(e.pointerId);
+    if(valley.duel){
+      const ready=valley.duel.s.mode==='ready',live=valley.duel.s.mode==='live';
+      if(!hit&&(live||ready)&&stick.start(e)){
+        if(ready)action('enter');
+        return;
+      }
+      const key=hit||(!live&&!ready?null:e.button===2?'wave':e.pointerType==='touch'?'jump':'attack');
+      if(key){
+        action(key);
+        if(valley.duel&&!['pause','restart','enter'].includes(key))pointers.set(e.pointerId,{key,duel:true});
+      }
+      return;
+    }
     if(stick.start(e))return;
     const a=valley.data,q=a.hero;
     const u=550+(x-W/2)/valley.ux(),h=(valley.ground()-y)/valley.scale();
@@ -87,8 +124,9 @@ const networkControls=(()=>{
     if(stick.move(e))return;
     const x=e.offsetX,y=e.offsetY;
     const action=y<layout.shell?([0,2].includes(navAt(x,y))||x>W-33||Math.abs(x-W+58)<19):
-      ['story','defeat'].includes(valley.data.stage);
+      !!nightArt.atPoint(x,y)||['story','defeat'].includes(valley.data.stage);
     browserPointer.set(canvas,action?'link':'arrow');
+    if(valley.duel)return;
     if(f){
       if(e.pointerType!=='mouse'&&f.key!=='dive'&&e.offsetY-f.y>28){
         f.key='dive';valley.act('dive');return;
@@ -103,13 +141,23 @@ const networkControls=(()=>{
     const f=pointers.get(e.pointerId);
     if(!f)return;
     pointers.delete(e.pointerId);
+    if(f.duel){
+      if(![...pointers.values()].some(p=>p.duel&&p.key===f.key))valley.duel?.up(f.key);
+      return;
+    }
     if(f.key==='attack')valley.data.charge=null;
     if(f.key==='attack'&&e.type==='pointerup'){
       const aim=f.btn?undefined:550+(e.offsetX-W/2)/valley.ux();
       valley.act('attack',f.hard||gameTime-f.start>=.30,aim);
     }else if(f.key==='jump'&&e.type==='pointerup')valley.act('jump');
   }
-  window.addEventListener('blur',()=>{if(active())clear();});
+  function blur(){
+    if(!active())return;
+    clear();
+    if(valley.duel?.s.mode==='live')valley.duel.toggle();
+  }
+  window.addEventListener('blur',blur);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)blur()});
   window.addEventListener('keydown',keydown,true);
   window.addEventListener('keyup',up,true);
   canvas.addEventListener('pointerdown',press,true);

@@ -6,20 +6,20 @@ const valley=(()=>{
   let jumpBuffer=0;
   function clearBuffer(){buffer.clear();jumpBuffer=0}
   const storageKey='200ok.plugin.trex-heart.v1';
-  let saved=null, state=null, soundOn=true, lastBeat=-1, owned=false;
+  let saved=null, state=null, soundOn=true, lastBeat=-1, owned=false,duel=null;
   try{owned=localStorage.getItem(storageKey)==='1';}catch{}
   const clampX=x=>clamp(x,24,1076);
   const clouds=[[402,80],[563,155],[730,224],[900,289]];
   const cacti=[[477,55],[657,71],[831,47]];
   const bridge=[[718,241],[535,214],[352,233],[155,251]];
-  const isBattle=()=>state.stage==='run'||state.stage==='rage';
-  const isNight=()=>['rage','farewell','reconnect'].includes(state.stage)||state.stage==='defeat'&&state.second||
+  const isBattle=()=>!!duel||state.stage==='run'||state.stage==='rage';
+  const isNight=()=>!!duel||['rage','farewell','reconnect'].includes(state.stage)||state.stage==='defeat'&&state.second||
     state.stage==='diagnose'&&Math.floor(state.age/5)%2===1;
   const gateOpen=()=>state.stage==='diagnose'&&isNight();
-  const scale=()=>Math.max(.36,Math.min(1.36,W/536,(H-layout.shell-50)/511));
-  const ux=()=>Math.min((W-20)/1100,scale()*1.22);
+  const scale=()=>duel?nightArt.geometry().sy:Math.max(.36,Math.min(1.36,W/536,(H-layout.shell-50)/511));
+  const ux=()=>duel?nightArt.geometry().sx:Math.min((W-20)/1100,scale()*1.22);
   const X=x=>W/2+(x-550)*ux();
-  const ground=()=>H-(touchMode()?68:layout.short?30:54);
+  const ground=()=>duel?nightArt.geometry().ground:H-(touchMode()?68:layout.short?30:54);
   const Y=h=>ground()-h*scale();
   function touchMode(){return navigator.maxTouchPoints>0||W<650;}
   function notice(str,life=2){state.tip=str;state.tipUntil=state.t+life;}
@@ -34,6 +34,7 @@ const valley=(()=>{
   }
   function start(name='cable'){
     clearBuffer();
+    duel=null;
     if(!state)saved=snapshot();
     releaseAll();
     boss=null;pointer=null;waves=[];sparks=[];charging=null;
@@ -43,15 +44,24 @@ const valley=(()=>{
     place(94);
     player={x:X(94),y:ground(),vy:0,vx:0,face:1,on:'floor',cast:0,diving:false};
     if(name==='feishu'&&owned)enterFeishu();
+    if(nightLinks.includes(name)){
+      duel=createLongNight({
+        sound,clear:()=>bladeFx.clear(),
+        fx:(kind,x,h,face,angle)=>bladeFx.emit(kind,X(x),Y(h),face,angle),
+        pose:pose=>{player.impactPose=pose}
+      });
+      state.hero=duel.hero;state.dino=duel.dino;state.life=duel.s.life;
+      stage('longnight');sync();
+    }
     bladeFx.clear();tabCursor.init();
     canvas.focus({preventScroll:true});
   }
   function leave(){
     if(!state)return;
-    state=null;lastBeat=-1;
+    state=null;duel=null;lastBeat=-1;
     restore(saved);saved=null;
     // A navigation may have already selected a different station.
-    if(['#offline','#feishu'].includes(location.hash))
+    if(['offline','feishu',...nightLinks].includes(location.hash.slice(1)))
       history.replaceState(null,'',location.pathname+location.search);
     canvas.style.cursor='';
     draw();
@@ -60,7 +70,8 @@ const valley=(()=>{
     const q=state.hero;
     Object.assign(player,{x:X(q.x),y:Y(q.h),face:q.face,vx:q.vx*ux(),vy:-q.v*scale(),
       on:q.on,diving:q.dive,cast:q.cast,lastAim:null,winding:state.charge||0,castDuration:q.heavy?.42:.32,
-      slashStyle:q.heavy&&(isBattle()||state.stage==='feishu')?'castWave':q.upper?'slashUp':q.backhand?'slash2':'slash1'});
+      slashStyle:q.heavy&&(isBattle()||state.stage==='feishu')?'castWave':q.upper||duel&&q.up?'slashUp':
+        duel&&!q.on&&duel.s.action!=='execute'?'slashAir':q.backhand?'slash2':'slash1'});
   }
   function sound(f,b,d=.1,type='triangle',vol=.055,delay=0){
     if(!soundOn||audio?.state!=='running')return;
@@ -191,6 +202,7 @@ const valley=(()=>{
     bladeFx.begin(w);state.wave.push(w);
   }
   function act(name,strong=false,aim){
+    if(duel){duel.press(name);duel.up(name);return}
     const a=state,q=a.hero;
     if(a.stage==='defeat'){if(a.age>.35)beginFight(a.second);return;}
     if(a.stage==='story'){if(a.age>.45)beginFight(false);return;}
@@ -529,6 +541,21 @@ const valley=(()=>{
   }
   function step(){
     const a=state,q=a.hero;
+    if(duel){
+      const {s}=duel;
+      if(s.mode==='paused')return;
+      const frozen=s.freeze>0;
+      if(!frozen&&s.mode!=='lost'){gameTime+=dt;a.t+=dt;bladeFx.step()}
+      duel.step(drag,networkControls.stick.raised);
+      a.life=s.life;a.inv=q.inv/60;a.shake=s.shake;a.age=s.time;
+      if(s.mode==='won'){
+        a.nightResult=duel.info();
+        a.second=true;a.stagger=48;a.score=700;
+        duel=null;finishGuard();
+      }
+      sync();if(!frozen&&s.mode!=='lost')tabCursor.step();
+      return;
+    }
     if(a.impactPause>0){a.impactPause--;return}
     a.t+=dt;a.age+=dt;gameTime+=dt;
     a.shake=Math.max(0,a.shake-dt);a.inv=Math.max(0,a.inv-dt);
@@ -562,9 +589,11 @@ const valley=(()=>{
       player:state.hero,test:state.test,charging:state.charge??0,shots:state.wave.length,activeBlade:bladeActive(),signal:state.signal,locks:state.locks,night:isNight(),key:state.key,
       points:[0,1,2].map(lockAt),bridge:state.bridge,platforms:floors(),dino:state.dino,hazards:state.hazards,
       stagger:state.stagger,hp:state.life,score:state.score,pat:state.pat,
+      duel:duel?.info(),nightResult:state.nightResult,
+      nightControls:duel?nightArt.controls():undefined,
       music:soundOn&&state.stage==='rage',reward:owned,perks:perks(),hint:state.tip};
   }
-  return {get active(){return Boolean(state)},get data(){return state},get owned(){return owned},
+  return {get active(){return Boolean(state)},get data(){return state},get owned(){return owned},get duel(){return duel},
     get sound(){return soundOn},toggleSound(){soundOn=!soundOn;},start,step,leave,act,info,
     sync,clearBuffer,perks,floors,X,Y,ground,scale,ux,clouds,cacti,bridge,cloudEnabled,lockAt,isNight,isBattle,touchMode};
 })();

@@ -73,7 +73,7 @@ const desertView=(()=>{
     const ax=layout.refreshX+spacing*.56,w=W-ax-85,h=layout.short?24:32;
     box(ax,mid-h/2,w,h,h/2,'#edf2fa');
     wifi(ax+18,mid-1,19,a.signal,'#138166');
-    label(online?'feishu.cn  /  消息':'feishu.cn',ax+36,mid+.5,13,MUTED,'left',400,sans,w-64);
+    label(online?'feishu.cn  /  消息':valley.duel?'feishu.cn  /  断网长夜':'feishu.cn',ax+36,mid+.5,13,MUTED,'left',400,sans,w-64);
     icon('star',ax+w-17,mid,17,INK);
     const mx=W-58;
     at(mx,mid,.78,()=>{
@@ -665,6 +665,7 @@ const desertView=(()=>{
     bg=night?'#12161d':'#f8f9fa';teal=night?'#77e8db':'#067b72';gold=night?'#ffcf66':'#b45c00';red=night?'#ff9087':'#bd3a34';
     box(0,0,W,H,0,bg);
     shell();
+    if(valley.duel){nightArt.draw(hero);return}
     c.save();c.beginPath();c.rect(0,layout.shell,W,H-layout.shell);c.clip();
     if(a.stage==='feishu')feishu();
     else{
@@ -682,6 +683,7 @@ const desertView=(()=>{
     hero();
     if(a.stage==='reconnect')flood();
     else footer();
+    nightArt.drawEntry();
   }
   return {draw};
 })();
