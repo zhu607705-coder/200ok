@@ -278,6 +278,7 @@ function movePlayer(before) {
   const half=bodyHalf(),hood=70*scale;
   const oldX=p.x;
   pushAcross(p.vx*dt);
+  if(location.hash==='#google'&&!boss)windowLock.constrain(p,gameTime);
   for(const b of solids){
     if(p.y<=b.y||p.y-hood>=b.bottom)continue;
     const side=b.w/2+half;
@@ -371,19 +372,31 @@ function canCast(){return (!boss||boss.phase==='won') && !entered;}
 function pointAt(x,y){
   pointer={x:clamp(x,0,W),y:clamp(y,0,H)};
 }
-function keyboardAim(range=Math.max(W,H)*0.55){
-  const s=actorScale();
-  const ox=player.x, oy=player.y-30*s;
-  let dx=Number(pressed.has('right'))-Number(pressed.has('left'));
-  let dy=Number(pressed.has('down'))-Number(pressed.has('up'));
-  if(!dx&&!dy)dx=player.face;
-  const len=Math.hypot(dx,dy)||1;
-  return {x:clamp(ox+dx/len*range,0,W),y:clamp(oy+dy/len*range,0,H)};
+function aimAxis(){
+  const dx=Number(pressed.has('right'))-Number(pressed.has('left'));
+  const dy=Number(pressed.has('down'))-Number(pressed.has('up'));
+  return dx||dy?{dx,dy}:null;
+}
+function swordHand(p,s,time,face,lift){
+  return {handX:p.x+face*(13+15*lift)*s,
+    handY:p.y-(36+3*Math.sin(time*4)+(p.on===null?3:0))*s};
+}
+function keyboardAim(axis=aimAxis()){
+  // Intersect a ray from the actual hand with the screen. Clamping each
+  // coordinate separately bends diagonal shots near the window edges.
+  const {dx,dy}=axis||{dx:player.face,dy:0};
+  const {handX,handY}=swordHand(player,actorScale(),gameTime,dx||player.face,dy<0?1:0);
+  const tx=dx<0?handX:dx>0?W-handX:Infinity;
+  const ty=dy<0?handY:dy>0?H-handY:Infinity;
+  const reach=Math.max(1,Math.min(tx-9,ty-9,Math.max(W,H)*.55/Math.hypot(dx,dy)));
+  return {x:handX+dx*reach,y:handY+dy*reach,axis:{dx,dy}};
 }
 function aimPoint(){
-  const x=player.x,y=player.y-26*actorScale();
-  if(pointer)return pointer;
-  return keyboardAim();
+  if(keyCharging!==null){
+    const axis=aimAxis()||keyCharging.axis;
+    if(axis)return keyboardAim(axis);
+  }
+  return pointer||keyboardAim();
 }
 function cutDelay(){
   return Math.max(player.cast,player.recovery||0,inBattle()?boss.cool:0);
@@ -451,12 +464,12 @@ function cursorBladePose(player,s,gameTime,target,aimTarget){
   const moving=player.on===null;
   const attack=player.cast>0,aim=!!aimTarget;
   const goal=target||aimTarget||(attack?player.lastAim:null);
-  const face=(target||aimTarget)&&Math.abs(goal.x-player.x)>1?(goal.x>=player.x?1:-1):player.face;
-  const lift=goal?clamp((player.y-goal.y-34*s)/Math.max(1,Math.abs(goal.x-player.x)),0,1):0;
-  const handX=player.x+face*(13+15*lift)*s;
-  const handY=player.y-(36+3*Math.sin(gameTime*4)+(moving?3:0))*s;
+  const axis=goal?.axis;
+  const face=axis?(axis.dx||player.face):(target||aimTarget)&&Math.abs(goal.x-player.x)>1?(goal.x>=player.x?1:-1):player.face;
+  const lift=axis?Number(axis.dy<0):goal?clamp((player.y-goal.y-34*s)/Math.max(1,Math.abs(goal.x-player.x)),0,1):0;
+  const {handX,handY}=swordHand(player,s,gameTime,face,lift);
   const rest=player.pushing!=null?-1.14:moving?-.82:-.46+.07*Math.sin(gameTime*3);
-  let angle=goal?Math.atan2(goal.y-handY,goal.x-handX):face>0?rest:Math.PI-rest;
+  let angle=axis?Math.atan2(axis.dy,axis.dx):goal?Math.atan2(goal.y-handY,goal.x-handX):face>0?rest:Math.PI-rest;
   if(!target&&attack&&!aim){
     const duration=player.castDuration||(player.melee?.24:.22);
     const u=clamp(1-player.cast/duration,0,1);
@@ -470,6 +483,7 @@ function cursorBladePose(player,s,gameTime,target,aimTarget){
 function beginCharge(){
   if((!canCast()&&!inBattle())||player.diving||player.recovery>0||player.cast>0)return;
   charging=gameTime;
+  return true;
 }
 function releaseCharge(strong){
   if(charging===null)return;
@@ -477,7 +491,7 @@ function releaseCharge(strong){
   const target=aimPoint();
   charging=null;
   if(inBattle()){
-    bossAction(strong,target);
+    bossAction(strong||keyCharging!==null,target);
   }else if(canCast()){
     launch(target,strong?1:0,false);
   }
@@ -488,7 +502,7 @@ function swing(target){
   const tip=bladePose(target);
   player.face=tip.face;
   player.cast=player.castDuration=.22;
-  player.lastAim={x:target.x,y:target.y};
+  player.lastAim={x:target.x,y:target.y,axis:target.axis,keyboard:keyCharging!==null};
   const localAngle=tip.face>0?tip.angle:Math.atan2(Math.sin(tip.angle),-Math.cos(tip.angle));
   bladeFx.emit('slash',tip.handX,tip.handY,tip.face,localAngle/(Math.PI/2));
   return tip;
@@ -497,7 +511,7 @@ function launch(target,power,undo,combat=false){
   if(!combat)checkpoint();
   const tip=swing(target);
   const speed=clamp(Math.hypot(W,H)*.67,550,1000)*(1+power*.26);
-  const aim=undo?target.id:combat?null:hit(target.x,target.y);
+  const aim=undo?target.id:(combat||target.axis)?null:hit(target.x,target.y);
   const w={x:tip.x,y:tip.y,vx:Math.cos(tip.angle)*speed,vy:Math.sin(tip.angle)*speed,
     aim,undo,power,speed,combat};
   waves.push(w);

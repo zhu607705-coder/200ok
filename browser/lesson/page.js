@@ -5,7 +5,7 @@ function toolbar(){
  const {short,narrow,shell,refreshX}=layout;
  const h=short?28:narrow?36:41,w=narrow?29:38;
  const x=refreshX+w*.56,aw=W-x-(narrow?69:127);
- const tw=Math.min(206,(W-(narrow?117:210))/2);
+ const tw=Math.min(206,(W-(narrow?(phoneGlass.active()?163:117):210))/2);
  return {h,dy:(shell+h)/2,step:w,x,aw,tw,tx:narrow?32:43}
 }
 function drawNav(){
@@ -20,6 +20,12 @@ function chromeFrame(){
  const {h,dy,x,aw,tw,tx}=toolbar();
  const opening=level.stage==='reflow',news=!!level.feed||opening,hasTab=unlocked||news;
  const progress=opening?sat(level.age/48):0;
+ const glass=phoneGlass.active();
+ phoneGlass.mode('feed');
+ if(glass){
+   if(!news&&incognito.allowed())incognito.drawButton();
+   return;
+ }
  box(0,0,W,h,0,'#dfe7f5');box(0,h,W,shell-h,0,WHITE);
  drawNav();line(0,shell,W,shell,'#dadce0');
  for(const t of tiles){
@@ -80,14 +86,15 @@ function instruction(){
    player.on==='search'?(t?'[下推摇杆] 落到蓝色链接':'[S / ↓] 落到第一条蓝色链接'):player.on==='link2'||player.on==='link3'?'[跳跃] 向上回到蓝色链接':'[跳跃] 跳上联想列表';break;
   case 'feed':msg=feedHint();break
  }
- const y=layout.floor+(H-layout.floor)*.5;
- const showWave=W>=540&&L.stage!=='reflow'&&L.feed?.event?.key!=='signal';
+ const y=layout.floor+(H-layout.floor-phoneGlass.bottom())*.5;
+ const showWave=W>=540&&!phoneGlass.active()&&L.stage!=='reflow'&&L.feed?.event?.key!=='signal';
  if(showWave){
   const hot=shots.state().cool;
   label(iaido.single?'按住蓄力':layout.touch?'长按发波':'K / 右键发波',W-12,y,W<790?11:13,hot?'#7086a1':'#126b94','right',600);
   if(hot)line(W-68,y+13,W-68+56*(1-hot/23),y+13,'#126b94',2)
  }
- const reserved=showWave?80:0;
+ if(phoneGlass.active()&&W>H)return;
+ const reserved=phoneGlass.active()?74:showWave?80:0;
  keyboardNote(msg,(W-reserved)/2+(layout.touch?50:0),y,W-reserved-(layout.touch?118:26),player.on==='link1'?skyBlue:'#566b84');
 }
 function drawChain(x,y,s){
@@ -313,7 +320,11 @@ function draw(){
  }
  if(L.stage!=='reflow'&&L.stage!=='airdrop'){
   line(0,layout.floor+1,W,layout.floor+1,'#dce1eb');
-  box(0,layout.floor+2,W,H-layout.floor-2,0,'#fafbfd');
+  if(phoneGlass.active()){
+   const fh=H-layout.floor-phoneGlass.bottom();
+   box(0,layout.floor+2,W,fh+phoneGlass.bottom(),0,'#e1ebfa');
+   if(W<H)phoneGlass.pane(c,99,layout.floor+(fh-36)/2,W-177,36,18,'white');
+  }else box(0,layout.floor+2,W,H-layout.floor-2,0,'#fafbfd');
   instruction();if(layout.touch)drawTouch();if(L.finished&&!rivals.finishFrame()&&!(embedded&&lessonHost.toRank&&L.feed?.finale!==undefined))endCard()
  }
 }

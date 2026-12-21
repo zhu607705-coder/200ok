@@ -7,32 +7,36 @@ const shots=(()=>{
  let cursor=null,list=[],pointer=null,cool=0,pose=0,angle=0,face=1,queuedAim=null;
  function stop(acceptTap=false){
   if(acceptTap&&pointer&&!pointer.pending&&!pointer.fired&&!player.dive&&cool<=6&&player.swing<=6)
-   queuedAim={x:pointer.x,y:pointer.y};
+   queuedAim=pointer.id==='key'?keyboardTarget():{x:pointer.x,y:pointer.y};
   pointer=null;
  }
  function point(e){
   if(e.pointerType==='mouse'||e.pointerType==='pen'){
    cursor={x:e.offsetX,y:e.offsetY};
-   if(pointer?.id==='key')Object.assign(pointer,cursor)
   }
  }
+ function keyboardTarget(){
+   const dx=Number(held('right'))-Number(held('left'));
+   const dy=Number(held('down'))-Number(held('up'));
+   if(dx||dy)return {dx,dy};
+   return cursor||{dx:player.face,dy:0};
+ }
  function keyboard(){
-  if(pointer||!allowed())return;
-  const p=player;
-  const target=held('up')?{x:p.x,y:p.y-300+(level.feed?.scroll||0)}:
-    cursor||{x:p.x+p.face*300,y:p.y-30*layout.scale+(level.feed?.scroll||0)};
-  pointer={id:'key',...target,pending:false,age:0};
-  shoot()
+   if(pointer||!allowed())return;
+   pointer={id:'key',pending:false,age:0};
+   shoot()
  }
  function releaseKey(){if(pointer?.id==='key')stop(true)}
- function clear(){stop();queuedAim=null;list=[];cool=pose=0;if(player)player.wavePose=0;fx.clear()}
+ function clear(){stop();cursor=null;queuedAim=null;list=[];cool=pose=0;if(player)player.wavePose=0;fx.clear()}
  function allowed(){return !level.finished&&!redSignal()&&!lockedInTrain()&&!['airdrop','reflow'].includes(level.stage)}
  function shoot(aim=pointer){
   if(!aim||cool||!allowed()||player.dive||player.swing>6)return;
   aim.fired=true;queuedAim=null;
   const p=player,s=layout.scale;
-  const dx=aim.x-p.x,dy=aim.y-(level.feed?.scroll||0)-(p.y-30*s);
-  angle=Math.hypot(dx,dy)<2?(p.face<0?Math.PI:0):Math.atan2(dy,dx);
+  // Resample at each launch, including held K while walking or scrolling.
+  const target=aim.id==='key'?keyboardTarget():aim;
+  const dx=target.dx??(target.x-p.x),dy=target.dy??(target.y-(level.feed?.scroll||0)-(p.y-30*s));
+  angle=target.dx===undefined&&Math.hypot(dx,dy)<2?(p.face<0?Math.PI:0):Math.atan2(dy,dx);
   face=p.face=dx===0?p.face:Math.sign(dx);
   const speed=clamp(W/68,9,18);
   const w={x:p.x,y:p.y-30*s,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed};
@@ -120,7 +124,24 @@ const shots=(()=>{
   }
   list=list.filter(advance);
  }
- return {clear,stop,begin,move,end,tick,point,keyboard,releaseKey,emit:fx.emit,draw:ctx=>fx.draw(ctx),
+ function draw(ctx){
+  fx.draw(ctx);
+  if(pointer?.id!=='key'&&!pose)return;
+  const s=layout.scale,ox=player.x,oy=player.y-30*s;
+  const aim=pointer?.id==='key'?keyboardTarget():null;
+  const dx=aim?.dx??(aim?aim.x-ox:Math.cos(angle));
+  const dy=aim?.dy??(aim?aim.y-(level.feed?.scroll||0)-oy:Math.sin(angle));
+  const a=Math.atan2(dy,dx);
+  ctx.save();ctx.translate(ox,oy);ctx.rotate(a);
+  ctx.globalAlpha=aim ? .9 : pose/14;
+  ctx.strokeStyle='#08698e';ctx.lineWidth=1.6;ctx.lineCap='round';
+  const end=110*s;
+  ctx.beginPath();ctx.moveTo(end-7,-4);ctx.lineTo(end,0);ctx.lineTo(end-7,4);ctx.stroke();
+  ctx.setLineDash([2,6]);ctx.beginPath();ctx.moveTo(65*s,0);ctx.lineTo(end-9,0);ctx.stroke();
+  ctx.restore();
+ }
+ return {clear,stop,begin,move,end,tick,point,keyboard,releaseKey,emit:fx.emit,draw,
+   forgetCursor(){cursor=null},get keyboardHeld(){return pointer?.id==='key'},
    observe(){fx.motion(player)},
    cancelPose(){queuedAim=null;pose=player.wavePose=0},
    get aim(){return pose?{angle,face,progress:1-pose/12}:null},

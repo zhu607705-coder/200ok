@@ -14,7 +14,8 @@ const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../pro
     const {rot,arrows,overflow}=await p.evaluate(()=>{
       advanceTime(880);
       const state=JSON.parse(render_game_to_text());
-      const icons=document.querySelectorAll('#run-hud .history-arrow svg,.ec-chrome [data-nav="back"] svg,.ec-chrome [data-nav="next"] svg');
+      const compact=document.documentElement.classList.contains('phone-glass');
+      const icons=document.querySelectorAll(compact?'#sf-compact [data-sf=back] svg,#sf-compact [data-sf=more] svg':'#run-hud .history-arrow svg,.ec-chrome [data-nav="back"] svg,.ec-chrome [data-nav="next"] svg');
       const arrows=Array.from(icons,icon=>{
         const r=icon.getBoundingClientRect();
         return [r.x+r.width/2,r.y+r.height/2,r.width,r.height]

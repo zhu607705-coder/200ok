@@ -9,18 +9,39 @@ const desktopEscape=(()=>{
  // Feishu official artwork: https://lf-package-cn.feishucdn.com/obj/feishu-static/lark/open/website/favicon-logo.svg
  const feishu=new Image(),cover=new Image(),story=lessonRun.sharedStory();
  const messageText='你昨天是不是也在这站？';
+ let chat,shell,chatReturn='desk',desktopDirty=false;
+ // Only an opened conversation counts as read. A draft is not a reply.
+ const pending=()=>!!chat&&!chat.replied;
  const compact=()=>W<580;
  function phase(name){
-   stage=name;age=0;editor.blur();
+   if(stage==='chat')chat?.hide();
+   stage=name;age=0;desktopDirty=true;editor.blur();shell.stage(name);
+   if(stage==='chat'){
+     chat??=createDesktopChat(story,messageText,act);
+     chat.open();shell.attachChat(chat.element);
+     if(chatReturn==='free')chat.arrive();
+   }
    canvas.style.cursor=contested()?'none':'default';
    keys.clear();touches.clear();notice='';until=0;
-   const descriptions={closed:'桌面，另一个光标正在抢走控制',restore:'Chrome 恢复页面',desk:'电脑桌面，打开飞书未读消息',chat:'飞书，打开同事分享的新闻链接',article:'末班车新闻，点击站台照片查看大图',recent:'Google 新标签页，点击飞书通知查看聊天',ask:'模拟浏览器权限弹窗，选择阻止或允许',play:'输入文字，缩小网页，左右移动并跳到关闭按钮'};
+   const descriptions={closed:'桌面，另一个光标正在抢走控制',restore:'Chrome 恢复页面',desk:'电脑桌面，打开飞书未读消息',chat:'飞书，打开同事分享的新闻链接',article:'末班车新闻，点击站台照片查看大图',ask:'模拟浏览器权限弹窗，选择阻止或允许',play:'输入文字，缩小网页，左右移动并跳到关闭按钮'};
    if(descriptions[name])canvas.setAttribute('aria-label',descriptions[name]);
  }
  function enter(){
    if(!enabled())return;
+   // Retain the detached conversation (including its draft) for this trip through the tabs.
+   if(location.hash!=='#home')chat=null;
+   chatReturn='desk';
    feishu.src=siteUI.asset('feishu.svg');cover.src=story.cover;
    document.body.classList.add('intro-running');
+   shell=createDesktopShell({
+     story,opening:messageText,openBrowser:go,openNews:()=>phase('article'),
+     openChat:()=>{
+       if(stage==='delivery')rescue();
+       chatReturn=returning()?stage:'desk';
+       ding();phase('chat');
+     },
+     closeChat:()=>phase(chatReturn)
+   });
    active=true;clock=stepTime=0;typed='';zoom=1;hero=null;choice='';
    mouse={x:W*.64,y:H*.68};ghost={...mouse};rects=[];phase('desk');
    if(location.hash==='#home'){
@@ -30,6 +51,7 @@ const desktopEscape=(()=>{
    document.title='桌面 · 200 OK';canvas.style.cursor='default';paint();
  }
  function leave(){
+   chat?.hide();shell?.destroy();shell=null;
    document.body.classList.remove('intro-running');
    editor.blur();active=false;keys.clear();touches.clear();canvas.style.cursor='';
    canvas.setAttribute('aria-label',originalLabel);document.title=originalTitle;
@@ -48,7 +70,8 @@ const desktopEscape=(()=>{
    shade(28,9,()=>box(x,y,w,h,r,glass,'#ffffffa8'),'#10183944')
  }
  // Cache the painted mountain layers at desktop resolution.
- function wallpaper(){
+ function wallpaper(width=W,height=H,ratio=pixel){
+   const W=width,H=height,pixel=ratio;
    const key=canvas.width+'x'+canvas.height;
    if(wall?.key===key){c.drawImage(wall,0,0,W,H);return}
    wall=document.createElement('canvas');wall.width=canvas.width;wall.height=canvas.height;wall.key=key;
@@ -87,6 +110,7 @@ const desktopEscape=(()=>{
  function app(name,x,y,size){
    at(x,y,size/40,()=>{
      if(name==='飞书'){
+       if(!feishu.src)feishu.src=siteUI.asset('feishu.svg');
        if(feishu.naturalWidth)c.drawImage(feishu,-20,-20,40,40)
      }else if(name==='Chrome'){
        ['#ee493d','#ffbf16','#29a65a'].forEach((col,i)=>{
@@ -112,70 +136,44 @@ const desktopEscape=(()=>{
  function returning(){return stage==='delivery'||stage==='free'}
  function desktop(){
    wallpaper();
-   const gap=Math.min(96,(H-56)/4);
-   ['回收站','新建文件夹','最终版_真的最终版.docx','Chrome'].forEach((name,i)=>{
-     const y=gap*(i+.47);
-     if(Math.abs(mouse.x-55)<49&&Math.abs(mouse.y-y)<gap*.45)box(6,y-26,98,gap-2,4,'#ffffff28','#ffffff44');
-     app(name,55,y,Math.min(40,gap*.46));
-     shade(3,1,()=>label(name,55,y+gap*.36,12,WHITE,'center',500,sans,96),'#000');
-     hit(name,6,y-26,98,gap-2)
-   });
-   box(0,H-48,W,48,0,'#dceaf9ef');
-   const center=compact()?W*.37:W/2;
-   ['开始','新建文件夹','Chrome','飞书'].forEach((s,i)=>{
-     const x=center+(i-1.5)*46;
-     app(s,x,H-24,26);hit(s,x-21,H-46,42,45);
-     if(i===3&&stage==='desk'){dot(x+11,H-34,7,'#ed4654');label('3',x+11,H-34,10,WHITE)}
-   });
-   if(!compact())text('☀   19°C   晴',18,H-24,13);
-   label(returning()?'中    ◔    09:25':'中    ◔    08:59',W-18,H-24,13,dark,'right');
+   // The non-interactive closing animation is the only desktop painted into the canvas.
+   if(stage==='closed'){
+     const gap=Math.min(96,(H-56)/4);
+     ['回收站','新建文件夹','最终版_真的最终版.docx','Chrome'].forEach((name,i)=>{
+       const y=gap*(i+.47);
+       if(Math.abs(mouse.x-55)<49&&Math.abs(mouse.y-y)<gap*.45)box(6,y-26,98,gap-2,4,'#ffffff28','#ffffff44');
+       app(name,55,y,Math.min(40,gap*.46));
+       shade(3,1,()=>label(name,55,y+gap*.36,12,WHITE,'center',500,sans,96),'#000');
+     });
+     box(0,H-48,W,48,0,'#dceaf9ef');
+     const center=compact()?W*.37:W/2;
+     ['开始','新建文件夹','Chrome','飞书'].forEach((s,i)=>{
+       const x=center+(i-1.5)*46;
+       app(s,x,H-24,26);
+     });
+     if(!compact())text('☀   19°C   晴',18,H-24,13);
+     label('中    ◔    08:59',W-18,H-24,13,dark,'right');
+   }
    if(returning()){
      rects=[];
      if(stage==='delivery'){
        const w=Math.min(354,W-24),x=W-w-12,y=H-184;
        message(x,y,w,116,'看见你了！我拉你出来。');
+       hit('reply',x,y,w-110,116);
        hit('rescue',hero.x-38,hero.y-72,76,86);
        if(age>4&&!touches.size)voice('把我拖出去试试。')
-     }else if(age<4)voice('出来了。');
-     tabCursor.render(c,heroScale());
+     }else if(age<4)voice(chat?.resolved?'终于回上了。':'出来了！赶紧回林晓。');
+     tabCursor.render(c,heroScale(),true);
+     if(stage==='free'&&!chat?.resolved){
+       const x=W-186,y=H-(phoneGlass.active()?112:82);
+       box(x-70,y-17,140,34,17,'#e7f1ff','#91b5eb');
+       app('飞书',x-49,y,18);label('回复林晓  ↗',x+10,y,13,'#154faa','center',600);
+       hit('reply',x-70,y-17,140,34);
+     }
      if(stage==='free'&&age>2){
        box(W-109,14,95,32,16,'#10223f88');label('再来一次',W-62,30,13,WHITE);hit('again',W-109,14,95,32)
      }
      return
-   }
-   if(stage==='desk'){
-     const w=Math.min(348,W-24),x=W-w-12,y=H-172+Math.pow(clamp(1-(age-.38)*3,0,1),3)*180;
-     message(x,y,w,108,messageText);
-     text('刚刚',x+w-50,y+25,12,MUTED);hit('飞书',x,y,w,108)
-   }
-   if(stage==='chat'){
-     const w=Math.min(488,W-24),h=Math.min(368,H-12),x=(W-w)/2,y=Math.max(6,(H-h-32)/2);
-     panel(x,y,w,h);rects=[];
-     app('飞书',x+28,y+26,26);text('林晓',x+54,y+26,16,dark,650);icon('close',x+w-22,y+25,17);hit('back',x+w-46,y,46,48);
-     line(x,y+50,x+w,y+50,'#dce4ef');
-     label('08:59',W/2,y+69,12,MUTED);
-     dot(x+36,y+105,17,'#446ec1');label('晓',x+36,y+105,14,WHITE);
-     const bx=x+62,by=y+134,bw=Math.min(338,w-80);
-     box(bx,y+86,Math.min(191,bw),38,8,'#e8edf4');
-     text(messageText,bx+12,y+105,15,dark,400,bw-24);
-     box(bx,by,bw,100,8,WHITE,'#dce0e6');
-     const [first,second]=story.title.split('，'),tw=bw-95;
-     text(first+'，',bx+12,by+24,15,'#1f2329',600,tw);
-     text(second,bx+12,by+46,15,'#1f2329',600,tw);
-     if(cover.naturalWidth){
-       const crop=Math.min(cover.naturalWidth,cover.naturalHeight);
-       c.save();c.beginPath();c.roundRect(bx+bw-71,by+10,60,60,5);c.clip();
-       c.drawImage(cover,(cover.naturalWidth-crop)/2,(cover.naturalHeight-crop)/2,crop,crop,bx+bw-71,by+10,60,60);
-       c.restore()
-     }
-     text(story.source,bx+12,by+80,12,'#737981');
-     hit('link',bx,by,bw,100);
-     box(bx,by+110,Math.min(251,bw),38,8,'#e8edf4');
-     text('我怎么感觉照片里有你哈哈哈',bx+12,by+129,15,dark,400,bw-24);
-     if(h>352){
-       box(x+17,y+h-62,w-34,48,8,WHITE,'#d8dee7');
-       text('发消息给林晓',x+30,y+h-38,14,'#9299a3')
-     }
    }
  }
  let nextLetter=0,flash=0,flashStart=0,walked=0,fromSuggestion=false;
@@ -202,13 +200,21 @@ const desktopEscape=(()=>{
    return {top,bar,mid,width,left,begin,pen,space,ledge,font,capacity,ink}
  }
  function chrome(){
-   box(0,0,W,H,0,WHITE);
+   if(phoneGlass.active()&&!reading())phoneGlass.sky(c,W,H,pixel);
+   else box(0,0,W,H,0,WHITE);
+   if(phoneGlass.active()){
+     if(stage==='play'){
+       box(W-42,4,36,34,17,'#ffffffbd');icon('close',W-24,21,16,INK);
+       hit('exit',W-48,0,48,44);
+     }
+     return;
+   }
    drawChrome();
    for(const t of tiles)if(t.id>=15&&t.phase==='attached')drawElement(t);
    const a=layout.anchors.find(t=>t.id===26),right=a.x+a.halfW;
    const cy=a.y;
    if(reading()||stage==='play'){
-     box(a.x-a.halfW+32,cy-a.halfH+2,a.halfW*2-63,a.halfH*2-4,0,'#edf2fa');
+     box(a.x-a.halfW+32,cy-a.halfH+2,a.halfW*2-63,a.halfH*2-4,0,phoneGlass.active()?'#f8fbff':'#edf2fa');
      if(reading())text('touteng.example / news / metro',a.x-a.halfW+36,cy,13,MUTED,400,a.halfW*2-70);
      else{
        if(a.halfW>140)text('kake://newtab',a.x-a.halfW+36,cy,14,MUTED);
@@ -234,7 +240,7 @@ const desktopEscape=(()=>{
    });
    const meta=titleY+(two?63:short?26:36);
    text(story.source,x,meta,14,MUTED);
-   const y=meta+(short?19:26),h=Math.min(w*.59,H-y-42);
+   const y=meta+(short?19:26),h=Math.min(w*.59,H-y-42-(stage==='article'?phoneGlass.bottom():0));
    if(h>0&&cover.naturalWidth){
      const scale=Math.max(w/cover.naturalWidth,h/cover.naturalHeight);
      const sw=w/scale,sh=h/scale;
@@ -369,8 +375,8 @@ const desktopEscape=(()=>{
  function voice(s){
    if(!s)return;
    const narrow=H<510;
-   const y=stage==='play'?(narrow?H-26:H-(mobile()?94:62)):
-     stage==='closed'?H-81:H-38;
+   const y=stage==='play'?(narrow?H-(phoneGlass.active()?86:26):H-(mobile()?94:62)-phoneGlass.bottom()):
+     stage==='delivery'?H-212:stage==='free'?H-158:stage==='closed'?H-81:H-38;
    const w=Math.min(W-(narrow&&mobile()&&stage==='play'?Math.min(240,W*.4):22),s.length*15+80);
    const x=(W-w)/2+(narrow&&mobile()&&stage==='play'?36:0);
    const start=clock*10;
@@ -386,12 +392,16 @@ const desktopEscape=(()=>{
    if(!hero)return;
    if(age<until)voice(notice);
    if(!mobile()&&H>510&&age>8&&age<19)label('A / D  移动      空格  跳跃',W/2,H-27,13,MUTED);
+   const lift=phoneGlass.bottom();
    if(mobile())for(const [id,t,x] of [['left','◀',43],['right','▶',110],['jump','↑',W-47]]){
-     dot(x,H-45,28,'#d7e7fa');label(t,x,H-45,21,blue);hit(id,x-32,H-77,64,64)
+     if(phoneGlass.active())phoneGlass.pane(c,x-28,H-73-lift,56,56,28,id==='jump'?'blue':'white');
+     else dot(x,H-45,28,'#d7e7fa');
+     label(t,x,H-45-lift,21,phoneGlass.active()&&id==='jump'?WHITE:blue);hit(id,x-32,H-77-lift,64,64)
    }
-   if(!typed&&age>.45&&age<7.8&&age>=until){
-     const line=age<2.6?(choice==='block'?'我明明点的阻止啊？':'等等，访问……我？'):age<5?'它点了「访问我」……把我也打开了？':'飞书还开在桌面上。得回去找林晓。';
-     voice(line)
+   if(age>.45&&age<7.8&&age>=until&&(!typed||pending())){
+     if(age<2.4)voice(choice==='block'?'我明明点的阻止啊？':'等等，访问……我？');
+     else if(age<5)voice(pending()?'糟了，林晓那边都显示「已读」了。':'我怎么跑到网页里来了？');
+     else voice(pending()?'得赶紧回桌面，回她一句！':'得回桌面，让林晓拉我出去！');
    }
  }
  function mobile(){return compact()||navigator.maxTouchPoints>0}
@@ -403,7 +413,7 @@ const desktopEscape=(()=>{
      if(stage==='closed'){
        if(age>.38){
          contest();
-         voice(age<1.45?'桌面！':age<2.85?'等等，我没动鼠标啊。':'别点！别再打开了！')
+         voice(age<1.45?(pending()?'飞书！快，趁现在回她。':'桌面！'):age<2.85?'等等，我没动鼠标啊。':'别点！别再打开了！')
        }
        const k=Math.max(0,1-age*2.5)**2;
        if(k>0){c.save();c.translate(W*.5*(1-k),H*(1-k));c.scale(k,k);chrome();google();c.restore()}
@@ -417,11 +427,6 @@ const desktopEscape=(()=>{
        c.scale(k,k);c.translate(-mouse.x,-mouse.y)
      }
      chrome();if(reading())article();else google();c.restore();
-     if(stage==='recent'){
-       const w=Math.min(348,W-24),x=W-w-12,y=H-122;
-       message(x,y,w,108,messageText);
-       hit('飞书',x,y,w,108);hit('back',W-48,0,48,42)
-     }
      if(stage==='photo'){
        browserPointer.draw(c,'arrow',mouse.x,mouse.y,26);
        if(age>.25){
@@ -459,7 +464,7 @@ const desktopEscape=(()=>{
    }
    if(age<until&&stage!=='play')voice(notice);
    if(stage==='play'||(stage==='desk'&&age>7)){
-     const w=88,x=stage==='desk'?W-100:12,y=stage==='play'?geometry().top+10:10;
+     const w=88,x=stage==='desk'?W-100:12,y=stage==='play'?geometry().top+10:phoneGlass.active()&&W<=500&&W<H?H-127:10;
      box(x,y,w,28,14,stage==='play'?'#edf2f8':'#18283c66');
      label('跳过序章 ›',x+44,y+14,12,stage==='play'?MUTED:WHITE);hit('skip',x,y,w,28)
    }
@@ -504,15 +509,10 @@ const desktopEscape=(()=>{
  function act(id){
    if(id==='skip'){go();return}
    if(stage==='desk'){
-     if(id==='飞书'){ding();phase('chat')}
-     else if(id==='Chrome')phase('recent');
-     else if(id)hint(({回收站:'回收站为空。连昨天的快乐都找不到了。',新建文件夹:'新建文件夹 / 新建文件夹 (2) / 空',开始:'08:59  ·  飞书有三条未读消息。'})[id]||'文件已被「最终版_真的最终版_2」替代。')
-   }else if(stage==='recent'){
-     if(id==='飞书')phase('chat');
-     if(id==='back')phase('desk')
+     if(id==='飞书')shell.launch('chat');
    }else if(stage==='chat'){
      if(id==='link'){phase('article');tone(650,590,.06)}
-     if(id==='back')phase('desk')
+     if(id==='back')phase(chatReturn)
    }else if(stage==='article'){
      if(id==='photo'&&cover.naturalWidth){phase('photo');ghost={...mouse};tone(650,590,.06);tone(600,530,.06,.42)}
      if(id==='back')phase('chat')
@@ -573,7 +573,14 @@ const desktopEscape=(()=>{
    if(p.on==='top'&&dir>0&&p.x>W-44)closePage()
  }
  function update(dt){
-   clock+=dt;age+=dt;
+   const previousAge=age;
+   clock+=dt;age+=dt;shell.tick(clock);
+   // Windows and controls update in the DOM. The wallpaper only changes on resize or scene changes.
+   if(stage==='desk'||stage==='chat'){
+     if(desktopDirty||dt===0||(stage==='desk'&&previousAge<=7&&age>7))paint();
+     desktopDirty=false;
+     return;
+   }
    if(returning()){
      if(stage==='free'){
        hero.vx=(Number(keys.has('right'))-Number(keys.has('left')))*240;
@@ -606,7 +613,18 @@ const desktopEscape=(()=>{
  }
  const arrows={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
  function key(e){
-   if(!active||e.metaKey||e.altKey||e.ctrlKey||e.key==='Tab')return;
+   if(!active||phoneBrowser.contains(e.target))return;
+   if(shell.key(e)&&!chat?.contains(e.target))return;
+   if(stage==='chat'){
+     if((e.metaKey||e.ctrlKey)&&e.code==='KeyF'){
+       e.preventDefault();e.stopImmediatePropagation();
+       if(e.type==='keydown'&&!e.repeat)chat.search();
+       return;
+     }
+     if(chat.contains(e.target))return;
+     if(e.key==='Escape'&&e.type==='keydown'){e.preventDefault();act('back');return}
+   }
+   if(e.metaKey||e.altKey||e.ctrlKey||e.key==='Tab')return;
    if(e.target===editor){
      e.stopImmediatePropagation();
      if(e.isComposing||e.keyCode===229)return;
@@ -619,14 +637,17 @@ const desktopEscape=(()=>{
    if(e.type==='keyup'){if(dir)keys.delete(dir);return}
    enableAudio();
    if(returning()){
-     if(stage==='delivery'&&e.key==='Enter')rescue();
+     if(e.key==='Enter'&&!e.repeat){
+       if(stage==='delivery')rescue();
+       else if(!chat?.resolved)shell.launch('chat');
+     }
      if(stage==='free'&&dir)keys.add(dir);
      if(stage==='free'&&e.code==='Space'&&hero.on){hero.on=null;hero.vy=-430}
      return
    }
    if(e.key==='Enter'&&!e.repeat){
      if(stage==='play'&&typed)return;
-     act(({desk:'飞书',chat:'link',recent:'飞书',article:'photo',ask:'block',play:'fill'})[stage]);return
+     act(({desk:'飞书',chat:'link',article:'photo',ask:'block',play:'fill'})[stage]);return
    }
    if(stage!=='play')return;
    if(dir)keys.add(dir);
@@ -641,11 +662,13 @@ const desktopEscape=(()=>{
  }
  function pointerEvent(e){
    if(!active)return;
+   if(e.type==='pointerdown'&&shell.visible)shell.dismiss();
    e.stopImmediatePropagation();e.preventDefault();
    mouse={x:e.offsetX,y:e.offsetY};
    if(contested()){canvas.style.cursor='none';return}
    const id=under(mouse.x,mouse.y);
    if(returning()){
+     if(e.type==='pointerdown'&&id==='reply'){shell.launch('chat');return}
      if(e.type==='pointerdown'&&id==='again'){location.hash='desktop';return}
      if(stage==='free'){
        if(e.type==='pointerdown')canvas.setPointerCapture(e.pointerId);
@@ -682,7 +705,9 @@ const desktopEscape=(()=>{
    if(active&&stage==='play'){e.preventDefault();adjust(e.deltaY>0?'minus':'plus')}
  },{passive:false});
  window.addEventListener('blur',()=>{keys.clear();touches.clear()});
+ canvas.addEventListener('contextmenu',e=>{if(active&&shell.visible)shell.context(e)});
  function resizeActor(){
+   shell?.resize();
    if(!hero)return;
    if(returning()){hero.x=W-64;hero.y=H-(stage==='free'?48:107);tabCursor.init(hero);return}
    const g=geometry();
@@ -690,44 +715,69 @@ const desktopEscape=(()=>{
    hero.y=hero.on==='top'?g.top:hero.on==='bookmark'?g.mid:g.bar;
    hero.on=hero.on||'bar';hero.vy=0;tabCursor.init(hero)
  }
- return {enter,update,resizeActor,get active(){return active},
-   info:()=>({page:'desktop-escape',stage,age,zoom,typed,bridge:geometry(),player:hero,targets:rects,choice})}
+ return {enter,update,resizeActor,wallpaper,app,get active(){return active},get stage(){return stage},
+   mobileAction(id,q){
+     if(id==='type'&&stage==='play'){editor.value=q;adjust('input')}
+     else if(id==='refresh'){if(stage==='play'){editor.value='';adjust('input')}else age=0}
+     else if(id==='back'){if(stage==='play')closePage();else act('back')}
+     else if(id==='minus'||id==='plus')adjust(id);
+     else shell?.mobileAction(id,q);
+   },
+   get pendingReply(){return pending()},
+   relay(text){chat?.receive(text)},
+   opening:messageText,openChat(){if(active)shell.launch('chat')},
+   get volume(){return shell?.volume??1},get quiet(){return shell?.quiet??false},
+   info:()=>({page:'desktop-escape',stage,age,lin:chat?.resolved?'resolved':pending()?'read':chat?'answered':'unread',zoom,typed,bridge:geometry(),player:hero,targets:shell.visible?[...rects,...shell.targets(),...(stage==='chat'?chat.targets():[])]:rects,choice})}
 })();
 
-// Only the local simulation exchanges messages. No notifications or network access.
+// In-game notifications are transient. Never request OS notification permissions.
 const updateRelay=(()=>{
- const lines=[
-   '人呢？',
-   '不是，你不会真在里面吧？我刚看见照片里有个小人在动。下面那条试驾视频也拍到你了。',
- ];
- const style=document.createElement('style');
- style.textContent=`
- .intro-running #weapon-switch{display:none!important}
- #lin-relay{position:fixed;left:6px;top:37%;z-index:42;font:14px/1.6 "Microsoft YaHei",sans-serif;color:#172844;display:flex;align-items:flex-start;gap:7px;pointer-events:none}
- #lin-relay[hidden],#lin-relay [hidden]{display:none}
- #lin-relay button{pointer-events:auto;padding:0;position:relative;border:2px solid white;box-shadow:0 2px 9px #15367633;border-radius:50%;width:32px;height:32px;background:#446ec1;color:white;font:14px sans-serif;cursor:pointer}
- #lin-relay button.unread:after{content:'';position:absolute;right:-2px;top:-2px;background:#ed4654;border:1px solid white;width:8px;height:8px;border-radius:50%}
- #lin-relay aside{width:min(238px,65vw);padding:12px 15px;border-radius:2px 14px 14px;box-shadow:0 5px 22px #13254030;background:#fff}
- #lin-relay strong{display:block;margin-bottom:4px;font-size:13px;color:#446ec1}`;
- document.head.append(style);
- const root=document.createElement('div');root.id='lin-relay';root.hidden=true;
- root.innerHTML='<button type="button" aria-label="林晓的飞书消息">晓</button><aside hidden><strong>林晓　·　飞书</strong><span></span></aside>';
+ const lines=['人呢？','不是，你不会真在里面吧？我刚看见照片里有个小人在动。下面那条试驾视频也拍到你了。'];
+ const root=document.createElement('aside');
+ root.id='lin-relay';root.hidden=true;root.setAttribute('aria-label','飞书消息通知');
+ root.innerHTML='<div class="lr-head"><img alt="">飞书<time>刚刚</time><button type="button" class="lr-close" aria-label="关闭通知">×</button></div>'+
+   '<button type="button" class="lr-body"><span class="lr-face">晓</span><span><strong>林晓</strong><span class="lr-snippet" aria-live="polite"></span></span></button>';
  document.body.append(root);
- const button=root.firstChild,bubble=root.lastChild;
- let current=-1;
- button.onclick=()=>{
-   button.classList.remove('unread');bubble.hidden=!bubble.hidden;
-   button.setAttribute('aria-expanded',String(!bubble.hidden));button.blur()
+ const body=root.querySelector('.lr-body'),snippet=root.querySelector('.lr-snippet');
+ let current='',elapsed=0,expanded=false;
+ const seen=new Set();
+ function hide(){root.hidden=true;root.classList.remove('lr-out');expanded=false}
+ root.querySelector('.lr-close').onclick=hide;
+ body.onclick=()=>{
+   if(desktopEscape.active){
+     hide();desktopEscape.openChat();return;
+   }
+   if(windowLock.attempt()){hide();return}
+   expanded=!expanded;
+   body.setAttribute('aria-expanded',String(expanded));
+   snippet.textContent=expanded?[desktopEscape.opening,...lines.slice(0,current==='google'?1:2)].join('\n'):lines[current==='google'?0:1];
+   elapsed=0;
  };
  document.addEventListener('pointerdown',e=>{
-   if(!bubble.hidden&&!root.contains(e.target)){bubble.hidden=true;button.setAttribute('aria-expanded','false')}
+   if(!root.hidden&&!root.contains(e.target))hide();
  },true);
- return ()=>{
-   const index=desktopEscape.active||siteUI.active||valley.active||routePlay.active||searchResults.active?-1:
-     lessonRun.active?1:location.hash==='#google'?0:-1;
-   if(current===index)return;
-   current=index;root.hidden=index<0;bubble.hidden=true;
-   button.setAttribute('aria-expanded','false');button.classList.add('unread');
-   bubble.lastChild.textContent=lines[index]||''
- }
+ return dt=>{
+   const stage=desktopEscape.stage;
+   const key=desktopEscape.active?(stage==='desk'&&!desktopEscape.quiet?stage:''):
+     siteUI.active||valley.active||routePlay.active||searchResults.active?'':lessonRun.active?(lessonRun.lockView()?.f.cleared>=2?'feed':''):location.hash==='#google'?'google':'';
+   if(key!==current){
+     hide();current=key;elapsed=0;
+     if(!key||seen.has(key))return;
+     const play=!desktopEscape.active;
+     root.querySelector('img').src=siteUI.asset('feishu.svg');
+     root.classList.toggle('lr-playing',play);
+     if(play)body.setAttribute('aria-expanded','false');else body.removeAttribute('aria-expanded');
+     if(key==='google')lines[0]=desktopEscape.pendingReply?'人呢？怎么已读不回呀？':'人呢？';
+     snippet.textContent=play?lines[key==='google'?0:1]:desktopEscape.opening;
+   }
+   if(!key||expanded||(root.hidden&&seen.has(key)))return;
+   if(!root.hidden&&(root.matches(':hover')&&matchMedia('(hover:hover)').matches||root.matches(':focus-within')))return;
+   elapsed+=dt;
+   if(!seen.has(key)&&elapsed>=(key==='desk'?.38:.15)){
+     seen.add(key);root.hidden=false;
+     if(key==='google'||key==='feed')desktopEscape.relay(snippet.textContent);
+   }
+   if(elapsed>6)hide();
+   else if(elapsed>5.75&&!root.hidden)root.classList.add('lr-out');
+ };
 })();

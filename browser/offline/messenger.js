@@ -211,7 +211,9 @@ const messenger=(()=>{
      }).join('');
    const input=$('.fs-write');
    input.placeholder='发送给 '+name;input.value=session.drafts[id]||'';
-   $('.fs-quick').hidden=id!=='rex'||session.replied;
+   $('.fs-quick').hidden=id!=='rex';
+   $('[data-fs=yes]').hidden=$('[data-fs=later]').hidden=session.replied;
+   $('[data-fs=home]').hidden=!session.replied;
    $('.fs-pair').hidden=id!=='rex';
    $('.fs-stream').classList.toggle('fs-replied',id==='rex'&&session.replied);
    $('.fs-send').disabled=!input.value.trim();
@@ -306,7 +308,7 @@ const messenger=(()=>{
    root.innerHTML='<aside class="fs-rail"><div class="fs-self">'+avatar('me')+'<span class="fs-count"></span></div><nav class="fs-nav"></nav>'+button('saved','收藏',icon('star')+'收藏')+'</aside>'+
      '<div class="fs-groups"></div><aside class="fs-inbox"><div class="fs-search">'+icon('search')+'<input type="search" placeholder="搜索" aria-label="搜索会话或消息" maxlength="64"></div><div class="fs-list-head"><strong class="fs-list-title"></strong>'+button('unread','筛选未读',icon('inbox'))+'</div><div class="fs-list"></div></aside>'+
      '<section class="fs-chat"><div class="fs-head" data-ledge>'+button('back','会话列表',icon('back'))+'<div class="fs-person"></div>'+button('pin','置顶会话',icon('pin'))+button('find','搜索消息',icon('search'))+button('files','会话文件',icon('folder'))+'</div>'+
-     '<div class="fs-stream"></div><div class="fs-quick">'+button('yes','一起跑！','一起跑！')+button('later','下次换我等你','下次换我等你')+'</div>'+
+     '<div class="fs-stream"></div><div class="fs-quick">'+button('yes','一起跑！','一起跑！')+button('later','下次换我等你','下次换我等你')+button('home','回到桌面','回桌面找林晓　↗')+'</div>'+
      '<div class="fs-compose" data-ledge><canvas class="fs-pair" width="304" height="150" aria-hidden="true"></canvas><textarea rows="2" maxlength="600" class="fs-write" placeholder="发送消息" aria-label="输入游戏消息"></textarea><div class="fs-actions">'+button('smile','添加表情',icon('smile'))+button('attach','查看附件',icon('plus'))+'<button type="button" class="fs-send" data-fs="send" aria-label="发送">'+icon('send')+'</button></div></div></section><dialog class="fs-detail"></dialog>';
    dialog=$('dialog');document.body.append(root);
    dialog.addEventListener('close',()=>{if(session)session.detail=null});
@@ -345,6 +347,7 @@ const messenger=(()=>{
        case 'close':dialog.close();break;
        case 'smile':if(write.value.length-(write.selectionEnd-write.selectionStart)>write.maxLength-2)break;write.setRangeText('😊',write.selectionStart,write.selectionEnd,'end');write.dispatchEvent(new Event('input',{bubbles:true}));write.focus();break;
        case 'yes':case 'later':send(b.textContent);break;
+       case 'home':networkControls.clear();valley.leave();location.hash='home';break;
        case 'send':send(write.value);write.focus();break;
      }
    });

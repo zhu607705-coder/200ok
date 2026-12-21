@@ -61,7 +61,14 @@ const lessonRun=(()=>{
    const story=mainFeedStories[0];
    return {title:story.title,source:story.source,cover:embeddedReports[story.photo]||story.photo};
  }
- return {start,sharedStory,preview,pests,simulate,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
+ function lockView(){
+   const f=level.feed;
+   if(!f?.main||level.finished||level.stage!=='feed')return;
+   return {p:player,f,scroll:f.scroll,top:feedHead(),bottom:layout.floor,time:gameTime,layout,pixel,w:W,h:H};
+ }
+ function mobileBack(){if(level.feed)reset();else lessonHost.finish(false)}
+ function mobileReload(){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
+ return {mobileBack,mobileReload,get showingFeed(){return !!level?.feed},start,sharedStory,preview,pests,simulate,lockView,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
 })();
 function restoreHostCanvas(){resize();draw()}
 function hostSound(){enableAudio();return audio}

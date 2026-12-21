@@ -43,7 +43,7 @@ const file=n=>pathToFileURL(path.resolve(__dirname,'../../'+n+'.html')).href;
  await p.evaluate(()=>advanceTime(1300));await p.touchscreen.tap(280,355);
  assert.ok(await p.evaluate(()=>player.swing>0));assert.equal(await p.evaluate(()=>shots.state().flying),0);
  await p.evaluate(()=>advanceTime(600));
- const stick={id:1,x:54,y:756,force:.4},blade={id:2,x:290,y:350,force:.4};
+ const stick={id:1,x:54,y:await p.evaluate(()=>innerHeight-phoneGlass.bottom()-88),force:.4},blade={id:2,x:290,y:350,force:.4};
  const send=(type,...touchPoints)=>api.send('Input.dispatchTouchEvent',{type,touchPoints});
  await send('touchStart',stick);await p.evaluate(()=>advanceTime(140));
  await send('touchStart',stick,blade);await p.evaluate(()=>advanceTime(32));

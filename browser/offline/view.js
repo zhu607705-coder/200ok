@@ -167,6 +167,8 @@ const desertView=(()=>{
     const th=layout.short?28:layout.narrow?36:41,ctrl=layout.narrow?32:46;
     const tw=Math.min(170,(W-3*ctrl-48)/n),ty=layout.short?4:6;
     const mid=(th+layout.shell)/2,winY=th/2;
+    phoneGlass.mode(night?'night':'offline');
+    if(phoneGlass.active())return;
     box(0,0,W,layout.shell,0,WHITE);box(0,0,W,th,0,'#dfe7f5');
     icon('down',17,winY,16,INK);
     for(let i=0;i<n;i++){
@@ -912,10 +914,13 @@ const desertView=(()=>{
     }[a.stage]||'';
     if(valley.touchMode()){
       networkControls.stick.draw(c,night);
-      const x=106+(W-111)/2;
+      if(phoneGlass.active()&&W>H)return;
+      const room=W-(phoneGlass.active()?194:122),x=phoneGlass.active()?(W+21)/2:106+(W-111)/2;
       const mob=tip.replace('按两次空格','连点空白').replace('W/空格二段跳','连点跳跃').replace('空格','轻按');
-      label(mob,x,H-43,11,ink,'center',600,sans,W-122);
-      label('点空白跳跃 · 点目标挥剑 · 下滑下劈',x,H-20,11,muted,'center',500,sans,W-122);
+      if(phoneGlass.active())phoneGlass.pane(c,99,H-57-phoneGlass.bottom(),W-177,51,19,night?'night':'white');
+      const shortTip=phoneGlass.active()&&W<525?({intro:'跳起挥剑，击碎空中的 ×',wifi:'击中空中的三只像素鸟',rage:'下斩借力，打断蓄力',run:'避开障碍，挥剑反击'})[a.stage]||mob:mob;
+      label(shortTip,x,H-43-phoneGlass.bottom(),11,ink,'center',600,sans,room);
+      label('点空白跳跃 · 点目标挥剑 · 下滑下劈',x,H-20-phoneGlass.bottom(),11,muted,'center',500,sans,room);
     }else{
       const y=H-(layout.short?10:21);
       if(!layout.short){
