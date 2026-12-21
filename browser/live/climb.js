@@ -838,7 +838,7 @@ function makeLiveClimb() {
     const activeMap = channelMaps[g.theme] || channelMaps.food;
     const chCol = channelMeta[g.theme].col;
 
-    if (g.p.y < 210 && g.p.x > 360) {
+    if (!g.crossing && g.p.y < 210 && g.p.x > 360) {
       const ay = 166 + Math.sin(g.time * 4) * 4;
       at(270, ay, 1, () => path('M-10 -6L0 5L10 -6', null, '#ffffff66', 2.6));
     }

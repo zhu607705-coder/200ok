@@ -1,18 +1,23 @@
 'use strict';
 
-const couponQuestion='豆姐，这辆车有优惠券吗？';
+const couponQuestion='豆姐豆姐，你能给我这辆车的优惠券吗？';
 
 function showCouponSelection(hud,{model},ask){
   const sheet=document.createElement('section');
   sheet.className='coupon-showroom';
   sheet.setAttribute('aria-label','试驾后的车型划选');
-  sheet.innerHTML=`<p class="coupon-thought">试驾结束了，问问豆姐这辆车有没有优惠券。</p>
+  sheet.innerHTML=`<p class="coupon-thought">这车开着不错，我来问问豆姐有没有优惠券。</p>
     <section class="coupon-car">
       <div class="coupon-selection">
         <div class="coupon-tools" role="group" aria-label="车型划词工具" hidden>
-          <button type="button" data-ask><span aria-hidden="true">“</span>问问豆姐</button>
-          <button type="button" data-copy>复制车型</button>
+          <button type="button" data-ask><svg viewBox="0 0 24 24"><path d="M9 4C5 8 3 11 3 15a3.5 3.5 0 1 0 3.5-3.5H4M20 4c-4 4-6 7-6 11a3.5 3.5 0 1 0 3.5-3.5H15"/></svg>问问豆姐</button>
+          <button type="button" data-find><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="8"/><path d="m16 16 6 6"/></svg>AI 搜索</button>
+          <button type="button" data-copy><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="16" rx="4"/><path d="M9 6V5q0-3 3-3h7q3 0 3 3v8q0 3-3 3h-3"/></svg>复制</button>
+          <button type="button" data-translate><svg viewBox="0 0 24 24"><path d="M2 5h13M8 2v3M12 5C10 12 6 15 2 17M5 9l6 6m1 7 5-13 5 13m-8-4h6"/></svg>翻译</button>
+          <button type="button" data-read><svg viewBox="0 0 24 24"><path d="M3 8h4l5-5v18l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>朗读</button>
+          <button type="button" data-more aria-label="更多" aria-expanded="false">···</button>
         </div>
+        <div class="coupon-more" hidden><button type="button" data-clear>取消选择</button></div>
         <h1 tabindex="0" class="coupon-model"></h1>
       </div>
       <div class="coupon-selection-actions">
@@ -38,6 +43,35 @@ function showCouponSelection(hud,{model},ask){
     const selection=window.getSelection();
     if(selection?.toString().trim()&&title.contains(selection.anchorNode)&&title.contains(selection.focusNode))select();
   }
+  const menu=sheet.querySelector('.coupon-more'),more=tools.querySelector('[data-more]');
+  function toggleMenu(open){
+    more.setAttribute('aria-expanded',String(open));
+    menu.hidden=!open;
+  }
+  function clearSelection(){
+    if(!selected)return;
+    selected=false;tools.hidden=true;toggleMenu(false);
+    title.classList.remove('selected');touchSelect.hidden=false;
+    hint.textContent='拖动鼠标，选中车型';
+    if(title.contains(window.getSelection()?.anchorNode))window.getSelection().removeAllRanges()
+  }
+  const outside=e=>{if(sheet.isConnected&&!sheet.contains(e.target)&&!e.target.closest('#run-hud header'))clearSelection()};
+  document.addEventListener('pointerdown',outside,true);
+  more.onclick=()=>toggleMenu(menu.hidden);
+  menu.querySelector('[data-clear]').onclick=clearSelection;
+  tools.querySelector('[data-find]').onclick=()=>{
+    hint.textContent=model===carFleet.sport.model?model+' · '+carFleet.sport.year+' · '+carFleet.sport.prices[0]+' 万元起':model+' · 暂无报价'
+  };
+  tools.querySelector('[data-translate]').onclick=()=>{
+    hint.textContent='英文音译　'+(model===carFleet.saloon.model?'Ainusi Junmian':'Feisite Fenglan')
+  };
+
+  tools.querySelector('[data-read]').onclick=()=>{
+    const engine=window.speechSynthesis;
+    const voice=engine?.getVoices().find(v=>v.localService&&v.lang.startsWith('zh'));
+    if(!voice){hint.textContent='设备没有可用的本地中文语音';return}
+    const speech=new SpeechSynthesisUtterance(model);speech.voice=voice;engine.speak(speech)
+  };
   document.addEventListener('selectionchange',onSelection);
   title.addEventListener('keydown',ev=>{
     if(ev.key==='Enter'){ev.preventDefault();select();button.focus()}
@@ -60,6 +94,7 @@ function showCouponSelection(hud,{model},ask){
     if(key!==frame){
       frame=key;
       sheet.style.cssText=`left:${v.x}px;top:${v.y}px;width:${w}px;height:${h}px`;
+      sheet.style.setProperty('--tools-scale',Math.min(1,(v.w-v.x-95)/493).toString());
       sheet.classList.toggle('coupon-portrait',!v.rot&&v.w<580&&v.h>v.w);
     }
     const width=Math.min(274,w-16),anchor=ride.x*v.sx;
@@ -69,11 +104,11 @@ function showCouponSelection(hud,{model},ask){
   },release(){},act(){},
     get phase(){return 'select'},
     status(){return {phase:'select',model,selected}},
-    destroy(){document.removeEventListener('selectionchange',onSelection);sheet.remove()}
+    destroy(){document.removeEventListener('pointerdown',outside,true);document.removeEventListener('selectionchange',onSelection);sheet.remove()}
   };
 }
 
-function createCouponDesk(hud,model,next,interval,practice=false){
+function createCouponDesk(hud,model,showVideo,interval=83,practice=false,previewAnswer=false,paint=0){
   const {port,page,openConversation,restore}=siteUI.borrowWorkbench(true);
   port.classList.add('coupon-guest');
   const get=sel=>page.querySelector(sel);
@@ -102,10 +137,9 @@ function createCouponDesk(hud,model,next,interval,practice=false){
     <article class="db-reply coupon-reply" hidden>
       <img src="${avatar}" width="32" height="32" alt="豆姐">
       <div>
-        <canvas class="coupon-arrival" width="78" height="84" aria-label="角色恢复原来的大小"></canvas>
         <div class="coupon-answer" aria-live="polite"></div>
-        <button type="button" data-deals>抖省省 · 查看试驾团购 ↗</button>
-        <button type="button" data-next>追踪第二次点击 →</button>
+        <div class="trip-offer"><div class="trip-slot"></div>
+        <button type="button" data-deals><i>省</i><span>滨江试驾中心 · 到店体验券<small>抖省省　钱江体验店</small></span><b>¥0　›</b></button></div>
       </div>
     </article>`;
   conversation.firstElementChild.textContent=model;
@@ -126,7 +160,7 @@ function createCouponDesk(hud,model,next,interval,practice=false){
       <div class="coupon-login">
         <button type="button" data-close-auth aria-label="关闭登录窗口">×</button>
         <div class="coupon-code-side">
-          <h2>扫码迷宫</h2>
+          <h2>扫码授权</h2>
           <button type="button" class="coupon-code" aria-label="进入二维码迷宫">
             <canvas width="328" height="328"></canvas>
             <img width="50" height="50" src="${siteUI.asset('douyin.ico')}" alt="">
@@ -136,12 +170,13 @@ function createCouponDesk(hud,model,next,interval,practice=false){
             <button type="button" data-variant="mirror" aria-pressed="false">镜像</button>
             <button type="button" data-variant="spring" aria-pressed="false">弹力</button>
           </div>
-          <div class="coupon-scan-tip">游戏内模拟，无需手机扫码</div>
+          <div class="coupon-scan-tip">点击 <b>「抖音二维码」</b> 进入迷宫</div>
           <button type="button" data-scan>进入扫码区</button>
         </div>
         <div class="coupon-login-copy">
-          <div class="coupon-login-brand"><img src="${avatar}" alt="" width="28" height="28"><span><strong>豆姐</strong>请求验证试驾记录</span></div>
-          <ul><li>核对车型<span>本次试驾</span></li><li>走到顶部确认，不读取账号信息</li></ul>
+          <div class="coupon-login-brand"><i aria-hidden="true" style="background-image:url('${siteUI.asset('doubao-loading.png')}')"></i><span><strong>豆姐</strong>申请使用以下权限 ⓘ</span></div>
+          <ul><li>获取用户公开信息<span>头像、昵称</span></li><li>抖音绑定的手机号</li></ul>
+          <small>游戏内模拟，不读取账号信息</small>
         </div>
       </div>
     </section>
@@ -172,21 +207,34 @@ function createCouponDesk(hud,model,next,interval,practice=false){
   const auth=$('.coupon-auth'),login=$('.coupon-modal'),mazePanel=$('.coupon-maze');
 
   const answer=reply.querySelector('.coupon-answer');
-  const response='你刚试驾的'+model+'有一张到店体验券。去抖省省下单后，在「订单」里找到「待使用」，向门店出示团购券。';
-  let deals,dialog;
-  const dealEntry=reply.querySelector('[data-deals]');
-  dealEntry.addEventListener('click',()=>{
+  const response='滨江试驾中心有一张'+model+'的免费体验券，到店出示券码就行。这是门店拍的试驾路线。';
+  let deals,dialog,player,floating;
+  const slot=reply.querySelector('.trip-slot');
+  function closeDeals(){
+    floating?.close();floating=null;
+    dialog.close();
+  }
+  function watch(playback){
+    const ticket=deals?.ticket;
+    if(!ticket)return;
+    closeDeals();
+    showVideo({...ticket,playback});
+  }
+  reply.querySelector('[data-deals]').addEventListener('click',()=>{
     if(dialog?.open)return;
     if(!dialog){
       dialog=document.createElement('dialog');
       dialog.className='game-deal-dialog';
       dialog.setAttribute('aria-label','抖省省游戏内团购');
       const phone=document.createElement('div');
+      phone.className='deal-phone';
       dialog.append(phone);document.body.append(dialog);
-      deals=mountDeals(phone,{model,interval,asset:siteUI.asset,close:()=>dialog.close(),next});
+      deals=mountDeals(phone,{model,interval,asset:siteUI.asset,close:closeDeals,
+        onView:()=>floating?.update()});
       dialog.addEventListener('cancel',ev=>{ev.preventDefault();deals.back()});
     }
     dialog.showModal();
+    floating=floatTrip(player,dialog,deals,slot);
   });
   let closeConversation=null;
   function endGuest(){
@@ -248,7 +296,6 @@ function createCouponDesk(hud,model,next,interval,practice=false){
   }
   $('[data-scan]').addEventListener('click',scan);
   $('.coupon-code').addEventListener('click',scan);
-  reply.querySelector('[data-next]').addEventListener('click',next);
   $('[data-reset]').addEventListener('click',()=>{
     if(phase!=='maze')return;
     maze.reset();
@@ -299,6 +346,7 @@ function createCouponDesk(hud,model,next,interval,practice=false){
   }
   function tick(dt){
     elapsed+=dt;
+    if(phase==='done'&&player.el.offsetWidth)player.tick();
     if(phase==='loading'&&elapsed>=.95){
       auth.hidden=true;port.inert=false;
       question.textContent=couponQuestion;
@@ -322,23 +370,35 @@ function createCouponDesk(hud,model,next,interval,practice=false){
       const zoom=Math.min(1,u*1.5);
       reveal=reduced?0:1-zoom*zoom*(3-2*zoom);
       if(u===1){
-        mazePanel.hidden=true;port.inert=false;resume.hidden=true;reply.hidden=false;go('done');
-        endGuest();
-        closeConversation=openConversation(model+' 优惠咨询',conversation);
-        maze.drawArrival(reply.querySelector('.coupon-arrival'));
-        answer.textContent=response+(maze.explorer.count===3?'\n\n噪点已还原。第二次点击只晚了 '+(interval??83)+' 毫秒。':'');
-        messages.scrollTop=0;
+        showAnswer();
       }
     }
   }
-  function render(alpha){
+  function showAnswer(){
+    auth.hidden=true;thinking.hidden=true;login.hidden=true;mazePanel.hidden=true;
+    question.textContent=couponQuestion;
+    port.inert=false;resume.hidden=true;reply.hidden=false;go('done');
+    endGuest();
+    closeConversation=openConversation(model+' 优惠咨询',conversation);
+    player=createTripPlayer(hud,model,paint,null,watch);
+    slot.append(player.el);
+    answer.textContent=response+(maze.explorer.count===3?'\n\n噪点已还原。第二次点击只晚了 '+interval+' 毫秒。':'');
+    messages.scrollTop=0;
+  }
+  function render(alpha,paused){
+    if(player){
+      const visible=!!player.el.offsetWidth;
+      player.audible(!paused&&visible);
+      if(visible)player.draw();
+    }
     if(!mazePanel.hidden){
       syncMaze();
       maze.draw(reveal,phase==='maze'?alpha:1);
     }
   }
   hud.append(sheet);
-  if(practice){
+  if(previewAnswer)showAnswer();
+  else if(practice){
     auth.hidden=true;question.textContent=couponQuestion;thinking.hidden=true;
     const change=$('[data-switch-maze]');
     change.hidden=false;
@@ -351,14 +411,19 @@ function createCouponDesk(hud,model,next,interval,practice=false){
     });
     showLogin();
   }
-  return {model,practice,layout(top){sheet.style.top=port.style.top=top+'px'},act,tick,render,
+  return {model,practice,visible(on){port.parentElement.hidden=!on;if(!on&&dialog?.open)closeDeals();player?.audible(on)},layout(top){sheet.style.top=port.style.top=top+'px'},act,tick,render,
     get phase(){return phase},
     get mapOpen(){return maze.explorer.map},
     get dealsOpen(){return !!dialog?.open},
-    release(){maze.release()},
-    status(){return {phase,model,deals:deals?.status(),question:question.textContent||null,reveal,maze:maze.status()}},
+    release(){maze.release();player?.release();player?.audible(false)},
+    key(e){
+      const target=e.composedPath()[0];
+      if(target.matches?.('input:not([type=range]),textarea,[contenteditable=true]'))return false;
+      return player?.key(e);
+    },
+    status(){return {phase,model,deals:deals?.status(),clip:dialog?.open?player.status():undefined,question:question.textContent||null,reveal,maze:maze.status()}},
     destroy(){
-      deals?.dispose();dialog?.close();dialog?.remove();
+      floating?.close();player?.destroy();deals?.dispose();dialog?.close();dialog?.remove();
       maze.release();sheet.remove();
       if(closeConversation)closeConversation();
       else endGuest();

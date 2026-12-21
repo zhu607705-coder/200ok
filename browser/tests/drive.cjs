@@ -32,30 +32,46 @@ async function play(browser,width,height,touch=false,quiet=false){
     assert.equal(frozen.phase,'paused');assert.equal(frozen.outro.time,s.outro.time);
     await press('p');s=await step(79);assert.equal(s.outro.on,'roof');await shot('ride');
     const x=s.outro.carX;s=await step(39);
-    assert.equal(s.outro.shot,'echo');assert(x<s.outro.carX);
-    s=await step(96);assert.equal(s.outro.shot,'report');assert.equal(s.outro.delay,83);
-    assert.equal(await p.locator('.run-modal:visible').count(),0);await shot('report');
-    s=await step(36);assert.equal(s.station,3);assert.equal(s.outro.shot,'reveal');
-    assert.equal(await p.locator('.drive-actions').count(),0);await shot('arrival');
+    assert.equal(s.outro.shot,'cruise');assert(x<s.outro.carX);
+    assert.equal(s.outro.delay,83);
   }
-  s=await step(41);
-  assert.equal(s.station,3);assert.equal(s.phase,'ready');assert.equal(s.scene.testDrive.interval,83);
-  assert(!s.outro);assert(await p.locator('.echo-port .db-hero').isVisible());await shot('work');
-  assert.equal(await p.locator('.drive-actions:visible,.run-modal:visible').count(),0);
+  async function selectAndAsk(model){
+    const pick=await step(10);
+    assert.equal(pick.station,2);assert.equal(pick.outro.shot,'cruise');
+    assert.equal(pick.coupon.phase,'select');assert.equal(pick.coupon.model,model);
+    assert.equal(await p.locator('.coupon-model').innerText(),model);
+    assert.equal(await p.locator('.drive-actions:visible,.run-modal:visible').count(),0);
+    await shot('select');
+    const wait=await step(130);
+    assert.equal(wait.station,2);assert.equal(wait.coupon.selected,false);
+    if(!quiet)assert.notEqual(wait.outro.travel,pick.outro.travel);
+    if(touch)await p.locator('[data-select-mobile]').tap();
+    else await p.locator('.coupon-model').press('Enter');
+    assert.equal((await step(1)).coupon.selected,true);
+    await p.locator('.coupon-tools [data-ask]').click();
+    const sent=await step(4);
+    assert.equal(sent.station,3);assert.equal(sent.coupon.phase,'loading');
+    assert.equal(sent.coupon.model,model);assert(!sent.outro);
+    const thinking=await step(72);
+    assert.equal(thinking.coupon.phase,'thinking');
+    assert.match(thinking.coupon.question,/这辆车的优惠券/);
+    const login=await step(214);
+    assert.equal(login.coupon.phase,'login');assert.equal(login.coupon.model,model);
+    await shot('login');
+  }
   assert.equal(await p.evaluate(()=>localStorage.getItem('200ok.opened-levels.v1')),null);
+  await selectAndAsk('菲斯特 锋澜');
   if(!quiet){
     await p.reload();await step(5);
     if(width===1280)await press('Space');else await click('skip');
-    s=await step(3);
-    assert.equal(s.station,3);assert(!s.outro);
-    await p.goto(root+'?short#todoubao');s=await step(3);
-    assert.equal(s.outro.shot,'report');
-    s=await step(104);assert.equal(s.station,3);assert(!s.outro);
+    await selectAndAsk('菲斯特 锋澜');
+    await p.goto(root+'?short#todoubao');
+    await selectAndAsk('菲斯特 锋澜');
     if(width===1280){
       await p.goto(root+'?luxury#saloondrive');s=await step(113);
       assert.equal(s.outro.car,'埃努斯 君冕');assert.equal(s.outro.on,'roof');
-      await shot('saloon');
-      s=await step(225);assert.equal(s.station,3);assert.equal(s.scene.testDrive.car,'埃努斯 君冕');
+      await shot('saloon');await step(60);
+      await selectAndAsk('埃努斯 君冕');
     }
   }
   assert.deepEqual(errors,[]);await p.close();

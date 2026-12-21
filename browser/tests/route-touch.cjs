@@ -8,19 +8,18 @@ async function check(browser,width,height,touch){
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(4000);
-  await page.goto(url);
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.goto(url+'#level2');
   const find=s=>page.locator('#run-hud '+s);
   const step=n=>page.evaluate(n=>{advanceTime(n*1000/60);return JSON.parse(render_game_to_text())},n);
   const press=async s=>touch?find(s).tap():find(s).click();
-  await step(0);
+  const tabs=require('./tab-controls.cjs')(page);
   const select=async label=>find('.sf-sheet button').filter({hasText:label}).tap();
-  if(touch){
-    await press('[data-sf=more]');await select('所有标签页');await select('今日头疼');
-  }else await press('[data-station="1"]');
   let s=await step(1);
-  assert.equal(s.station,1);
-  assert.equal(await find('.run-tab').count(),4);
-  assert.match(await find('.site-url').innerText(),/touteng.example/);
+  assert.equal(s.station,2);
+  assert.equal(await find('.run-tab').count(),1);
+  assert.match(await find('.site-url').innerText(),/dongchewang\.example/);
   assert.equal(await find('.thumb-base').isVisible(),touch);
   assert.equal(await find('[data-move="left"]').count(),0);
   if(touch){
@@ -49,14 +48,15 @@ async function check(browser,width,height,touch){
     await press('[data-move="wave"]');s=await step(1);assert.equal(s.player.pose,'castWave');
     assert.equal(await find('.held').count(),0);
   }else assert(!s.viewport.rot);
-  await press(touch?'[data-sf=back]':'.news-address [data-run="back"]');assert.equal((await step(1)).station,4);
+  await tabs.add();
+  assert.equal((await step(1)).mode,'blank');
+  await press(touch?'[data-sf=back]':'.news-address [data-run="back"]');assert.equal((await step(1)).station,2);
   if(touch){await press('[data-sf=more]');await select('前进')}
   else await press('.news-address [data-run="forward"]');
-  assert.equal((await step(1)).station,1);
-  if(touch){await press('[data-sf=more]');await select('关闭标签页')}
-  else await press('.close-current');
-  assert.equal((await step(1)).station,4);
-  assert.equal(await find('.run-tab').count(),3);
+  assert.equal((await step(1)).mode,'blank');
+  await tabs.close();
+  assert.equal((await step(1)).station,2);
+  assert.equal(await find('.run-tab').count(),1);
   assert.deepEqual(errors,[]);await page.close();
   console.log(width,height,touch?'touch':'mouse','OK');
 }

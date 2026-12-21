@@ -759,7 +759,7 @@ const updateRelay=(()=>{
  return dt=>{
    const stage=desktopEscape.stage;
    const key=desktopEscape.active?(stage==='desk'&&!desktopEscape.quiet?stage:''):
-     siteUI.active||valley.active||routePlay.active||searchResults.active?'':lessonRun.active?(lessonRun.lockView()?.f.cleared>=2?'feed':''):location.hash==='#google'?'google':'';
+     siteUI.active||valley.active||routePlay.active&&!lessonRun.active||searchResults.active?'':lessonRun.active?(lessonRun.lockView()?.f.cleared>=2?'feed':''):location.hash==='#google'?'google':'';
    if(key!==current){
      hide();current=key;elapsed=0;
      if(!key||seen.has(key))return;

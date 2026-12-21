@@ -2,7 +2,7 @@
 
 // The showroom transforms into a riverside road. All motion, including the
 // cloth on the rider and the light trails, uses the same fixed step as combat.
-function createDriveOutro(g,hud,actions,demo=false){
+function createDriveOutro(g,hud,actions,demo=false,{c,box,dot,path,line}=mainInk){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const {paint}=g.status();
   const luxury=actions.luxury||g.trial?.checkpoint===2;
@@ -54,7 +54,9 @@ function createDriveOutro(g,hud,actions,demo=false){
   // The landscape is cached by depth. Distant blocks drift much more slowly
   // than the deck, and elevator lights use a repeatable pattern on replay.
   const sky=document.createElement('canvas');
-  sky.width=1280;sky.height=660;
+  // The two halves of the Douyin clip share one horizon and one sun.
+  const wide=!!actions.panorama,span=wide?2560:1280,sun=wide?1280:983;
+  sky.width=span;sky.height=660;
   const skyCtx=sky.getContext('2d');
   function gradient(ctx,y1,y2,stops){
     const grad=ctx.createLinearGradient(0,y1,0,y2);
@@ -69,13 +71,13 @@ function createDriveOutro(g,hud,actions,demo=false){
   function makeSky(){
     const q=skyCtx;
     q.fillStyle=gradient(q,0,406,[[0,'#111c40'],[.26,'#405386'],[.5,'#8b799c'],[.75,'#eb8b76'],[1,'#ffd58b']]);
-    q.fillRect(0,0,1280,660);
-    halo(q,983,259,414,'#ff885879');halo(q,983,259,170,'#ffb364a1');
+    q.fillRect(0,0,span,660);
+    halo(q,sun,259,wide?740:414,'#ff885879');halo(q,sun,259,wide?240:170,'#ffb364a1');
     q.fillStyle=gradient(q,171,343,[[0,'#fff9cf'],[.56,'#ffdd86'],[1,'#ff954b']]);
-    q.beginPath();q.arc(983,259,88,0,tau);q.fill();
-    for(const [x,y,r] of stars){q.fillStyle='#f3ffff83';q.fillRect(x,y,r,r)}
+    q.beginPath();q.arc(sun,wide?234:259,wide?132:88,0,tau);q.fill();
+    for(const [x,y,r] of stars){q.fillStyle='#f3ffff83';q.fillRect(x*span/1280,y,r,r)}
     for(let i=0;i<55;i++){
-      const x=random()*1500-250,y=65+random()*251,w=random()*335+45;
+      const x=random()*(span+220)-250,y=65+random()*251,w=random()*335+45;
       const a=q.createLinearGradient(x,y,x+w,y);
       a.addColorStop(0,'#ffcf9300');a.addColorStop(.55,'#ffdbb338');a.addColorStop(1,'#ffddad00');
       q.fillStyle=a;q.fillRect(x,y,w,random()*4+.45);
@@ -83,24 +85,24 @@ function createDriveOutro(g,hud,actions,demo=false){
     for(let j=0;j<3;j++){
       q.fillStyle=['#a7677d74','#7659799e','#514568ae'][j];
       q.beginPath();q.moveTo(0,419);
-      for(let i=0;i<=1280;i+=8){
+      for(let i=0;i<=span;i+=8){
         const h=260+j*32-35*Math.sin(i*.009+j*3)-12*Math.sin(i*.021+j*7)-8*Math.cos(i*.038)+random()*4;
         q.lineTo(i,h+47*Math.sin(i/480));
       }
-      q.lineTo(1280,420);q.fill();
+      q.lineTo(span,420);q.fill();
     }
     q.fillStyle=gradient(q,384,478,[[0,'#935e7d'],[.65,'#42416b'],[1,'#242f50']]);
-    q.fillRect(0,382,1280,96);
+    q.fillRect(0,382,span,96);
     for(let j=0;j<340;j++){
-      const x=random()*1280,y=386+random()*76;
-      q.fillStyle=Math.abs(x-985)<85?'#ffb97f91':j%2?'#ffcea75c':'#8db8f647';
+      const x=random()*span,y=386+random()*76;
+      q.fillStyle=Math.abs(x-sun-2)<85?'#ffb97f91':j%2?'#ffcea75c':'#8db8f647';
       q.fillRect(x,y,2+random()*18,random()*1.6+.4);
     }
     q.fillStyle=gradient(q,440,660,[[0,'#474868'],[.15,'#253452'],[.61,'#152038'],[1,'#090f20']]);
-    q.fillRect(0,443,1280,217);
+    q.fillRect(0,443,span,217);
     for(let j=0;j<3200;j++){
       q.fillStyle=j%2?'#edf5ff0b':'#070d1a1d';
-      q.fillRect(random()*1280,444+random()*216,random()*6+1,random()*1.4);
+      q.fillRect(random()*span,444+random()*216,random()*6+1,random()*1.4);
     }
   }
   function skyline(far){
@@ -130,11 +132,11 @@ function createDriveOutro(g,hud,actions,demo=false){
     c.drawImage(sky,0,0);
     for(const [layer,f] of [[far,.026],[near,.058]]){
       const x=-sep(travel*f,layer.width);
-      c.drawImage(layer,x,0);c.drawImage(layer,x+layer.width,0);
+      for(let left=x;left<span;left+=layer.width)c.drawImage(layer,left,0);
     }
     // Cable-stayed span on the far bank, silhouetted against the sunset.
     const x=sep(1195-travel*.109,506);
-    for(let px=x-506;px<1540;px+=506){
+    for(let px=x-506;px<span+260;px+=506){
       if(px<-260)continue;
       c.save();c.translate(px,0);
       for(const d of [-1,1])for(let j=1;j<=10;j++){
@@ -144,31 +146,32 @@ function createDriveOutro(g,hud,actions,demo=false){
       path('M-22 390L-3 148L3 148L20 390L10 390L0 245L-13 390Z','#293455');
       dot(0,147,2.1,'#ff8567');c.restore();
     }
-    box(0,380,1280,7,0,'#262e49');
-    for(let i=-2;i<51;i++)dot(i*28-sep(travel*.109,28),379,1.3,'#ffca8e');
-    for(let j=0;j<3;j++){
-      const x=sep(70+j*580-travel*.46,1740)-190;
+    box(0,380,span,7,0,'#262e49');
+    for(let i=-2;i<(wide?98:51);i++)dot(i*28-sep(travel*.109,28),379,1.3,'#ffca8e');
+    const lamps=wide?5:3;
+    for(let j=0;j<lamps;j++){
+      const x=sep(70+j*580-travel*.46,lamps*580)-190;
       line(x,442,x-1,247,'#141e37',6);
       line(x-1,247,x+46,231,'#141e37',5);
       line(x+39,233,x+64,233,'#101c32',7);
       line(x+42,236,x+62,236,'#ffe2a4',3);
       halo(c,x+53,238,34,'#ffbe6290');
     }
-    for(let i=0;i<17;i++){
+    for(let i=0;i<(wide?30:17);i++){
       const a=94*i-sep(travel*.76,94);
       box(a,408,5,36,0,'#192540');box(a,416,5,4,0,'#ff926b');
     }
-    for(const y of [404,421,440]){line(0,y,1280,y,'#121f3d',5);line(0,y-3,1280,y-3,'#ffb483',.95)}
-    line(0,465,1280,465,'#ffcf6d',2.3);
+    for(const y of [404,421,440]){line(0,y,span,y,'#121f3d',5);line(0,y-3,span,y-3,'#ffb483',.95)}
+    line(0,465,span,465,'#ffcf6d',2.3);
     for(let j=0;j<4;j++){
       const speed=travel*(.86+.2*j),y=478+j*41;
-      for(let i=0;i<6;i++){
+      for(let i=0;i<(wide?10:6);i++){
         const x=340*i-sep(speed,340);
         line(x,y,x+158,y,j===2?'#d8e4f4ab':'#a5bbd71e',j===2?6:2);
       }
     }
     for(const [x,y,w] of sparks){
-      line(sep(x-travel*.81,1470)-90,479+y,sep(x-travel*.81,1470)-90+w,479+y,'#b6d9ff23',1.1);
+      line(sep(x*span/1280-travel*.81,span+190)-90,479+y,sep(x*span/1280-travel*.81,span+190)-90+w,479+y,'#b6d9ff23',1.1);
     }
   }
   function driveCar(){
@@ -177,7 +180,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     const k=width/890;
     c.save();c.scale(1,.1);dot(0,4,width*.51,'#060c1f71');c.restore();
     c.save();c.translate(0,5);c.scale(1,-.39);c.globalAlpha=.12;
-    carFleet.studio.tracking(paint,width,travel);c.restore();
+    carFleet.studio.tracking(paint,width,travel,c);c.restore();
     c.save();c.scale(k,k);
     const rear=c.createLinearGradient(-950,0,-433,0);
     rear.addColorStop(0,'#ff583300');rear.addColorStop(1,'#ff644eab');
@@ -186,7 +189,7 @@ function createDriveOutro(g,hud,actions,demo=false){
     beam.addColorStop(0,'#c7efff9b');beam.addColorStop(1,'#c2ecff00');
     path('M409 -132L865 -124L872 32L422 -115Z',beam);
     c.restore();
-    carFleet.studio.tracking(paint,width,travel);
+    carFleet.studio.tracking(paint,width,travel,c);
     c.save();c.scale(k,k);
     // The reflected light crosses the glass with each passing street lamp.
     const glint=sep((70-travel*.46-190-carX)/k+290/k,580/k)-290/k;
@@ -205,7 +208,7 @@ function createDriveOutro(g,hud,actions,demo=false){
 
   function drawSaloon(){
     const k=width/1270;
-    function body(){carFleet.showSaloon(0,0,width,travel)}
+    function body(){carFleet.showSaloon(0,0,width,travel,c)}
     c.save();c.translate(carX,road);
     c.save();c.scale(1,.08);dot(0,-2,width*.49,'#03071597');c.restore();
     c.save();c.globalAlpha=.14;c.translate(0,4);c.scale(1,-.37);body();c.restore();
@@ -447,7 +450,23 @@ function createDriveOutro(g,hud,actions,demo=false){
   }
   time=reduced?revealEnd:actions.short?3.74:0;
   updatePose(true);
-  return {record,layout,tick,draw,reveal,preview:demo,coupon:actions.coupon,next:actions.next,
+  // The merchant's clip uses the same light, car and parallax as the test drive.
+  // A single timecode drives the camera, wheels, distant lights and roof collider.
+  let travelOffset=null;
+  function seek(seconds,joined=false){
+    time=seconds;
+    const u=seconds*tau/12;
+    width=548;
+    carX=joined?clamp(seconds/12*2560-1280,-1000,1000):650-heading*275*Math.cos(u);
+    road=507+1.25*Math.sin(u*18);
+    const distance=heading*(seconds*711+115*Math.sin(u));
+    // Opening the full-width timeline must not jump the skyline.
+    if(joined&&travelOffset===null)travelOffset=travel-distance;
+    travel=distance+(travelOffset??0);
+    return {x:carX-width*.045,y:road-width*carFleet.driveRoof(luxury)};
+  }
+  function film(){city();c.save();if(wide)c.translate(1280,0);driveCar();c.restore()}
+  return {record,layout,tick,draw,film,seek,reveal,preview:demo,coupon:actions.coupon,next:actions.next,
     cruise(){
       cruising=true;time=Math.max(time,end);updatePose();
       ui.hidden=true;

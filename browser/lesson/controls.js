@@ -11,7 +11,7 @@ function listen(target,event,fn){
 function openReport(){
  if(embedded)lessonHost.finish(lessonHost.toRank&&location.hash!=='#tutorial');
  else if(location.hash==='#practice')startFeed(true);
- else location.assign(location.protocol==='file:'?'prologue.html#hotrank':'./#hotrank');
+ else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
 }
 function retryOrRead(){
  if(!level.feed.main&&level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
@@ -122,7 +122,10 @@ function navAction(x,y){
  }else if(Math.abs(y-dy)<19){
   const i=Math.round((x-layout.refreshX)/step)+2;
   if(i===2){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
-  else if(i===0&&level.feed)reset();
+  else if(i===0&&level.feed){
+   if(embedded&&level.feed.main)routePlay.back();else reset();
+  }
+  else if(embedded&&level.feed?.main&&i===1)routePlay.forward();
   else if(unlocked&&(i===1||x>=address&&x<address+aw))replay();
  }
  return true
@@ -213,6 +216,7 @@ function simulate(ms){
   tick();carry-=dt;
   const f=level.feed,finale=f?.finale;
   if(embedded&&f?.depart?.ready){
+   f.depart.ready=false;
    saveMainCheckpoint(0);
    lessonHost.finish(true);
    return

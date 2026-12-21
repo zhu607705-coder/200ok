@@ -12,7 +12,7 @@ async function finishCoupon(p,side='left',expectedModel='菲斯特 锋澜',varia
  const firstTravel=s.outro.travel;
  s=await state(180);
  assert(s.outro.travel>firstTravel,'road keeps moving while the model is selectable');
- await p.getByText('试驾结束了，问问豆姐这辆车有没有优惠券。',{exact:true}).waitFor();
+ await p.getByText('这车开着不错，我来问问豆姐有没有优惠券。',{exact:true}).waitFor();
  assert.equal(await p.getByRole('group',{name:'车型划词工具'}).isVisible(),false);
  const model=p.locator('.coupon-model');
  const pos=await model.evaluate(node=>{
@@ -21,7 +21,12 @@ async function finishCoupon(p,side='left',expectedModel='菲斯特 锋澜',varia
  });
  await p.mouse.move(pos.x,pos.y);await p.mouse.down();
  await p.mouse.move(pos.x+pos.width,pos.y,{steps:12});await p.mouse.up();
- await p.getByRole('group',{name:'车型划词工具'}).waitFor();
+ const toolbar=p.getByRole('group',{name:'车型划词工具'});
+ await toolbar.waitFor();
+ assert.equal(await toolbar.locator('button').count(),6);
+ const bounds=await toolbar.boundingBox();
+ assert(bounds.x>=0&&bounds.x+bounds.width<=p.viewportSize().width);
+
  if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'coupon-drive-selection.png')});
  await p.getByRole('button',{name:'问问豆姐'}).click();
  s=await state();
@@ -32,7 +37,7 @@ async function finishCoupon(p,side='left',expectedModel='菲斯特 锋澜',varia
  assert.equal(s.coupon.question,null);
  s=await state(65);
  assert.equal(s.coupon.phase,'thinking');
- assert.equal(s.coupon.question,'豆姐，这辆车有优惠券吗？');
+ assert.equal(s.coupon.question,'豆姐豆姐，你能给我这辆车的优惠券吗？');
  const desk=p.locator('.coupon-work-port');
  assert(await desk.getByText('最近',{exact:true}).isVisible());
  assert.equal(await desk.locator('.db-recent').innerHTML(),'');
@@ -48,7 +53,10 @@ async function finishCoupon(p,side='left',expectedModel='菲斯特 锋澜',varia
  assert.equal(await desk.locator('.coupon-sent').count(),1);
  await desk.getByRole('button',{name:'登录后继续回答'}).click();
  assert.equal((await state()).coupon.phase,'login');
- assert(await p.getByText('走到顶部确认，不读取账号信息').isVisible());
+ assert(await p.getByRole('heading',{name:'扫码授权'}).isVisible());
+ assert(await p.getByText('抖音绑定的手机号').isVisible());
+ assert(await p.getByText('游戏内模拟，不读取账号信息').isVisible());
+ assert.equal(await p.locator('.coupon-login input').count(),0);
  if(process.env.SHOTS&&side==='left')await p.screenshot({path:path.join(process.env.SHOTS,'coupon-login-preview.png')});
  await p.locator('[data-variant="'+variant+'"]').click();
  await p.getByRole('button',{name:'进入扫码区'}).click();
@@ -128,7 +136,9 @@ async function finishCoupon(p,side='left',expectedModel='菲斯特 锋澜',varia
  const answer=desk.locator('.coupon-answer');
  assert((await answer.innerText()).includes(expectedModel));
  if(process.env.MAZE_COLLECT)assert.match(await answer.innerText(),/噪点已还原/);
- assert(await desk.locator('[data-next]').evaluate(b=>{
+ assert.equal(await desk.locator('[data-next],.db-case-entry,.db-followups').count(),0);
+ assert.equal(await desk.locator('[data-deals]:visible').count(),1);
+ assert(await answer.evaluate(b=>{
   const panel=b.closest('.db-messages').getBoundingClientRect();
   const rect=b.getBoundingClientRect();
   return rect.bottom<=panel.bottom&&rect.top>=panel.top;

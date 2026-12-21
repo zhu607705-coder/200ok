@@ -52,12 +52,8 @@
 #run-hud .news-address button{width:30px;height:30px;border-radius:50%;color:#353b43;font:21px Arial}
 #run-hud .news-address button:hover{background:#edf2fa}
 .news-address div{display:flex;align-items:center;flex:1;gap:10px;background:#edf2fa;color:#202124;height:35px;border-radius:20px;padding:0 14px;font-size:14px}
-#run-hud header .newtab-link{display:none}
-#run-hud.with-address:not(.compact) header .newtab-link{display:flex;width:180px;margin:5px 0 0 30px;font-size:13px;justify-content:start;padding-left:12px;gap:10px}
-#run-hud .newtab-link i{width:16px;height:16px;border-radius:4px;background:radial-gradient(circle at 72% 72%,#ff8550 1.5px,transparent 2px),#086e75;position:relative}
-#run-hud .newtab-link i::after{content:'';position:absolute;inset:4px 3px 4px 4px;border:solid white;border-width:3px 0 0 4px}
 #run-hud.with-address:not(.compact) nav{padding-left:0;max-width:none}
-#run-hud.with-address header>button:not(.newtab-link,.add-tab){display:none}
+#run-hud.with-address header>button:not(.add-tab,.desk-return){display:none}
 #run-hud.with-address header{background:#dfe7f5}
 #run-hud.with-address .run-tab{justify-content:flex-start;gap:9px}
 #run-hud.with-address .run-tab em{display:none}
@@ -79,9 +75,6 @@
 
 /* A single tab strip and omnibox even in short landscape windows. */
 #run-hud.standalone header{display:none}
-#run-hud.with-address header .newtab-link{display:flex;flex:none;justify-content:flex-start}
-#run-hud.with-address.compact header .newtab-link{width:32px;overflow:hidden;gap:24px;padding-left:8px;margin-top:3px}
-#run-hud.with-address.compact .newtab-link i{flex:none}
 #run-hud.with-address header button.add-tab{display:flex;font:20px Arial;color:#394455}
 #run-hud.with-address header nav{flex:0 1 auto;min-width:0}
 #run-hud.with-address nav .run-tab{width:clamp(110px,17vw,200px);min-width:0;flex:0 1 auto;padding:0 10px}
@@ -96,7 +89,7 @@
 #run-hud.compact .news-address div svg{flex:none}
 #run-hud.with-address .run-tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #run-hud.with-address :is(.news-address,.broadcast-address)>div{min-width:0;overflow:hidden;white-space:nowrap}
-#run-hud.short-bar header>button:not(.newtab-link,.add-tab){display:none}
+#run-hud.short-bar header>button:not(.add-tab,.desk-return){display:none}
 #run-hud.short-bar :is(.news-address,.broadcast-address){display:flex;height:32px;padding:0 5px;gap:2px}
 #run-hud.short-bar :is(.news-address,.broadcast-address)>div{height:25px;font-size:12px;gap:6px;padding:0 10px}
 #run-hud.short-bar :is(.news-address,.broadcast-address) svg{width:16px;height:16px}
@@ -108,6 +101,22 @@
  --pad-left:max(6px,env(safe-area-inset-left));--pad-right:max(6px,env(safe-area-inset-right));
  --pad-bottom:max(5px,env(safe-area-inset-bottom));
 }
+#sites.coupon-work-open[hidden]{display:none!important}
+.phone-glass #run-hud.reading-card>header{display:none}
+#run-hud.reading-card .news-address,#run-hud.empty-tab .news-address :is([data-run=pause],[data-run=help]),#run-hud.no-combat header #weapon-switch{display:none!important}
+#run-hud.with-address header .desk-return{display:flex;width:auto;font-size:13px;padding:0 9px}
+#run-hud nav .google-tab-icon{color:#4285f4;font:bold 17px Arial}
+#run-hud .idle-google{position:absolute;inset:var(--chrome) 0 0;background:white;pointer-events:auto;text-align:center;overflow:auto}
+.idle-google form{margin:clamp(50px,17vh,200px) auto;width:min(560px,89%);color:#333}
+.idle-google form>div{font:550 clamp(54px,11vw,88px)/1.15 Arial;letter-spacing:-.06em;margin-bottom:26px;color:#4285f4}
+.idle-google form>div :is(:nth-child(2),:nth-child(6)){color:#ea4335}
+.idle-google form>div :nth-child(3){color:#fbbc05}
+.idle-google form>div :nth-child(5){color:#34a853}
+.idle-google label{display:flex;align-items:center;gap:12px;color:#626871;box-shadow:0 1px 7px #2223;padding:0 18px;border-radius:24px;height:48px}
+.idle-google input{appearance:none;background:none;color:#303134;min-width:0;flex:1;font:16px system-ui;border:none;outline:none;user-select:text}
+.idle-google output{display:block;padding-top:12px;color:#697480}
+#run-hud .idle-google output button{width:100%;padding:10px 15px;border-radius:12px;justify-content:start;color:#174ea6}
+#run-hud .idle-google output button:hover{background:#ecf1fa}
 #run-hud .night-pad{--pad-bg:#101a32ad;--pad-border:#c6e1ff91;--ink:#f0fbff}
 #run-hud .run-touch :is(.thumb-base,button){
  position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-touch-callout:none;
@@ -151,7 +160,8 @@
 #run-hud .window-keys button{width:43px;font:18px Arial;color:#202124}
 #run-hud .window-keys button:hover{background:#cad6e7}
 #run-hud .window-keys button:last-child:hover{background:#c42b1c;color:white}
-#run-hud.compact .window-keys{display:none}
+#run-hud.compact:not(.reading-card) .window-keys{display:none}
+#run-hud.compact.reading-card .window-keys button{width:31px}
 #run-hud.touch-mode .run-touch [data-move=ultimate]{
   left:calc(var(--pad-left) + 64px);bottom:calc(var(--pad-bottom) + 95px);color:#ff5076
 }

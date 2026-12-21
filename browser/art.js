@@ -8,12 +8,6 @@ const sans='"Segoe UI",Arial,"Microsoft YaHei","PingFang SC",sans-serif';
 const mono='Consolas,"SF Mono",Menlo,monospace';
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function at(x,y,s,draw) { c.save(); c.translate(x,y); c.scale(s,s); draw(); c.restore(); }
-function box(x,y,w,h,r,fill,stroke,lw=1) {
-  c.beginPath(); c.roundRect(x,y,w,h,r);
-  if(fill){ c.fillStyle=fill; c.fill(); }
-  if(stroke){ c.strokeStyle=stroke; c.lineWidth=lw; c.stroke(); }
-}
-function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
 const pathCache=new Map();
 function cachedPath(d){
   if(typeof d!=='string')return d;
@@ -25,12 +19,23 @@ function cachedPath(d){
   }
   return p;
 }
-function path(d,fill,stroke,lw=1.8) {
-  const p = cachedPath(d);
-  if(fill){c.fillStyle=fill;c.fill(p);}
-  if(stroke){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke(p);}
+function canvasInk(c){
+  function box(x,y,w,h,r,fill,stroke,lw=1) {
+    c.beginPath(); c.roundRect(x,y,w,h,r);
+    if(fill){ c.fillStyle=fill; c.fill(); }
+    if(stroke){ c.strokeStyle=stroke; c.lineWidth=lw; c.stroke(); }
+  }
+  function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
+  function path(d,fill,stroke,lw=1.8) {
+    const p = cachedPath(d);
+    if(fill){c.fillStyle=fill;c.fill(p);}
+    if(stroke){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke(p);}
+  }
+  function line(x,y,a,b,color,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.lineWidth=w;c.strokeStyle=color;c.stroke();}
+  return {c,box,dot,path,line};
 }
-function line(x,y,a,b,color,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.lineWidth=w;c.strokeStyle=color;c.stroke();}
+const mainInk=canvasInk(c);
+const {box,dot,path,line}=mainInk;
 function shade(blur,y,draw,color='#283b5930'){
   c.save(); c.shadowBlur=blur*pixel; c.shadowOffsetY=y*pixel; c.shadowColor=color;draw();c.restore();
 }

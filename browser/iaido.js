@@ -10,21 +10,21 @@ const iaido=(()=>{
  button.setAttribute('aria-keyshortcuts','V');
  const style=document.createElement('style');
  style.textContent=`
- #weapon-switch{position:fixed;top:6px;right:151px;z-index:36;height:29px;min-width:74px;padding:0 7px;
+ #weapon-switch{position:fixed;top:6px;right:151px;z-index:36;height:29px;min-width:31px;padding:0 6px;
   display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;touch-action:manipulation;
-  border:1px solid #c1cee3;border-radius:8px;background:#f8fbff;color:#24334a;font:650 12px system-ui,sans-serif;white-space:nowrap}
+  border:none;border-radius:50%;background:transparent;color:#354459;font:650 12px system-ui,sans-serif;white-space:nowrap}
  #field header #weapon-switch{position:static;min-width:0;height:2.5cqw;padding:0 .3cqw;font-size:1.15cqw}
  #field header #weapon-switch svg{width:1.6cqw;height:1.6cqw}
  #field header #weapon-switch kbd{display:none}
  #weapon-switch:hover{background:#fff} #weapon-switch:focus-visible{outline:2px solid #2469de}
  #weapon-switch svg{width:19px;height:19px} #weapon-switch kbd{font:600 10px monospace;color:#637086}
- #weapon-switch[aria-pressed=true]{border-color:#deab70;background:#fff4db;color:#773913}
+ #weapon-switch[aria-pressed=true]{background:#cadaef;color:#193e73}
  #run-hud header #weapon-switch{display:inline-flex;position:static;flex:none;z-index:auto;pointer-events:auto}
  #run-hud.short-bar #weapon-switch{height:25px}
  body:has(#sites:not([hidden])):not(:has(.news-actor))> #weapon-switch:not(.combat-active){display:none}
  @media(max-width:760px),(max-height:500px){
   body>#weapon-switch{top:auto;bottom:84px;right:9px}
-  #weapon-switch,#run-hud header #weapon-switch{min-width:54px;padding:0 4px;gap:2px;font-size:11px}
+  #weapon-switch,#run-hud header #weapon-switch{min-width:29px;padding:0 4px;gap:2px;font-size:11px}
   #weapon-switch kbd{display:none}
  }
  `;
@@ -33,10 +33,9 @@ const iaido=(()=>{
   const title=single?'单刀居合 · 按住近战蓄力，点击切换双刀':'双刀连斩 · 点击切换至单刀居合';
   button.title=title+'（V）';button.setAttribute('aria-label',title);
   button.setAttribute('aria-pressed',String(single));
-  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">'+
-   (single?'<path stroke="#3d2832" d="M3 18L15 8M3 20l13-10M13 7l5 6"/><path stroke="#ce6011" d="M16 9l5-5"/>':
-   '<path stroke="#bb5605" d="M3 3l18 18M14 20l6-6"/><path stroke="#a91f3c" d="M21 3L3 21m1-7 6 6"/>')+
-   '</svg>'+(single?'居合':'双刀')+'<kbd>V</kbd>';
+  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">'+
+    (single?'<path d="M20 2L19 7L10 16L8 14ZM6 13L11 18L10 19L8 18L4 22L2 20L6 16L5 14Z"/>':
+    '<path id="blade-edge" d="M14 3L13 8L6 15L4 13ZM3 12L7 16L6 17L5 17L2 20L.5 18.5L3.5 15.5L2 13Z"/><use href="#blade-edge" x="8" y="1"/>')+'</svg>';
  }
  function toggle(){
   cancel(owner);single=!single;paint();button.blur()
@@ -67,7 +66,7 @@ const iaido=(()=>{
   p.iai={phase:'hold',age:0,face,power:0};
   return true
  }
- function cancel(p){if(p)p.iai=null;if(p===owner)owner=null}
+ function cancel(p){if(p?.iai)p.iai=null;if(p===owner)owner=null}
  function tick(p,sound){
   const m=p?.iai;if(!m)return;
   if(p.stun>0||p.dive||p.diving){cancel(p);return}

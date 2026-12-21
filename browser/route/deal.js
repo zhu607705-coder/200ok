@@ -1,6 +1,6 @@
 'use strict';
 // Offline game interlude. No accounts, transactions or redeemable codes.
-function mountDeals(host,{model,asset,interval=83,close,next}){
+function mountDeals(host,{model,asset,interval=83,close,onView}){
  const root=host.attachShadow({mode:'open'});
  const items=[
    [model+' · 试驾到店体验券','滨江试驾中心','钱江体验店',0,89,'试驾专享','460m','汽车服务','car'],
@@ -85,8 +85,17 @@ function mountDeals(host,{model,asset,interval=83,close,next}){
    $('footer').className=landing?'nav':'pay';
    $('footer').innerHTML=landing?button('home',icon('home')+'首页',page==='home'?'active':'')+button('orders',icon('order')+'订单',page==='orders'?'active':''):
       page==='details'?button('save',icon('star')+(favorites.has(selected)?'已收藏':'收藏'),'favorite')+button('submit','模拟下单　¥'+items[selected][3],'primary'):
-      done?button('orders','查看订单','pill')+button('next',next?'追踪第二次点击 →':'返回剧情 →','primary'):
-      button('scan',scan?'模拟门店扫码中…':'模拟门店扫码','primary',scan?'disabled':'');
+      done?button('orders','查看订单','pill')+button('close','返回豆姐','primary'):
+      button('scan',scan?'门店验券中…':'出示券码','primary',scan?'disabled':'');
+   onView?.();
+ }
+ function redeem(){
+   const o=orders.get(selected);
+   if(page!=='ticket'||!o||o.done||scan)return;
+   scan=true;view('ticket');
+   timer=setTimeout(()=>{
+     o.done=true;scan=false;filter='已使用';view('ticket');
+   },850);
  }
  function openItem(id){
    selected=id;returnPage=page;
@@ -114,24 +123,27 @@ function mountDeals(host,{model,asset,interval=83,close,next}){
     case 'submit':
      if(!orders.has(selected))orders.set(selected,{id:selected,done:false,ref:'DEMO · '+(selected+1)+'0'+interval});
      filter='待使用';view('orders');break;
-    case 'scan':{
-     const o=orders.get(selected);if(!o||o.done)break;
-     scan=true;view('ticket');
-     timer=setTimeout(()=>{o.done=true;scan=false;filter='已使用';view('ticket')},850);break;
-    }
+    case 'scan':redeem();break;
     case 'ticket':filter='待使用';view('orders');break;
     case 'save':if(favorites.has(selected))favorites.delete(selected);else favorites.add(selected);view('details');break;
     case 'star':if(!favorites.size)notice('还没有收藏的团购');else section.innerHTML='<article><b>我的收藏</b></article>'+[...favorites].map(i=>button('buy-'+i,photo(i)+esc(items[i][0]),'saved')).join('');break;
     case 'bell':notice(orders.size?'订单状态已更新，点订单查看':'暂无订单通知');break;
-    case 'more':notice('先完成门店验券，再追踪第二次点击');break;
+    case 'more':notice('先去试驾中心看看吧');break;
     case 'back':back();break;
     case 'close':close();break;
-    case 'next':if(next)next();else close();break;
    }
  });
  root.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();back()}e.stopPropagation()});
  view('home');
  return {dispose(){clearTimeout(timer);clearTimeout(noticeTimer)},back,
+   get checking(){return scan&&selected===0},
+   get bars(){return selected===0&&page==='ticket'&&!scan?$('.bars'):null},
+   get ticket(){
+     const o=orders.get(0);
+     if(!o?.done)return null;
+     return {model,interval,ref:o.ref,completed:!!o.completed,complete(){o.completed=true}};
+   },
+   redeem,
    status(){return {page,used:[...orders.values()].filter(o=>o.done).length,orders:orders.size}}};
 }
 const dealStyle=`
