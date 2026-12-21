@@ -15,7 +15,7 @@ async function check(browser,width,height){
  const shot=async tag=>{if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,width+'-'+tag+'.png')})};
  const card=s=>s.shortcuts.find(t=>t.id===17);
  const bridge=s=>s.platforms.find(b=>b.id==='typed');
- await p.goto(url);
+ await p.goto(url+'#google');
  let s=await step(1);
  const x=card(s).x,y=card(s).y;
  for(let i=1;i<=3;i++){

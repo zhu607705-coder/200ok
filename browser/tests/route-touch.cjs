@@ -13,7 +13,10 @@ async function check(browser,width,height,touch){
   const step=n=>page.evaluate(n=>{advanceTime(n*1000/60);return JSON.parse(render_game_to_text())},n);
   const press=async s=>touch?find(s).tap():find(s).click();
   await step(0);
-  await press('[data-station="1"]');
+  const select=async label=>find('.sf-sheet button').filter({hasText:label}).tap();
+  if(touch){
+    await press('[data-sf=more]');await select('所有标签页');await select('今日头疼');
+  }else await press('[data-station="1"]');
   let s=await step(1);
   assert.equal(s.station,1);
   assert.equal(await find('.run-tab').count(),4);
@@ -46,9 +49,13 @@ async function check(browser,width,height,touch){
     await press('[data-move="wave"]');s=await step(1);assert.equal(s.player.pose,'castWave');
     assert.equal(await find('.held').count(),0);
   }else assert(!s.viewport.rot);
-  await press('.news-address [data-run="back"]');assert.equal((await step(1)).station,4);
-  await press('.news-address [data-run="forward"]');assert.equal((await step(1)).station,1);
-  await press('.close-current');assert.equal((await step(1)).station,4);
+  await press(touch?'[data-sf=back]':'.news-address [data-run="back"]');assert.equal((await step(1)).station,4);
+  if(touch){await press('[data-sf=more]');await select('前进')}
+  else await press('.news-address [data-run="forward"]');
+  assert.equal((await step(1)).station,1);
+  if(touch){await press('[data-sf=more]');await select('关闭标签页')}
+  else await press('.close-current');
+  assert.equal((await step(1)).station,4);
   assert.equal(await find('.run-tab').count(),3);
   assert.deepEqual(errors,[]);await page.close();
   console.log(width,height,touch?'touch':'mouse','OK');

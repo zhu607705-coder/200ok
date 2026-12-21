@@ -23,12 +23,18 @@ body.reading-results :is(#weapon-switch,#lin-relay){display:none!important}
 .sr-brand i{display:block;width:32px;height:32px;border-radius:50%;background-size:524px auto;background-position:-246px -250px}
 .sr-brand span{color:#4164dd;font:500 13px/23px Arial,"Microsoft YaHei",sans-serif;background:#eaf0ff;border-radius:6px;padding:0 7px}
 .sr-brand small{font:12px Arial;color:#8a9099;margin-left:auto}
-.sr-summary div:not(:empty){margin-top:4px}
-.sr-summary div:not(:first-child){padding-left:12px}
+.sr-summary{min-height:1.65em}
 .sr-extra:not(:empty){margin-top:10px}
 .sr-extra sup{margin-left:5px;border-radius:5px;background:#edf1f7;color:#445982;padding:2px 5px;cursor:pointer}
 .sr-stage{height:171px;position:relative;border-bottom:2px solid #e7ecf4}
-.sr-stage:has([hidden]){visibility:hidden;height:0;overflow:hidden}
+.sr-stage:has([hidden]){height:105px;overflow:hidden}
+#search-page .sr-tries{display:flex;gap:9px;margin-top:10px}
+#search-page .sr-tries button{display:flex;align-items:center;gap:7px;padding:5px 12px;font-size:14px;border:1px solid #c7d5f4;color:#215ac3;background:#f6f9ff;border-radius:9px}
+#search-page .sr-tries button:hover{background:#e6efff}
+#search-page .sr-tries.blocked button{border-color:#ead6dc;color:#a63d50;background:#fff6f6}
+#search-page .sr-tries.blocked button::before{content:'×';font-weight:700}
+#search-page .sr-tries button:disabled{cursor:default;opacity:.72}
+#search-page article:has(.sr-cite[hidden]) .sr-thought{left:auto;right:132px;bottom:66px;border-radius:10px 10px 2px 10px;max-width:calc(100% - 144px);line-height:1.45;padding:6px 10px}
 .sr-stage canvas{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
 #search-page .sr-cite{position:absolute;top:72px;left:86px;right:0;text-align:left;background:#f8f9fc;color:#1a0dab;border:1px solid #e2e6ed;border-radius:12px;padding:10px 15px;font-size:16px;line-height:1.5}
 .sr-cite small{display:block;color:#626973;font-size:13px;margin-bottom:5px}
@@ -64,7 +70,3 @@ body.reading-results :is(#weapon-switch,#lin-relay){display:none!important}
  .sr-thought{left:52px;bottom:143px}
  #search-page h3{font-size:17px}
 }
-
-.sr-wait div:last-child::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#516aa9;margin-left:4px;vertical-align:middle;animation:sr-blink .85s ease-in-out infinite alternate}
-@keyframes sr-blink{to{opacity:.12}}
-@media(prefers-reduced-motion:reduce){.sr-wait div:last-child::after{animation:none}}

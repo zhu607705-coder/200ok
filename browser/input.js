@@ -11,13 +11,15 @@ function enableAudio(){
 }
 function tone(start,end,seconds,delay=0){
   if(audio?.state!=='running')return;
+  const volume=desktopEscape.active?desktopEscape.volume:1;
+  if(!volume)return;
   const t=audio.currentTime+delay;
   const o=audio.createOscillator(), gain=audio.createGain();
   o.type='triangle';
   o.frequency.setValueAtTime(start,t);
   o.frequency.exponentialRampToValueAtTime(end,t+seconds);
   gain.gain.setValueAtTime(.001,t);
-  gain.gain.linearRampToValueAtTime(.08,t+.008);
+  gain.gain.linearRampToValueAtTime(.08*volume,t+.008);
   gain.gain.exponentialRampToValueAtTime(.0001,t+seconds);
   o.connect(gain);gain.connect(audio.destination);
   o.start(t);o.stop(t+seconds);
@@ -49,11 +51,7 @@ window.addEventListener('keydown',e=>{
     if(e.repeat)return;
     enableAudio();
     if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
-    pointer=null;
-    if(canCast()||inBattle()){
-      keyCharging=gameTime;
-      beginCharge();
-    }
+    if(charging===null&&beginCharge())keyCharging={start:gameTime,axis:aimAxis()};
     return;
   }
   if(['KeyE','KeyF'].includes(e.code)){
@@ -70,16 +68,19 @@ window.addEventListener('keydown',e=>{
   enableAudio();
   if(boss?.phase==='lost'){if(boss.time>.45)startBoss();return;}
   if(action==='jump')jump();
-  else if(action==='dive'){pressed.add('down');downStrike();}
-  else pressed.add(action);
+  else {
+    pressed.add(action==='dive'?'down':action);
+    if(keyCharging!==null)keyCharging.axis=aimAxis();
+    else if(charging===null)pointer=null;
+    if(action==='dive'&&keyCharging===null)downStrike();
+  }
 });
 window.addEventListener('keyup',e=>{
   if(e.code==='KeyJ'&&player?.iai&&iaido.release(player,tone))meleeStrike();
   if(e.code==='KeyK'&&keyCharging!==null){
-    const heldTime=gameTime-keyCharging;
+    // Keep both the pointer and the final key direction until the shot is built.
+    releaseCharge(gameTime-keyCharging.start>=HOLD);
     keyCharging=null;
-    pointer=null;
-    releaseCharge(heldTime>=HOLD);
     return;
   }
   const action=actions[e.code];
@@ -171,7 +172,10 @@ canvas.addEventListener('pointermove',e=>{
     hover=i===2||i===0&&past.length||i===1&&future.length?i:null;
     const interactive=hover!==null||canCast()&&hit(x,y)!==null||dinoHit(x,y,4);
     browserPointer.set(canvas,interactive?'link':'arrow');
-    if((canCast()||inBattle())&&e.pointerType==='mouse')pointAt(x,y);
+    if((canCast()||inBattle())&&e.pointerType==='mouse'){
+      pointAt(x,y);
+      if(keyCharging!==null&&!aimAxis())keyCharging.axis=null;
+    }
     return;
   }
   if(f.mode==='undo'||f.mode==='dive'||f.mode==='iaido')return;
@@ -207,10 +211,10 @@ function release(e){
   }
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release);
-canvas.addEventListener('pointerleave',()=>hover=null);
+canvas.addEventListener('pointerleave',()=>{hover=null;if(charging===null)pointer=null});
 function releaseAll(){
   iaido.cancel(player);meleeBuffer.clear();tileCut=null;
-  charging=null;keyCharging=null;heavy=false;
+  charging=null;keyCharging=null;heavy=false;pointer=null;
   moveStick.clear();fingers.clear();
   pressed.clear();
   drag=0;
@@ -235,10 +239,16 @@ window.render_game_to_text=()=>searchResults.active?JSON.stringify(searchResults
 
 let last=0, carry=0, manual=false;
 function simulate(elapsed) {
+  phoneBrowser.sync();
+  if(phoneBrowser.editing)return;
+  runSimulation(elapsed);
+  phoneBrowser.sync();
+}
+function runSimulation(elapsed) {
+  updateRelay(elapsed);
   if(searchResults.active){searchResults.update(elapsed);return;}
-  updateRelay();
   if(desktopEscape.active){desktopEscape.update(elapsed);return;}
-  if(lessonRun.active){lessonRun.simulate(elapsed*1000);return;}
+  if(lessonRun.active){lessonRun.simulate(elapsed*1000);windowLock.paint();return;}
   if(routePlay.active){routePlay.update(elapsed);return;}
   if(siteUI.active)return;
   carry+=elapsed;
@@ -248,7 +258,7 @@ function simulate(elapsed) {
     carry-=dt;
     if(!valley.active&&siteBridge.afterTick()){carry=0;break;}
   }
-  draw();
+  draw();windowLock.paint();
 }
 window.advanceTime=ms=>{manual=true;simulate(Math.max(0,ms/1000));};
 window.resumeGameClock=()=>{last=performance.now();manual=false;};

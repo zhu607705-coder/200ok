@@ -29,6 +29,7 @@ function restore(state){
   tabCursor.init();bladeFx.clear();
 }
 function navAt(x,y){
+  if(phoneGlass.active())return -1;
   const spacing=layout.narrow?29:38;
   const center=(layout.shell+(layout.short?28:layout.narrow?36:41))/2;
   if(Math.abs(y-center)>Math.min(19,(layout.shell-center)))return -1;

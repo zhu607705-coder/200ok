@@ -11,11 +11,11 @@ def page(name,title,body,modules,css=''):
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{title}</title><link rel="icon" href="data:,">
-<style>body{{margin:0;background:#f4f6fa}}canvas{{display:block;outline:none;touch-action:none;user-select:none;-webkit-touch-callout:none}}{css}</style>
+<style>{read('../mobile-glass.css')}\nbody{{margin:0;background:#f4f6fa}}canvas{{display:block;outline:none;touch-action:none;user-select:none;-webkit-touch-callout:none}}{css}</style>
 </head><body>{body}
 {js}
 </body></html>''')
-core=read('../pointers.js')+'\n'+read('../art.js')+'\n'+read('../iaido.js')
+core=read('../mobile-glass.js')+'\n'+read('../pointers.js')+'\n'+read('../art.js')+'\n'+read('../iaido.js')
 rig=read('../../风隙/game/cursor-v13.js')
 enemies=read('enemies.js')
 if (here/'specimens.js').exists():
@@ -42,7 +42,9 @@ if (here/'controls.js').exists():
     cursor=read('../cursor-adapter.js').replace('/* @import-cursor-v13 */',read('../../风隙/game/cursor-v13.js'))
     page('序章·输入框劫持.html','200 OK · 输入框劫持','<canvas tabindex="0" aria-label="A D 移动，空格跳跃，左键或 J 挥刀，右键或 K 发波，空中 S 加攻击下劈，站在蓝色链接上按 E 或 F 确认"></canvas>',[core,shell,cursor,enemies,read('../effects.js'),read('../joystick.js')]+[section(s) for s in ('world','page','incognito','events','shots','crossings','rivals','cat','scenery','feed','controls')],'body{overflow:hidden}canvas{width:100vw;height:100vh;height:100dvh}')
 
-    game=(root/'序章·输入框劫持.html').read_text()
+    entry=root/'序章·输入框劫持.html'
+    game=entry.read_text().replace('<body>', '<body data-lesson-browser>').replace('</body>', '<script>\n'+read('../phone-browser.js')+'\n</script></body>')
+    entry.write_text(game)
     (root/'正义的群殴.html').write_text(game.replace("if(location.hash==='#swarm')swarmStart();","swarmStart();").replace('200 OK · 输入框劫持','200 OK · 正义的群殴'))
     # Keep a portable route with its own waterfall level for standalone demos.
     portable=game.replace("location.hash==='#practice'",'true').replace("if(location.hash==='#waterfall')startFeed();","if(!location.hash||location.hash==='#waterfall')startFeed();").replace("200 OK · 输入框劫持","200 OK · 信息流瀑布迷宫")

@@ -2,7 +2,7 @@
 // Shared by the physical browser, the desert and the article's safe floor.
 function makeStick(axis,jump,dive){
   let id=null,x=0,y=0,pushed=false;
-  const geo=()=>({x:54,y:H-56,r:H<430?32:38});
+  const geo=()=>({x:54,y:H-56-phoneGlass.bottom(),r:H<430?32:38});
   function start(e){
     if(!navigator.maxTouchPoints&&W>650)return false;
     const g=geo();
@@ -24,6 +24,10 @@ function makeStick(axis,jump,dive){
     if(!navigator.maxTouchPoints&&W>650)return;
     const g=geo();
     ctx.save();ctx.translate(g.x,g.y);
+    if(phoneGlass.active()){
+      phoneGlass.stick(ctx,g.r,x,y,id!==null,night);
+      ctx.restore();return;
+    }
     const circle=(cx,cy,r,color,edge)=>{
       ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
       ctx.fillStyle=color;ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle=edge;ctx.stroke();

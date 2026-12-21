@@ -41,7 +41,7 @@ function configure(){
  const touch=navigator.maxTouchPoints>0||W<570;
  layout.touch=touch;
  layout.scale=Math.max(.47,layout.scale);
- layout.floor=H-(touch?(layout.short?55:78):layout.short?41:62);
+ layout.floor=H-(touch?(layout.short?55:78):layout.short?41:62)-phoneGlass.bottom();
  const s=layout.scale;
  // Reserve a legible landing area on short landscape screens.
  layout.searchTop=Math.min(layout.searchTop,layout.floor-202*s);
@@ -301,6 +301,7 @@ function tickPlayer(){
  if(axis&&!p.dive&&p.swing<=0)p.face=axis;
  p.vx+=clamp(axis*speed-p.vx,-speed*.28,speed*.28);
  p.x=clamp(p.x+p.vx*dt+p.push,15*s,W-15*s);p.push*=.74;
+ if(L.feed?.main&&typeof windowLock!=='undefined')windowLock.constrain(p,gameTime);
  if(L.stage==='approach'&&p.x>=geometry().trigger)trigger();
  const platforms=surfaces();
  const support=platforms.find(a=>a.id===p.on);

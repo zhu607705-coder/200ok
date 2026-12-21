@@ -451,7 +451,7 @@ const routePlay=(()=>{
   const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyJ:'blade',KeyK:'wave',ShiftLeft:'dash',ShiftRight:'dash'};
   function keyboard(ev){
     if(game?.coupon?.dealsOpen)return;
-    if(!game)return;
+    if(!game||phoneBrowser.contains(ev.target))return;
     if(ev.target.closest?.('.stream-room,.car-comment')||game.echo?.editing())return;
     if(game.coupon){
       if(ev.altKey||ev.ctrlKey||ev.metaKey)return;

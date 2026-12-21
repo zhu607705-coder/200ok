@@ -20,7 +20,7 @@ const networkControls=(()=>{
     else if(valley.active){clear();valley.leave();}
   }
   function keydown(e){
-    if(!active()||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(!active()||phoneBrowser.contains(e.target)||e.altKey||e.ctrlKey||e.metaKey)return;
     if(messenger.active()){
       if(messenger.key(e)){e.stopImmediatePropagation();e.preventDefault();return}
       if(messenger.editing()||e.isComposing||(!messenger.playing&&e.code!=='Escape'))return;

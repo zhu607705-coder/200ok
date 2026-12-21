@@ -19,7 +19,7 @@ const valley=(()=>{
   const scale=()=>Math.max(.36,Math.min(1.36,W/536,(H-layout.shell-50)/511));
   const ux=()=>Math.min((W-20)/1100,scale()*1.22);
   const X=x=>W/2+(x-550)*ux();
-  const ground=()=>H-(touchMode()?68:layout.short?30:54);
+  const ground=()=>H-phoneGlass.bottom()-(touchMode()?68:layout.short?30:54);
   const Y=h=>ground()-h*scale();
   function touchMode(){return navigator.maxTouchPoints>0||W<650;}
   function notice(str,life=2){state.tip=str;state.tipUntil=state.t+life;}

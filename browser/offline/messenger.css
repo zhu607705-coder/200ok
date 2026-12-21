@@ -171,7 +171,7 @@
     .fs-msg {margin-block:6px}
   }
   @media (max-height:510px) {
-    .fs-quick {display:none}
+    .fs-quick:not(:has([data-fs=home]:not([hidden]))) {display:none}
     .fs-compose {display:flex}
     .fs-actions {flex:none}
   }
