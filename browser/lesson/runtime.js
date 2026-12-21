@@ -7,11 +7,12 @@ const lessonRun=(()=>{
    active:false,toRank:false,main:false,
    finish(rank=false){
      if(!lessonHost.active)return;
+     if(rank&&lessonHost.main&&routePlay.station===1){routePlay.start(2);return}
      clearInput();
      lessonHost.active=false;
      document.title=homeTitle;canvas.style.cursor='';
      restoreHostCanvas();
-     if(rank)routePlay.start(lessonHost.main?2:1);
+     if(rank)routePlay.start(2);
      else newsLevel.enter();
    }
  };
@@ -4449,7 +4450,7 @@ function listen(target,event,fn){
 function openReport(){
  if(embedded)lessonHost.finish(lessonHost.toRank&&location.hash!=='#tutorial');
  else if(location.hash==='#practice')startFeed(true);
- else location.assign(location.protocol==='file:'?'prologue.html#hotrank':'./#hotrank');
+ else location.assign(location.protocol==='file:'?'prologue.html#level1':'./#level1');
 }
 function retryOrRead(){
  if(!level.feed.main&&level.feed.lost&&rivals.preview[location.hash]){rivals.spawn(rivals.preview[location.hash]);return}
@@ -4560,7 +4561,10 @@ function navAction(x,y){
  }else if(Math.abs(y-dy)<19){
   const i=Math.round((x-layout.refreshX)/step)+2;
   if(i===2){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
-  else if(i===0&&level.feed)reset();
+  else if(i===0&&level.feed){
+   if(embedded&&level.feed.main)routePlay.back();else reset();
+  }
+  else if(embedded&&level.feed?.main&&i===1)routePlay.forward();
   else if(unlocked&&(i===1||x>=address&&x<address+aw))replay();
  }
  return true
@@ -4651,6 +4655,7 @@ function simulate(ms){
   tick();carry-=dt;
   const f=level.feed,finale=f?.finale;
   if(embedded&&f?.depart?.ready){
+   f.depart.ready=false;
    saveMainCheckpoint(0);
    lessonHost.finish(true);
    return
@@ -4690,7 +4695,7 @@ if(!embedded){
 
  function preview(){
    const hash=location.hash;
-   if(hash==='#level1'||hash==='#story')start(true,'main');
+   if(['#level1','#story','#hotrank','#toutiao'].includes(hash))routePlay.start(1);
    else if(rivals.preview[hash])start(true,hash);
    else if(hash==='#tutorial')start(false);
    else if(hash==='#waterfall')start(true,'waterfall');
@@ -4707,6 +4712,16 @@ if(!embedded){
    const story=mainFeedStories[0];
    return {title:story.title,source:story.source,cover:embeddedReports[story.photo]||story.photo};
  }
+ function suspend(){
+   if(!lessonHost.active)return;
+   clearInput();lessonHost.active=false;restoreHostCanvas();
+ }
+ function resume(){
+   lessonHost.active=true;carry=last=0;
+   if(W!==canvas.clientWidth||H!==canvas.clientHeight)resizeGame();
+   else {canvas.width=W*pixel;canvas.height=H*pixel}
+   draw()
+ }
  function lockView(){
    const f=level.feed;
    if(!f?.main||level.finished||level.stage!=='feed')return;
@@ -4714,7 +4729,7 @@ if(!embedded){
  }
  function mobileBack(){if(level.feed)reset();else lessonHost.finish(false)}
  function mobileReload(){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
- return {mobileBack,mobileReload,get showingFeed(){return !!level?.feed},start,sharedStory,preview,pests,simulate,lockView,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
+ return {suspend,resume,mobileBack,mobileReload,get showingFeed(){return !!level?.feed},start,sharedStory,preview,pests,simulate,lockView,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
 })();
 function restoreHostCanvas(){resize();draw()}
 function hostSound(){enableAudio();return audio}

@@ -5,6 +5,7 @@ const siteBridge = (() => {
   let encounter = null,
     at = 0;
   function visit(key, layout = 'single') {
+    if(key==='toutiao'&&typeof routePlay!=='undefined'){routePlay.start(1);return}
     releaseAll();
     canvas.inert = true;
     siteUI.enter(
@@ -46,7 +47,7 @@ const siteBridge = (() => {
       if(key==='live')visit('douyin');
       if(key==='search')newsLevel.showSearch(true);
       if (key === 'windows' || key === 'split') visit('doubao', key === 'split' ? 'tile' : 'stack');
-      if (['toutiao', 'doubao', 'douyin'].includes(key)) visit(key);
+      if (['doubao', 'douyin'].includes(key)) visit(key);
     },
   };
 })();

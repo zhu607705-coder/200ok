@@ -140,7 +140,8 @@ const carFleet=(()=>{
     }
     finishes.set(key,tex);return tex;
   }
-  function draw(f,x,base,width,paint=0,travel=null){
+  const mainContext=c;
+  function draw(f,x,base,width,paint=0,travel=null,c=mainContext){
     const img=photo(f.key);
     if(!img.naturalWidth)return;
     const tex=paint?painted(f,img,paint):img;
@@ -174,7 +175,7 @@ const carFleet=(()=>{
       const [,w,,,...ys]=fast.profiles[sportFrame(yaw)],dx=.63*w/ys.length;
       ys.forEach((v,i)=>g.platform('car-'+i,632-.315*w+dx*i,108+v*.63,dx+.5,6));
     },
-    tracking(paint,width,travel){draw(fast.frames[11],0,0,width,paint,travel)}
+    tracking(paint,width,travel,ctx){draw(fast.frames[11],0,0,width,paint,travel,ctx)}
   };
   const shuttle={
     profiles:people.profiles,colors:van.colors,
@@ -184,7 +185,7 @@ const carFleet=(()=>{
     draw(id,x,y,width){draw(people.frames[id],x,y,width)}
   };
   function preloadSaloon(){photo('alpine');photo('saloon')}
-  function showSaloon(x,base,width,travel=0){draw(prestige[2],x,base,width,0,travel)}
+  function showSaloon(x,base,width,travel=0,ctx){draw(prestige[2],x,base,width,0,travel,ctx)}
   function landscape(snow,top){
     const img=photo('alpine');
     if(img.naturalWidth)c.drawImage(img,0,snow?627:0,1254,627,0,top,1280,720);

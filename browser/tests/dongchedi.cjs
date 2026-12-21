@@ -247,10 +247,11 @@ async function runCars(page,touch=false){
     assert.equal((await step(70)).coupon.phase,'thinking');
   }else{
     await require('./coupon.cjs')(page,'right',s.coupon.model);
-    await page.locator('[data-next]').click();
-    s=await step(1);assert.equal(s.station,3);assert.equal(s.scene.testDrive.interval,83);
-    assert.equal(s.scene.testDrive.car,'菲斯特 锋澜');
-    assert.equal(s.phase,'ready');assert(!s.outro);assert.equal(s.player.on,'reply');
+    s=await step(300);
+    assert.equal(s.station,3);assert.equal(s.coupon.phase,'done');
+    assert.equal(s.coupon.model,'菲斯特 锋澜');
+    assert.equal(await page.locator('[data-next]').count(),0);
+    assert.equal(await page.locator('[data-deals]:visible').count(),1);
   }
   console.log('Action route OK',page.viewportSize(),{touch});
 }

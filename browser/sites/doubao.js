@@ -466,7 +466,7 @@ siteUI.register(
     }
     // Leave ordinary tasks, attachments, selected writing skills and quoted
     // conversations with the workbench. Only explicit game prompts opt in.
-    const inGame=typeof routePlay!=='undefined'||!!document.getElementById('workbench-game');
+    const inGame=!!document.getElementById('workbench-game');
     function askEcho(text,route){
       if(typeof bootWorkbenchGame==='function')bootWorkbenchGame();
       return routePlay.askEcho(text,route);

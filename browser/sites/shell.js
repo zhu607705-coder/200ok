@@ -93,7 +93,7 @@ const siteUI = (() => {
     root.id = 'sites';
     root.innerHTML = `<div class="tabbar">
       ${btn('menu', '切换标签页', 'down', 17)}
-      <div class="tabs"></div>${btn('menu', '打开标签页', 'plus')}
+      <div class="tabs"></div>${btn('add', '打开新标签页', 'plus')}
       <div class="window-tools"><span>─</span>${btn('full', '全屏', 'window', 15)}${btn('exit', '返回游戏', 'x', 18)}</div>
     </div>
     <div class="toolbar">
@@ -170,6 +170,12 @@ const siteUI = (() => {
           switchTo(next === 'stack' && openTabs.includes('doubao') ? 'doubao' : active);
           break;
         }
+        case 'resume':
+          routePlay.activate(Number(key));
+          break;
+        case 'add':
+          if(typeof routePlay!=='undefined')routePlay.addTab();
+          break;
         case 'route':
           routePlay.start(1);
           break;
@@ -254,6 +260,13 @@ const siteUI = (() => {
       <button data-action="close" data-key="${id}" aria-label="关闭${pages[id].title}">${ico('x', 14)}</button></div>`,
       )
       .join('');
+    if(typeof routePlay!=='undefined'){
+      for(const {id,title} of routePlay.otherTabs()){
+        const extra=document.createElement('div');extra.className='site-tab';
+        const btn=document.createElement('button');btn.dataset.action='resume';
+        btn.dataset.key=String(id);btn.textContent=title;extra.append(btn);get('.tabs').append(extra);
+      }
+    }
     get('.address span').textContent = pages[active].address;
     get('[data-action="star"]').classList.toggle('marked', !!pages[active].star);
     get('[data-action="next"]').disabled = index + 1 >= stack.length;
@@ -271,7 +284,7 @@ const siteUI = (() => {
       p.address=address;
       if(active===key)get('.address span').textContent=address;
     } });
-    if(key==='doubao'){
+    if(key==='doubao'&&document.getElementById('workbench-game')){
       const entry=document.createElement('button');
       entry.className='db-case-entry';
       entry.type='button';
@@ -293,6 +306,9 @@ const siteUI = (() => {
     }
   }
   function switchTo(key, historyMove = false, focus = true) {
+    if(key==='toutiao'&&typeof routePlay!=='undefined'){
+      routePlay.start(1);return;
+    }
     if (typeof openedLevels !== 'undefined') openedLevels.unlock(key);
     if (!openTabs.includes(key)) openTabs.push(key);
     if (!historyMove && key !== active) {
@@ -318,10 +334,7 @@ const siteUI = (() => {
     if (!root) chrome();
     root.hidden = false;
     if (typeof openedLevels !== 'undefined') openedLevels.unlock(key);
-    const known = typeof openedLevels !== 'undefined'
-      ? Object.keys(pages).filter((id) => openedLevels.has(id))
-      : Object.keys(pages);
-    openTabs = layout !== 'single' ? Object.keys(pages) : (known.length ? known : [key]);
+    openTabs = layout !== 'single' ? Object.keys(pages) : [key];
     if (!openTabs.includes(key)) openTabs.push(key);
     index = -1;
     stack = [];
@@ -330,6 +343,7 @@ const siteUI = (() => {
     switchTo(key);
   }
   function exit() {
+    if(typeof routePlay!=='undefined'&&routePlay.otherTabs().length)routePlay.leave(false);
     if(typeof newsLevel!=='undefined')newsLevel.view(null);
     root.hidden = true;
     get('.desk-modes').hidden = true;

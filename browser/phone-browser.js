@@ -36,6 +36,9 @@ const phoneBrowser=(()=>{
  const bookmarks=new Set();
  const route=sel=>document.querySelector('#run-hud '+sel);
  const items=new Map();
+ // The card feed uses the lesson canvas but owns a regular route tab.
+ const hasTabs=()=>!portable&&(mode==='route'||mode==='feed'&&routePlay.station===1);
+ const closeTab=()=>hasTabs()?route('[data-run=close]')?.click():home();
  function dismiss(){
    sheet.hidden=shield.hidden=true;sheet.replaceChildren();menu='';items.clear();
    root.classList.remove('sf-open');
@@ -57,7 +60,7 @@ const phoneBrowser=(()=>{
  }
  function back(){
    if(portable){reset();draw();return}
-   if(mode==='route')route('[data-run=back]')?.click();
+   if(hasTabs())route('[data-run=back]')?.click();
    else if(mode==='tab'&&past.length)navigate(0);
    else if(mode==='feed')lessonRun.mobileBack();
    else home();
@@ -89,8 +92,8 @@ const phoneBrowser=(()=>{
        if(q===domain){dismiss();return}
        if(mode==='start'){dismiss();desktopEscape.mobileAction('search',q);return}
        if(mode==='play'){dismiss();desktopEscape.mobileAction('type',q);return}
-       if(mode==='route'){
-         const tab=Array.from(root.parentElement.querySelectorAll('.run-tab[data-station]')).find(b=>b.textContent.includes(q));
+       if(hasTabs()){
+         const tab=Array.from(document.querySelectorAll('#run-hud .run-tab[data-station]')).find(b=>b.textContent.includes(q));
          if(tab){dismiss();tab.click();return}
        }
        if(mode==='results'||mode==='tab'){
@@ -112,8 +115,8 @@ const phoneBrowser=(()=>{
      for(const name of bookmarks)add(name,'bookmark',()=>{input.value=name;visit()});
      input.focus({preventScroll:true});input.select();
    }else if(which==='tabs'){
-     if(mode==='route'){
-       for(const tab of root.parentElement.querySelectorAll('.run-tab[data-station]')){
+     if(hasTabs()){
+       for(const tab of document.querySelectorAll('#run-hud .run-tab[data-station]')){
          add(tab.querySelector('span')?.textContent||tab.title,'tabs',()=>tab.click());
          const b=sheet.lastElementChild;
          b.dataset.preview=tab.dataset.station;
@@ -124,13 +127,14 @@ const phoneBrowser=(()=>{
        if(mode==='feed'||mode==='results')add('上一页','back',back);
      }
      add('新建标签页','new',()=>{
-       if(mode==='start')desktopEscape.mobileAction('new');
+       if(hasTabs())route('[data-run=add]')?.click();
+       else if(mode==='start')desktopEscape.mobileAction('new');
        else if(portable){home();return}
        else if(mode==='tab')location.hash='desktop';
        else if(mode==='feed')lessonRun.mobileBack();
        else home();
      });
-     add('关闭当前标签页','close',()=>mode==='route'?route('[data-run=close]')?.click():home());
+     add('关闭当前标签页','close',closeTab);
    }else if(which==='reader'){
      if(mode==='play'){
        add('缩小网页','reader',()=>desktopEscape.mobileAction('minus'));
@@ -142,11 +146,11 @@ const phoneBrowser=(()=>{
      }
      if(mode==='offline')add(valley.sound?'静音':'开启声音','mute',()=>valley.toggleSound());
      add('重新载入','refresh',reload);
-     add('关闭标签页','close',home);
+     add('关闭标签页','close',closeTab);
    }else{
      add('所有标签页','tabs',()=>open('tabs'));
-     if(mode==='route'){
-       add('前进','forward',()=>route('[data-run=forward]')?.click(),route('[data-run=forward]')?.disabled);
+     if(hasTabs())add('前进','forward',()=>route('[data-run=forward]')?.click(),route('[data-run=forward]')?.disabled);
+     if(mode==='route'&&routePlay.station>1){
        add('暂停游戏','pause',()=>route('[data-run=pause]')?.click());
        add('操作方式','help',()=>route('[data-run=help]')?.click());
      }
@@ -155,7 +159,7 @@ const phoneBrowser=(()=>{
        add('撤回上一步','undo',requestUndo,!undoStack.length);
      }
      if(mode!=='start')add(bookmarks.has(domain)?'移除书签':'添加书签','bookmark',()=>bookmarks.has(domain)?bookmarks.delete(domain):bookmarks.add(domain));
-     add('关闭标签页','close',()=>mode==='route'?route('[data-run=close]')?.click():home());
+     add('关闭标签页','close',closeTab);
    }
  }
  const attached=()=>tiles.some(t=>t.id===26&&t.phase==='attached');

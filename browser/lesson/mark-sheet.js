@@ -30,7 +30,7 @@ const markSheet=(()=>{
      label('序章图鉴',984,61,19,hover===6?red:muted,'center',600);
      label(paused?'▶  继续':'Ⅱ  暂停',1136,61,19,hover===7?red:muted,'center',600);
      box(1224,34,156,54,5,hover===8?red:ink);
-     label('进入热榜  ↗',1302,61,19,WHITE,'center',650);
+     label('进入头条  ↗',1302,61,19,WHITE,'center',650);
    }
    line(60,111,1380,111,ink,2);
    line(60,461,1380,461,rule,1.5);
@@ -77,7 +77,7 @@ const markSheet=(()=>{
  function point(e){hover=select(e);browserPointer.set(canvas,hover<0?'arrow':'link')}
  function click(e){
    const i=select(e);
-   if(i===8)location.href='prologue.html#hotrank';
+   if(i===8)location.href='prologue.html#level1';
    else if(i===7)paused=!paused;
    else if(i===6)location.hash='tutorial';
    else if(i>=0){paused=false;times[i]=time}

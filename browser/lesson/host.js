@@ -6,11 +6,12 @@ const lessonRun=(()=>{
    active:false,toRank:false,main:false,
    finish(rank=false){
      if(!lessonHost.active)return;
+     if(rank&&lessonHost.main&&routePlay.station===1){routePlay.start(2);return}
      clearInput();
      lessonHost.active=false;
      document.title=homeTitle;canvas.style.cursor='';
      restoreHostCanvas();
-     if(rank)routePlay.start(lessonHost.main?2:1);
+     if(rank)routePlay.start(2);
      else newsLevel.enter();
    }
  };
@@ -44,7 +45,7 @@ const lessonRun=(()=>{
  /* @lesson */
  function preview(){
    const hash=location.hash;
-   if(hash==='#level1'||hash==='#story')start(true,'main');
+   if(['#level1','#story','#hotrank','#toutiao'].includes(hash))routePlay.start(1);
    else if(rivals.preview[hash])start(true,hash);
    else if(hash==='#tutorial')start(false);
    else if(hash==='#waterfall')start(true,'waterfall');
@@ -61,6 +62,16 @@ const lessonRun=(()=>{
    const story=mainFeedStories[0];
    return {title:story.title,source:story.source,cover:embeddedReports[story.photo]||story.photo};
  }
+ function suspend(){
+   if(!lessonHost.active)return;
+   clearInput();lessonHost.active=false;restoreHostCanvas();
+ }
+ function resume(){
+   lessonHost.active=true;carry=last=0;
+   if(W!==canvas.clientWidth||H!==canvas.clientHeight)resizeGame();
+   else {canvas.width=W*pixel;canvas.height=H*pixel}
+   draw()
+ }
  function lockView(){
    const f=level.feed;
    if(!f?.main||level.finished||level.stage!=='feed')return;
@@ -68,7 +79,7 @@ const lessonRun=(()=>{
  }
  function mobileBack(){if(level.feed)reset();else lessonHost.finish(false)}
  function mobileReload(){if(level.feed)startFeed(true,level.feed.main?level.feed.checkpoint:0);else reset()}
- return {mobileBack,mobileReload,get showingFeed(){return !!level?.feed},start,sharedStory,preview,pests,simulate,lockView,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
+ return {suspend,resume,mobileBack,mobileReload,get showingFeed(){return !!level?.feed},start,sharedStory,preview,pests,simulate,lockView,text:describe,get unlocked(){return unlocked},get active(){return lessonHost.active}};
 })();
 function restoreHostCanvas(){resize();draw()}
 function hostSound(){enableAudio();return audio}

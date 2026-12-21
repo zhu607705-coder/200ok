@@ -71,9 +71,8 @@ function createLive(image, prior = null) {
         if (p.y >= 124) drawFighters(g);
         c.restore();
         // 3. Minimal scrollbar, countdown, top browser bar & player above header
-        skin.drawOverlay(g);
-        drawLiveTop(g);
-        if (p.y < 128) drawFighters(g);
+        if (!g.crossing) { skin.drawOverlay(g); drawLiveTop(g); }
+        if (p.y < 128 && !g.crossing) drawFighters(g);
       } else {
         skin.draw(g);
         scene.draw(g);

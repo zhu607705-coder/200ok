@@ -224,7 +224,7 @@ document.addEventListener('visibilitychange',releaseAll);
 window.addEventListener('resize',()=>{
   releaseAll();
   if(searchResults.active){resize();searchResults.resize();return;}
-  if(lessonRun.active)return;
+  if(lessonRun.active){if(routePlay.station===1){layout=measurePage();routePlay.resizeHud();routePlay.render()}return}
   if(routePlay.active){layout=measurePage();routePlay.resizeHud();routePlay.render();return;}
   if(valley.active){layout=measurePage();valley.sync();tabCursor.init();}
   else resize();

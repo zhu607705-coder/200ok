@@ -6,7 +6,7 @@ const windowLock=((baseLayout)=>{
  const red='#ef3550',ink='#18263c';
  const soft=combatMotion;
  function scene(){
-   if(desktopEscape.active||searchResults.active||siteUI.active||routePlay.active||valley.active||boss)return;
+   if(desktopEscape.active||searchResults.active||siteUI.active||(routePlay.active&&!lessonRun.active)||valley.active||boss)return;
    const view=lessonRun.active?lessonRun.lockView():null;
    if(lessonRun.active&&!view)return;
    W=canvas.clientWidth;H=canvas.clientHeight;pixel=canvas.width/W;

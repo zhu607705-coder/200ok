@@ -11,7 +11,7 @@ const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../pro
    let reference;
    for(const key of ['hotrank','level2','level3','level4']){
     await p.goto(base+'?view='+key+'#'+key);
-    const {rot,arrows,overflow}=await p.evaluate(()=>{
+    const {rot,arrows,overflow,feed,compact}=await p.evaluate(()=>{
       advanceTime(880);
       const state=JSON.parse(render_game_to_text());
       const compact=document.documentElement.classList.contains('phone-glass');
@@ -20,14 +20,22 @@ const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../pro
         const r=icon.getBoundingClientRect();
         return [r.x+r.width/2,r.y+r.height/2,r.width,r.height]
       }).filter(r=>r[2]>0);
-      return {rot:state.viewport.rot,arrows,overflow:document.documentElement.scrollWidth-innerWidth}
+      return {rot:state.viewport?.rot,feed:state.feed?.main,compact,arrows,overflow:document.documentElement.scrollWidth-innerWidth}
     });
-    assert.equal(arrows.length,2,key);
-    const axis=rot?0:1;
-    assert.equal(arrows[0][axis],arrows[1][axis],key);
-    reference??=arrows;
-    assert.deepEqual(arrows,reference,key);
     assert(overflow<=1,key);
+    if(key==='hotrank'){
+      assert.equal(feed,true);
+      assert.equal(await p.locator('#run-hud .run-tab[aria-current]').getAttribute('data-station'),'1');
+      // The card reader draws desktop navigation on the canvas and uses Safari on touch.
+      assert.equal(arrows.length,compact?2:0,key);
+      if(!compact)assert(await p.locator('#run-hud .run-tab[aria-current]').isVisible());
+    }else{
+      assert.equal(arrows.length,2,key);
+      const axis=rot?0:1;
+      assert.equal(arrows[0][axis],arrows[1][axis],key);
+      reference??=arrows;
+      assert.deepEqual(arrows,reference,key);
+    }
     if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'chrome-'+key+width+'.png')});
    }
    assert.deepEqual(errors,[]);

@@ -33,10 +33,15 @@ const base=process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../../pro
   await view('results');await tap('.sr-cite');await step(2300);await step(950);await view('feed');
   await sf('more');await choose('关闭标签页');await step(430);assert(await p.evaluate(()=>!!windowLock.info().target));
   await p.goto(base+'?test=3#level4');await step(500);await shot('tower');
-  await sf('more');await choose('所有标签页');await shot('tabs');await choose('今日头疼');
-  assert.equal((await step(80)).station,1);
-  await sf('back');assert.equal((await step(90)).station,4);
-  await sf('more');await choose('前进');assert.equal((await step(90)).station,1);
+  await sf('more');await choose('所有标签页');await shot('tabs');
+  assert.deepEqual(await p.locator('.sf-sheet [data-preview]').allTextContents(),['抖音']);
+  await choose('新建标签页');assert.equal((await step(80)).mode,'blank');
+  await p.fill('.idle-google input','头条');await p.keyboard.press('Enter');
+  assert((await step(90)).feed.main);
+  await sf('back');assert.equal((await step(90)).mode,'blank');
+  await sf('more');await choose('前进');assert((await step(90)).feed.main);
+  await sf('more');await choose('所有标签页');await choose('抖音');
+  assert.equal((await step(80)).station,4);
   await p.goto(base+'?test=4#offline-rage');await step(760);await view('night');
   assert.deepEqual(errors,[]);console.log(width,height,'start, address, search, docking, return, tabs, night OK');
   await p.close()

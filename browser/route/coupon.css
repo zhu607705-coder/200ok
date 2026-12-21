@@ -37,23 +37,33 @@
   line-height:1.24;cursor:text;user-select:text;-webkit-user-select:text;
   border:1px dashed #f3c468;border-radius:4px;
 }
-.coupon-model.selected {background:#d8eee7;color:#193c38;border:1px solid #9bcdbe}
-.coupon-model::selection {background:#afd9c9;color:#153e37}
+.coupon-model.selected {background:#c6f6bf;color:#17281c;border-color:transparent}
+.coupon-model::selection {background:#abedaa;color:#142618}
+.coupon-tools,.coupon-more {
+  position:absolute;display:flex;align-items:center;background:white;
+  border:1px solid #0000000d;box-shadow:0 4px 12px #10182821,0 1px 3px #1018280a;
+  border-radius:11px;color:#101010;pointer-events:auto;z-index:3;
+}
 .coupon-tools {
-  position:absolute;left:-3px;bottom:calc(100% + 10px);
-  display:flex;align-items:center;padding:4px;
-  color:#26343b;background:#fffffd;box-shadow:0 5px 24px #10182d70;
-  border:1px solid #dedfd7;border-radius:10px;
+  left:0;bottom:calc(100% + 7px);padding:5px 7px;width:max-content;
+  transform-origin:left bottom;transform:scale(var(--tools-scale,1))
 }
-.coupon-tools::after {
-  position:absolute;content:"";top:100%;left:22px;
-  border:5px solid transparent;border-top-color:#fffffd;
+#run-hud .coupon-tools button,#run-hud .coupon-more button {
+  gap:5px;padding:0 10px;height:38px;font:400 16px/1 Arial,"Microsoft YaHei",sans-serif;border-radius:7px
 }
-#run-hud .coupon-tools button {min-height:34px;border-radius:6px;padding:3px 10px;font-weight:620}
-#run-hud .coupon-tools button:hover {background:#edf5f1}
-#run-hud .coupon-tools [data-ask] {color:#125650}
-#run-hud .coupon-tools [data-ask] span {font-size:22px;line-height:0;transform:translateY(4px)}
-#run-hud .coupon-tools [data-copy] {color:#4b575c;border-left:1px solid #ebeee9;border-radius:0 6px 6px 0}
+#run-hud .coupon-tools svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#run-hud .coupon-tools [data-more]{position:relative;padding:0 10px 3px 15px;font:700 17px Arial;letter-spacing:1px}
+.coupon-tools [data-more]::before{content:"";position:absolute;left:2px;top:13px;width:1px;height:12px;background:#ddd}
+#run-hud .coupon-tools button:hover,#run-hud .coupon-more button:hover {background:#f1f2f4}
+.coupon-more{bottom:calc(100% + 60px);left:0;padding:3px}
+@media (max-width:580px){
+ .coupon-tools{width:100%;display:grid;grid-template-columns:repeat(3,1fr);transform:none;padding:3px}
+ #run-hud .coupon-tools [data-more]{color:#101010;font:700 15px/1 Arial;padding:0;height:32px}
+ .coupon-tools [data-more]::before{display:none}
+ #run-hud .coupon-tools button{height:32px;font-size:13px;padding:0 5px;gap:3px}
+ #run-hud .coupon-tools svg{width:15px;height:15px}
+ .coupon-more{bottom:calc(100% + 82px)}
+}
 .coupon-selection-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:6px}
 .coupon-selection-actions small,.coupon-unlock {color:#c4d0df;font-size:11px}
 .coupon-unlock {display:block;margin-top:5px}
@@ -79,8 +89,6 @@
 .coupon-thread-quote {width:max-content;max-width:100%;padding:5px 10px;border-radius:7px;background:#f0f2fe;color:#38416f;font-size:13px;overflow-wrap:anywhere}
 .coupon-thread-quote {margin-left:auto}
 .coupon-answer {white-space:pre-line;line-height:1.8;padding:3px 0 10px;overflow-wrap:anywhere}
-.coupon-arrival {width:78px;height:84px;float:right;margin:0 0 5px 8px;transform-origin:50% 90%;animation:coupon-arrival .38s ease-out}
-@keyframes coupon-arrival {from {transform:scale(.36)} to {transform:scale(1)}}
 .coupon-reply button {color:#5059ac;font-weight:700;padding:8px 0}
 .coupon-auth {
   position:absolute;inset:0;display:grid;grid-template-rows:35px minmax(0,1fr);
@@ -122,7 +130,10 @@
 .coupon-login-copy {border-left:1px solid #eee;padding:36px 12px 20px clamp(16px,3.6vw,42px)}
 .coupon-login-brand {display:flex;align-items:center;gap:8px;color:#888c96;font-size:clamp(13px,1.65vw,17px)}
 .coupon-login-brand strong {color:#171922}
-.coupon-login-brand img {border:1px solid #eee;border-radius:6px}
+.coupon-login-brand i {width:32px;height:32px;flex:none;background-size:524px auto;background-position:-246px -250px;border-radius:6px;box-shadow:0 0 0 1px #eee}
+.coupon-login-copy small {color:#858996;font-size:12px}
+#run-hud .coupon-code:focus-visible:not(:hover) {outline:1px solid #c2c7d2}
+.coupon-login-copy ul {margin-bottom:24px}
 .coupon-login-copy ul {padding-left:30px;font-size:clamp(15px,2vw,20px)}
 .coupon-login-copy li {margin-top:18px;padding-left:6px}
 .coupon-login-copy li::marker {color:#b2b2b6}
@@ -149,21 +160,141 @@
  #run-hud .coupon-touch [data-maze-key=blade] {margin-left:auto;display:grid;place-items:center;color:#ffd45a;background:#341925;border:2px solid #ff4c47;border-radius:50%}
  #run-hud .coupon-touch button {width:min(54px,14vw);height:min(49px,14vw)}
 }
-@media (prefers-reduced-motion:reduce) {.coupon-loader img,.coupon-arrival,.coupon-thinking i {animation:none}}
+@media (prefers-reduced-motion:reduce) {.coupon-loader img,.coupon-thinking i {animation:none}}
 
 /* The store opens over the current conversation. Keep the desktop route alive. */
 #sites .coupon-reply [data-deals]{
-  background:#fff0f4;border-radius:10px;color:#df204b;margin:3px 18px 3px 0;
-  font-weight:650;padding:10px 15px;cursor:pointer
+  display:flex;align-items:center;gap:12px;text-align:left;width:min(100%,395px);
+  background:#fff;border:1px solid #e5e6ea;border-radius:13px;color:#23242a;
+  font:600 15px/1.55 system-ui;box-shadow:0 2px 5px #14162706;
+  margin-top:4px;padding:14px 16px;cursor:pointer;white-space:normal
 }
+#sites .coupon-reply [data-deals]:hover{background:#fafafd;border-color:#c8cce0}
+#sites [data-deals] small{display:block;color:#878994;font:400 12px/1.6 system-ui;margin-top:3px}
+#sites [data-deals] i{background:#ff2351;border-radius:11px;font:italic 900 25px/40px system-ui;flex:0 0 40px;color:white;text-align:center}
+#sites [data-deals] b{margin-left:auto;color:#fa244f;white-space:nowrap}
+.trip-offer{display:flex;align-items:flex-end;flex-wrap:wrap;gap:16px;margin:38px 0 6px}
+.trip-slot{flex:0 1 238px;max-width:100%;aspect-ratio:1280/660}
+#sites .coupon-reply [data-deals]{flex:1 1 266px;max-width:345px;gap:9px}
 .game-deal-dialog{
-  width:min(420px,100vw);height:min(840px,94dvh);max-height:none;max-width:none;
-  border:0;border-radius:20px;box-shadow:0 20px 70px #09132c40;
-  padding:0;overflow:hidden;background:white;margin:auto;pointer-events:auto
+  width:100vw;height:100dvh;max-height:none;max-width:none;inset:0;
+  border:none;padding:0;overflow:hidden;background:transparent;margin:0;pointer-events:auto;
 }
-.game-deal-dialog::backdrop{background:#15182d66;backdrop-filter:blur(5px)}
-.game-deal-dialog>div{height:100%;width:100%}
-@media(max-width:480px),(max-height:500px){.game-deal-dialog{height:100dvh;border-radius:0}}
+.game-deal-dialog::backdrop{background:#171b2e59;backdrop-filter:blur(5px)}
+.game-deal-dialog .deal-phone{
+  position:absolute;inset:0;margin:auto;width:min(420px,100vw);height:min(840px,94dvh);
+  border-radius:20px;box-shadow:0 20px 70px #09132c40;background:white;overflow:hidden
+}
+@media(max-width:480px),(max-height:500px){.game-deal-dialog .deal-phone{height:100dvh;border-radius:0}}
+.trip-stage{position:absolute;z-index:2;overflow:hidden;pointer-events:none}
+.trip-player{
+  position:relative;width:100%;aspect-ratio:1280/660;display:block;box-sizing:border-box;isolation:isolate;
+  font:12px/1.4 system-ui;color:white;pointer-events:auto;user-select:none;-webkit-user-select:none;
+  background:#121523;border-radius:11px;transform-origin:0 0;container-type:inline-size
+}
+.trip-player.floating{position:absolute;box-shadow:0 8px 30px #03081640,0 2px 6px #0002}
+.trip-player .trip-film{display:block;width:100%;height:100%;border-radius:inherit;cursor:pointer;touch-action:none}
+.trip-player.floating .trip-film{cursor:grab}
+.trip-player.moving .trip-film{cursor:grabbing}
+.trip-controls{
+  position:absolute;inset:auto 0 0;display:flex;align-items:center;height:48px;
+  background:linear-gradient(transparent,#080916c7);border-radius:0 0 11px 11px;
+  padding:14px 10px 5px;box-sizing:border-box;transition:opacity .16s;
+}
+.trip-controls time{font:500 11px/1 system-ui;font-variant-numeric:tabular-nums;margin:0 auto 0 3px;color:#fff}
+.trip-player:not(.floating):not(:hover):not(:focus-within) .trip-controls:has([data-watch][hidden]),
+.trip-player.in-feed:not(.joined):not(:hover):not(:focus-within) .trip-controls,
+.trip-player.moving .trip-controls{opacity:0}
+.trip-player .trip-controls input[type=range]{
+  -webkit-appearance:none;appearance:none;box-sizing:border-box;position:absolute;inset:0 12px auto;
+  display:block;width:calc(100% - 24px);height:16px;padding:0;margin:0;border:none;border-radius:0;
+  cursor:pointer;outline-offset:1px;background:transparent;touch-action:none;pointer-events:auto
+}
+.trip-controls input::-webkit-slider-runnable-track{
+  height:3px;border-radius:2px;background:linear-gradient(to right,#fff var(--played),#fff5 var(--played))
+}
+.trip-controls input::-webkit-slider-thumb{
+  appearance:none;width:9px;height:9px;border-radius:50%;background:#fff;margin-top:-3px;
+  box-shadow:0 1px 3px #0002;transition:transform .12s;
+}
+.trip-controls input:hover::-webkit-slider-thumb{transform:scale(1.4)}
+:is(#run-hud,#sites,.game-deal-dialog) .trip-player button{
+  position:relative;padding:0;display:flex;align-items:center;justify-content:center;color:#fff;
+  border:0;gap:3px;font:500 12px/1 system-ui;background:transparent;min-width:26px;height:26px;
+  cursor:pointer;touch-action:manipulation;box-shadow:none;white-space:nowrap;
+}
+:is(#run-hud,#sites,.game-deal-dialog) .trip-player [hidden]{display:none}
+.trip-player button svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.trip-player [data-play] svg{stroke-width:3}
+.trip-player [data-watch] svg{width:14px}
+.trip-player [data-watch]{margin-left:7px}
+:is(#run-hud,#sites,.game-deal-dialog) .trip-player [data-rider]{
+  position:absolute;width:44px;height:55px;transform-origin:50% 100%;overflow:visible;
+  border-radius:0;z-index:2;pointer-events:auto;touch-action:none;
+}
+.trip-player [data-rider] canvas{
+  display:block;position:absolute;bottom:0;width:90px;height:100px;max-width:none;left:-23px;
+  transform-origin:50% 100%;transform:scale(var(--rider-size,1));pointer-events:none;
+}
+.trip-player.inside [data-rider] canvas{
+  filter:brightness(1.32) drop-shadow(0 0 1px #131222) drop-shadow(0 1px 1px #14142b);
+}
+.trip-poster,#run-hud button.trip-home{position:absolute;box-sizing:border-box;border:0}
+.trip-poster{border-radius:10px 0 0 10px;pointer-events:none}
+.trip-poster.joined{pointer-events:auto;cursor:ew-resize;touch-action:none}
+#run-hud button.trip-home{
+  pointer-events:auto;border-radius:0 10px 10px 0;display:flex;align-items:center;
+  justify-content:center;gap:.6em;padding-bottom:3.6em;color:#b7b9c1;background:#22242e;
+  font-weight:400;cursor:pointer
+}
+#run-hud button.trip-home:hover{color:white;background:#272934}
+#run-hud button.trip-home[hidden]{display:none}
+.trip-home svg{width:1.5em;height:1.2em;stroke:currentColor;fill:none;stroke-width:1.7}
+.trip-player.in-feed{box-shadow:0 12px 36px #04040fab,0 0 0 1px #ffffff24}
+.trip-player.in-feed.joined{
+  border-radius:0 10px 10px 0;box-shadow:none;background:transparent
+}
+.trip-player.in-feed.joined .trip-film{cursor:ew-resize;opacity:var(--movie-alpha,1)}
+.trip-player.in-feed.joined .trip-controls{
+  left:-100%;opacity:var(--movie-alpha,1);border-radius:0 0 10px 10px;
+  padding:15px 12px 5px;background:linear-gradient(transparent,#070916df)
+}
+.trip-player.in-feed.joined .trip-controls input[type=range]{
+  height:26px;top:-6px;cursor:ew-resize
+}
+.trip-player.joined .trip-controls input::-webkit-slider-runnable-track{
+  height:4px;background:linear-gradient(to right,#fff var(--played),#ffffff54 var(--played))
+}
+.trip-player.joined .trip-controls input::-webkit-slider-thumb{
+  width:13px;height:13px;margin-top:-4.5px;box-shadow:0 1px 5px #080a18ad
+}
+.trip-player.joined .trip-controls output{
+  position:absolute;bottom:100%;transform:translateX(-50%);border-radius:5px;background:#080b16dc;
+  font:500 12px/1.3 system-ui;font-variant-numeric:tabular-nums;color:white;padding:3px 7px;pointer-events:none
+}
+.trip-player.joined .trip-controls::before{
+  content:"";position:absolute;top:4px;left:calc(25% + 6px);height:7px;width:7px;border-radius:50%;
+  box-shadow:0 0 0 1px #090a1366;pointer-events:none;z-index:1;background:white
+}
+.trip-stage.leaving *{pointer-events:none!important}
+@container (max-width:250px){
+  .trip-player.joined .trip-controls::before{top:12px}
+  .trip-player.in-feed.joined .trip-controls{height:30px;padding:0}
+  .trip-player.in-feed.joined .trip-controls :is(button,time){display:none!important}
+  .trip-player.in-feed.joined .trip-controls input[type=range]{height:30px;top:0}
+}
+@container (max-width:265px){
+  .trip-controls{height:40px;padding:13px 6px 3px}
+  .trip-player.floating .trip-controls:not(:hover):not(:focus-within){opacity:.8}
+  .trip-controls time{font-size:10px}
+  .trip-controls:has([data-watch]:not([hidden])) time{display:none}
+  .trip-controls [data-watch]{margin-left:auto}
+}
+@container (max-width:180px){
+  .trip-controls time{display:none}
+  .trip-player .trip-controls{justify-content:space-between}
+  .trip-controls:has([data-watch]:not([hidden])) [data-volume]{display:none!important}
+}
 
 /* Keep the mode switch and the scan button reachable on short screens. */
 .coupon-modal{align-items:safe center}

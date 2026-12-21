@@ -161,7 +161,7 @@ const searchResults=(()=>{
      const d=Math.min(left,1/60);
      if(p.on==='source'){
        landed+=d;
-       if(landed>.42){close();lessonRun.start(true,'main');return}
+       if(landed>.42){close();routePlay.start(1);return}
      }else{
        const dir=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
        p.vx=p.aim??dir*265;if(p.vx)p.face=Math.sign(p.vx);

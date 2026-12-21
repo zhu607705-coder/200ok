@@ -126,6 +126,13 @@ async function climbMain(p,width,height,verifyResume=true){
  await kb.press('Space');await step(78);
  assert.equal(s.station,2,JSON.stringify({on:a.on,depart:f?.depart,station:s.station}));
  assert.equal(await p.evaluate(()=>localStorage.getItem('200ok.toutiao.checkpoint.v1')),'0');
+ const tabs=require('./tab-controls.cjs')(p);
+ await tabs.select(1);
+ await step(120);
+ assert.equal(f?.cleared,12,'Revisiting a cleared feed must keep its cards');
+ await tabs.select(2);
+ await step(1);
+ assert.equal(s.station,2);
  assert.deepEqual(errors,[]);
 }
 module.exports=climbMain;
