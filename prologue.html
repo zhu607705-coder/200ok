@@ -5179,6 +5179,25 @@ body>canvas.fs-playing {position:fixed;inset:0;z-index:10;background:transparent
   <script>
 'use strict';
 
+// Embedded players sometimes forward key or keyCode without a physical code.
+// Normalize once, before any scene registers capture listeners.
+(()=>{
+  const aliases={' ':'Space',Spacebar:'Space',Up:'ArrowUp',Down:'ArrowDown',
+    Left:'ArrowLeft',Right:'ArrowRight',Esc:'Escape',Shift:'ShiftLeft','-':'Minus','=':'Equal','+':'Equal'};
+  const legacy={8:'Backspace',9:'Tab',13:'Enter',16:'ShiftLeft',27:'Escape',32:'Space',
+    37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',116:'F5'};
+  function normalize(e){
+    if(e.isComposing||e.keyCode===229||e.code&&e.code!=='Unidentified')return;
+    const key=e.key||'',n=e.keyCode||e.which;
+    let code=Object.prototype.hasOwnProperty.call(aliases,key)?aliases[key]:null;
+    if(!code&&/^[a-z]$/i.test(key))code='Key'+key.toUpperCase();
+    if(!code&&/^(Arrow(Left|Right|Up|Down)|Space|Enter|Escape|Tab|Backspace|F5)$/.test(key))code=key;
+    if(!code&&(!key||key==='Unidentified'))code=legacy[n]||(n>=65&&n<=90?'Key'+String.fromCharCode(n):null);
+    if(code)Object.defineProperty(e,'code',{value:code,configurable:true});
+  }
+  for(const name of ['keydown','keyup'])window.addEventListener(name,normalize,true);
+})();
+
 // Draw cutscene pointers and live mouse cursors from the same two outlines.
 // Coordinates are in a 28px square, including the white edge on dark pages.
 const browserPointer=(()=>{
@@ -6674,7 +6693,13 @@ function makeRoutePad(root, current, blocked) {
     Object.entries(icons).map(([key,[name,d]])=>`<button type="button" data-move="${key}" aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join('');
   const stick=root.firstElementChild,knob=stick.firstElementChild;
   const fingers=new Map();
-  let horizontal='',vertical='';
+  let horizontal='',vertical='',pendingWave=null;
+  function startWave(point){
+    if(!pendingWave)return;
+    const {timer,g}=pendingWave;
+    clearTimeout(timer);pendingWave=null;
+    if(current()===g&&!blocked())g.act('wave',true,point);
+  }
   function direction(prev,next){
     if(prev!==next){
       if(prev)current()?.act(prev,false);
@@ -6703,12 +6728,20 @@ function makeRoutePad(root, current, blocked) {
       horizontal=direction(horizontal,Math.abs(x)*scale<r*.26?'':x<0?'left':'right');
       vertical=direction(vertical,Math.abs(y)*scale<r*.66?'':y<0?'up':'down');
     }else if(target.dataset.move==='wave'&&g.aimWave){
-      g.aimWave(len<10?null:{x:g.p.x+360*x/len,y:g.p.y-30+360*y/len});
+      // Aiming takes screen coordinates. The tower adds its camera offset later.
+      const originY=g.p.y-(g.tower?18:32)-(g.worldH>660?g.camY:0);
+      const aim=len<10?null:{x:g.p.x+360*x/len,y:originY+360*y/len};
+      if(pendingWave){if(aim)startWave(aim)}
+      else g.aimWave(aim);
     }
   }
   function release(e){
     const target=fingers.get(e.pointerId);
     if(!target)return;
+    if(target.dataset.move==='wave'&&pendingWave){
+      if(e.type==='pointerup')startWave();
+      else {clearTimeout(pendingWave.timer);pendingWave=null}
+    }
     fingers.delete(e.pointerId);
     target.classList.remove('held');
     if(target===stick)centre();
@@ -6724,7 +6757,10 @@ function makeRoutePad(root, current, blocked) {
     fingers.set(e.pointerId,target);target.classList.add('held');
     if(target===stick){move(e);return}
     const key=target.dataset.move;
-    if(g.number===1&&key==='down')g.act('plunge');
+    if(key==='wave'&&g.aimWave){
+      // Tap fires on release, drag aims the first shot, hold repeats.
+      pendingWave={g,timer:setTimeout(()=>startWave(),120)};
+    }else if(g.number===1&&key==='down')g.act('plunge');
     else g.act(key);
   });
   root.addEventListener('pointermove',move);
@@ -18183,7 +18219,10 @@ function createCouponDesk(hud,model,showVideo,interval=83,practice=false,preview
       maze=createScanMaze($('.coupon-field'),maze.status().variant);
       showLogin();
     });
-    showLogin();
+    if(practice==='direct'){
+      login.hidden=true;mazePanel.hidden=false;reveal=1;go('maze');
+      $('.coupon-field').focus({preventScroll:true});
+    }else showLogin();
   }
   return {model,practice,visible(on){port.parentElement.hidden=!on;if(!on&&dialog?.open)closeDeals();player?.audible(on)},layout(top){sheet.style.top=port.style.top=top+'px'},act,tick,render,
     get phase(){return phase},
@@ -20119,6 +20158,12 @@ function createCarPages(g,{change,switchCar,beginFight}){
     g.release();p.on=null;p.stun=entry+.07;p.slash=p.castPose=p.burst=0;
     drag=null;van.v.drag=null;van.v.vx=0;g.move=1;links.length=0;
   }
+  function quickDrive(){
+    if(s.phase!=='browse')return;
+    van.start();
+    incoming=createYunxuanCourse(finishDrive);
+    startDrive();
+  }
   function startDrive(){
     next('drive');g.release();g.bladeEffects?.clear();
     trial=incoming;incoming=null;
@@ -20451,7 +20496,7 @@ function createCarPages(g,{change,switchCar,beginFight}){
   const art=makeCarPageArt(g,van,ad,scraps,feed,pen,cursor,()=>result);
   return {get active(){return active()},get driving(){return !!trial},get cut(){return cut},
     get boarded(){return turnIn>0||entry>0&&entry<=launchTime+impactTime*.13},
-    get reviewText(){return reviewText()},enter,command,build,melee,tick,key,pointer,controls,
+    get reviewText(){return reviewText()},enter,quickDrive,command,build,melee,tick,key,pointer,controls,
     release,leave,checkpoint,restore,help,retry(){trial?.reset()},driveStep(dt){trial.tick(dt)},
     draw(){
       if(trial)trial.draw();
@@ -27406,19 +27451,22 @@ function createLive(image, prior = null) {
     const wy = target ? target.y + (g.worldH > 660 ? g.camY : 0) : null;
     const goal = target ? { x: target.x, y: wy } : g.buttons.find(b => !b.fixed && (b.id.startsWith('patrol') || b.id === 'core')) || { x: p.x + p.face * 190, y: p.y - 22 };
     const tx = goal.x + (goal.w || 0) / 2, ty = goal.y + (goal.h || 0) / 2;
-    if (wave || target) p.face = tx < p.x ? -1 : 1;
+    const horizontal = Number(keys.has('right')) - Number(keys.has('left'));
+    if (target && tx !== p.x) p.face = tx < p.x ? -1 : 1;
+    else if (wave && horizontal) p.face = horizontal;
     cooldown = wave ? .35 : .255;
     spawnGhost(.14);
     if (wave) {
       p.castPose = .20;
-      const shootDown = !target && p.on === null && downHeld;
+      const vertical = Number(downHeld) - Number(upHeld);
+      const shootDown = !target && p.on === null && vertical > 0 && !horizontal;
       let a;
       if (shootDown) {
         a = Math.PI / 2;
       } else if (target) {
         a = Math.atan2(ty - (p.y - 18), tx - p.x);
       } else {
-        a = p.face < 0 ? Math.PI : 0;
+        a = vertical ? Math.atan2(vertical,horizontal) : p.face < 0 ? Math.PI : 0;
       }
       p.waveAngle = a; p.ultimateWave = ultimate;
       // Midair Attack Recoil Boost! Scaled cleanly for micro sub-pages (0.28) vs main feed (0.42)!
@@ -28210,7 +28258,7 @@ function createTicketCrossing(live,hud,ticket){
 const routePlay=(()=>{
   const media=routeMedia();
   const portraits=()=>W<H*.94 && W<840;
-  const isTouch=()=>navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches;
+  const isTouch=()=>navigator.maxTouchPoints>0||matchMedia('(any-pointer: coarse)').matches;
   const names=routeNames;
   const descriptions=[
     '跳上新闻卡片，完成每张卡片里的小事件。',
@@ -28781,7 +28829,8 @@ const routePlay=(()=>{
     canvas.addEventListener(name,pointer,true);
   const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyJ:'blade',KeyK:'wave',ShiftLeft:'dash',ShiftRight:'dash'};
   function keyboard(ev){
-    if(phoneBrowser.contains(ev.target))return;
+    if(phoneBrowser.contains(ev.target)||ev.isComposing||ev.keyCode===229)return;
+    if(ev.type==='keydown'&&ev.target.closest?.('input:not([type=range]),textarea,select,[contenteditable=true]'))return;
     if(game?.coupon?.dealsOpen){
       if(game.coupon.key(ev)){ev.preventDefault();ev.stopImmediatePropagation()}
       return;
@@ -28851,7 +28900,7 @@ const routePlay=(()=>{
     }
     // Keep W's jump shortcut in the later stations. Holding it during a
     // cut selects the rising strike. Space is the neutral jump everywhere.
-    if(game.number!==1&&ev.code==='KeyW'&&!ev.repeat&&!paused&&!ended&&
+    if(game.number!==1&&(ev.code==='KeyW'||ev.code==='ArrowUp')&&!ev.repeat&&!paused&&!ended&&
       !ev.altKey&&!ev.ctrlKey&&!ev.metaKey)game.act('up',ev.type==='keydown');
     if(game.number===4&&((ev.code==='KeyV'&&(ev.ctrlKey||ev.metaKey))||ev.code==='F5'||ev.code==='KeyE'||ev.code==='KeyQ')){
       ev.preventDefault();ev.stopImmediatePropagation();
@@ -28880,7 +28929,7 @@ const routePlay=(()=>{
     const v=screen(),g=game;
     if(g.number<=0)return {mode:'blank',page:'new-tab',tabs:[...open]};
     if(g.coupon)return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.coupon.phase,viewport:v,coupon:g.coupon.status(),outro:g.drive?.status()};
-    const actor=a=>({weapon:a===g.p?iaido.weapon:undefined,iai:a.iai,pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
+    const actor=a=>({weapon:a===g.p?iaido.weapon:undefined,iai:a.iai,waveAngle:a.waveAngle,pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
     if(g.number===4)return {crossing:g.crossing?.status(),tower:!!g.tower,mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
       coords:'1280x660. Origin top-left, feet anchors. x right, y down. Scale then translate. If rot, rotate clockwise.',viewport:v,
@@ -28891,7 +28940,14 @@ const routePlay=(()=>{
     const hash=location.hash.slice(1);
     const key=hash==='s800'?'saloon':hash==='s800drive'?'saloondrive':hash;
     // The lesson host opens all news aliases after releasing the previous lesson.
-    if(key==='answer')start(3,false,false,{coupon:carFleet.sport.model,answer:true});
+    if(key==='drive'){start(2);game.garage.quickDrive();render()}
+    else if(key==='qr-maze')start(3,false,false,{coupon:carFleet.sport.model,practice:'direct'});
+    else if(key==='sunset'){
+      const ticket={model:carFleet.sport.model,paint:0,playback:{position:8,actor:{on:'roof'}},
+        complete(){this.completed=true}};
+      start(4,false,false,{ticket});
+    }
+    else if(key==='answer')start(3,false,false,{coupon:carFleet.sport.model,answer:true});
     else if(key==='coupon')start(2,false,false,'coupon');
     else if(key==='maze'||(!key&&document.body.dataset.story==='maze'))start(3,false,false,{coupon:carFleet.sport.model,practice:true});
     else if(key==='driveout')start(2,false,false,true);
@@ -35757,11 +35813,75 @@ function createDesktopShell({story,openChat,openNews,openBrowser,closeChat,openi
 </script>
   <script>
 'use strict';
+// Only the opening desktop owns this launcher. The ordinary route still
+// handles opening and leaving each level, including browser Back.
+function createLevelPicker(choose){
+  const levels=[
+    ['level1','新闻阶梯','跳上十二条新闻','#d6384b','M4 4h13v16H5a2 2 0 0 1-2-2V4z M17 9h4v9a2 2 0 0 1-2 2h-2 M7 8h6M7 12h6M7 16h3'],
+    ['drive','场地试驾','绕桩、过桥、掉头','#087e78','M3 16v-5l3-6h12l3 6v5H3ZM3 11h18M6 14h1m10 0h1M5 16v3m14-3v3'],
+    ['qr-maze','二维码迷宫','蹬墙跳到出口','#3f65c8','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4m-7 4h3m4 0v-.1'],
+    ['sunset','落日解谜','拼合画面，倒放视频','#c05a21','M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 3v3M3 7l2 2m16-2-2 2'],
+    ['level4','短视频塔','寻找火花和密钥','#794abb','M4 20v-5h5v-5h5V5h6v15zM4 4l4 2.5L4 9z'],
+    ['offline-boss','恐龙决战','迎战断网小恐龙','#354455','M3 8v6l5 4v3h3v-4h3v4h2v-7h2v-3h-3V9h6V4h-9v7H9v2H6V8zM15 6h.2']
+  ];
+  const css=document.createElement('style');
+  css.textContent=`
+  #level-launch,#level-picker{font:600 15px system-ui,sans-serif;color:#162944}
+  #level-launch{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:40;
+    padding:0 17px;height:38px;border-radius:24px;background:#16375ebd;border:1px solid #ffffff52;color:white;cursor:pointer;touch-action:manipulation}
+  #level-launch:hover{background:#143861}
+  #level-launch svg{vertical-align:-3px;width:17px;height:17px;margin-right:7px}
+  #level-picker{box-sizing:border-box;width:min(590px,94vw);max-height:92vh;max-height:92dvh;padding:22px;border-radius:22px;
+    border:1px solid #fff;background:#f2f7fff5;box-shadow:0 18px 80px #0d203c50;user-select:none}
+  #level-picker::backdrop{background:#0b203c70;backdrop-filter:blur(8px)}
+  #level-picker header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;font-size:21px}
+  #level-picker button{font:inherit;color:inherit;cursor:pointer;border:1px solid #dae3ef;background:white;touch-action:manipulation}
+  #level-picker header button{height:36px;width:36px;border-radius:50%;font-size:22px;font-weight:400}
+  #level-picker section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  #level-picker section button{border-radius:14px;position:relative;padding:17px 12px;text-align:left}
+  #level-picker svg{display:block;width:28px;height:28px;color:var(--ink);margin-bottom:14px}
+  #level-picker small{font:600 13px monospace;color:var(--ink);position:absolute;top:16px;right:13px}
+  #level-picker span{display:block;margin-top:5px;font-size:12px;font-weight:450;color:#50637c}
+  #level-picker button:is(:hover,:focus-visible){border-color:var(--ink,#2564bb);box-shadow:0 3px 12px #25457218}
+  @media(max-width:510px){#level-picker{padding:14px}#level-picker section{grid-template-columns:repeat(2,1fr);gap:7px}}
+  @media(max-height:470px){#level-picker{padding:12px}#level-picker header{margin-bottom:8px}#level-picker section button{padding:10px}#level-picker svg{margin-bottom:5px;width:21px;height:21px}#level-picker small{top:10px}}
+  `;
+  const launch=document.createElement('button'),menu=document.createElement('dialog');
+  launch.id='level-launch';launch.hidden=true;launch.type='button';
+  launch.setAttribute('aria-haspopup','dialog');
+  launch.innerHTML='<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 2h5v5H2zM11 2h5v5h-5zM2 11h5v5H2zM11 11h5v5h-5z"/></svg>选关';
+  menu.id='level-picker';menu.setAttribute('aria-labelledby','level-heading');
+  menu.innerHTML='<header><strong id="level-heading">选择关卡</strong><button aria-label="关闭选关">×</button></header><section></section>';
+  const grid=menu.querySelector('section');
+  for(const [i,[route,name,tip,color,icon]] of levels.entries()){
+    const item=document.createElement('button');
+    item.style.setProperty('--ink',color);item.dataset.level=route;
+    item.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${icon}"/></svg><small>0${i+1}</small>${name}<span>${tip}</span>`;
+    item.onclick=()=>{menu.close();choose(route)};
+    grid.append(item);
+  }
+  launch.onclick=()=>menu.showModal();
+  menu.querySelector('header button').onclick=()=>menu.close();
+  menu.onclick=e=>{if(e.target===menu)menu.close()};
+  menu.onkeydown=e=>{
+    if(!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&/^[1-6]$/.test(e.key))grid.children[Number(e.key)-1].click();
+  };
+  document.head.append(css);document.body.append(launch,menu);
+  return {show(on){launch.hidden=!on;if(!on&&menu.open)menu.close()},contains:t=>t===launch||menu.contains(t)};
+}
+
+</script>
+  <script>
+'use strict';
 // A simulated desktop. No OS integration, permissions or real navigation.
 const desktopEscape=(()=>{
  const enabled=()=>!document.body.classList.contains('work-playing')&&(location.hash==='#home'||(['','#desktop'].includes(location.hash)&&['','prologue'].includes(document.body.dataset.story||'')));
  const originalLabel=canvas.getAttribute('aria-label'), originalTitle=document.title;
  let grab,active=false,stage,age,clock,wall,rects,mouse,ghost,choice,typed,zoom,hero,notice,until,stepTime;
+ const picker=createLevelPicker(route=>{
+   if(!active||stage!=='desk')return;
+   enableAudio();leave();location.hash=route;
+ });
  const keys=new Set(),touches=new Map(),phrase='怎么回到电脑桌面';
  const dark='#172844',blue='#2166cf',glass='#f6fafff5';
  // Feishu official artwork: https://lf-package-cn.feishucdn.com/obj/feishu-static/lark/open/website/favicon-logo.svg
@@ -35773,6 +35893,7 @@ const desktopEscape=(()=>{
  const compact=()=>W<580;
  function phase(name){
    if(stage==='chat')chat?.hide();
+   picker.show(name==='desk');
    stage=name;age=0;desktopDirty=true;editor.blur();shell.stage(name);
    if(stage==='chat'){
      chat??=createDesktopChat(story,messageText,act);
@@ -35809,6 +35930,7 @@ const desktopEscape=(()=>{
    document.title='桌面 · 200 OK';canvas.style.cursor='default';paint();
  }
  function leave(){
+   picker.show(false);
    chat?.hide();shell?.destroy();shell=null;
    document.body.classList.remove('intro-running');
    editor.blur();active=false;keys.clear();touches.clear();canvas.style.cursor='';
@@ -36371,7 +36493,7 @@ const desktopEscape=(()=>{
  }
  const arrows={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
  function key(e){
-   if(!active||phoneBrowser.contains(e.target))return;
+   if(!active||picker.contains(e.target)||phoneBrowser.contains(e.target))return;
    if(shell.key(e)&&!chat?.contains(e.target))return;
    if(stage==='chat'){
      if((e.metaKey||e.ctrlKey)&&e.code==='KeyF'){

@@ -264,19 +264,22 @@ function createLive(image, prior = null) {
     const wy = target ? target.y + (g.worldH > 660 ? g.camY : 0) : null;
     const goal = target ? { x: target.x, y: wy } : g.buttons.find(b => !b.fixed && (b.id.startsWith('patrol') || b.id === 'core')) || { x: p.x + p.face * 190, y: p.y - 22 };
     const tx = goal.x + (goal.w || 0) / 2, ty = goal.y + (goal.h || 0) / 2;
-    if (wave || target) p.face = tx < p.x ? -1 : 1;
+    const horizontal = Number(keys.has('right')) - Number(keys.has('left'));
+    if (target && tx !== p.x) p.face = tx < p.x ? -1 : 1;
+    else if (wave && horizontal) p.face = horizontal;
     cooldown = wave ? .35 : .255;
     spawnGhost(.14);
     if (wave) {
       p.castPose = .20;
-      const shootDown = !target && p.on === null && downHeld;
+      const vertical = Number(downHeld) - Number(upHeld);
+      const shootDown = !target && p.on === null && vertical > 0 && !horizontal;
       let a;
       if (shootDown) {
         a = Math.PI / 2;
       } else if (target) {
         a = Math.atan2(ty - (p.y - 18), tx - p.x);
       } else {
-        a = p.face < 0 ? Math.PI : 0;
+        a = vertical ? Math.atan2(vertical,horizontal) : p.face < 0 ? Math.PI : 0;
       }
       p.waveAngle = a; p.ultimateWave = ultimate;
       // Midair Attack Recoil Boost! Scaled cleanly for micro sub-pages (0.28) vs main feed (0.42)!

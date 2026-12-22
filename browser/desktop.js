@@ -4,6 +4,10 @@ const desktopEscape=(()=>{
  const enabled=()=>!document.body.classList.contains('work-playing')&&(location.hash==='#home'||(['','#desktop'].includes(location.hash)&&['','prologue'].includes(document.body.dataset.story||'')));
  const originalLabel=canvas.getAttribute('aria-label'), originalTitle=document.title;
  let grab,active=false,stage,age,clock,wall,rects,mouse,ghost,choice,typed,zoom,hero,notice,until,stepTime;
+ const picker=createLevelPicker(route=>{
+   if(!active||stage!=='desk')return;
+   enableAudio();leave();location.hash=route;
+ });
  const keys=new Set(),touches=new Map(),phrase='怎么回到电脑桌面';
  const dark='#172844',blue='#2166cf',glass='#f6fafff5';
  // Feishu official artwork: https://lf-package-cn.feishucdn.com/obj/feishu-static/lark/open/website/favicon-logo.svg
@@ -15,6 +19,7 @@ const desktopEscape=(()=>{
  const compact=()=>W<580;
  function phase(name){
    if(stage==='chat')chat?.hide();
+   picker.show(name==='desk');
    stage=name;age=0;desktopDirty=true;editor.blur();shell.stage(name);
    if(stage==='chat'){
      chat??=createDesktopChat(story,messageText,act);
@@ -51,6 +56,7 @@ const desktopEscape=(()=>{
    document.title='桌面 · 200 OK';canvas.style.cursor='default';paint();
  }
  function leave(){
+   picker.show(false);
    chat?.hide();shell?.destroy();shell=null;
    document.body.classList.remove('intro-running');
    editor.blur();active=false;keys.clear();touches.clear();canvas.style.cursor='';
@@ -613,7 +619,7 @@ const desktopEscape=(()=>{
  }
  const arrows={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
  function key(e){
-   if(!active||phoneBrowser.contains(e.target))return;
+   if(!active||picker.contains(e.target)||phoneBrowser.contains(e.target))return;
    if(shell.key(e)&&!chat?.contains(e.target))return;
    if(stage==='chat'){
      if((e.metaKey||e.ctrlKey)&&e.code==='KeyF'){

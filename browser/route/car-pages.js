@@ -82,6 +82,12 @@ function createCarPages(g,{change,switchCar,beginFight}){
     g.release();p.on=null;p.stun=entry+.07;p.slash=p.castPose=p.burst=0;
     drag=null;van.v.drag=null;van.v.vx=0;g.move=1;links.length=0;
   }
+  function quickDrive(){
+    if(s.phase!=='browse')return;
+    van.start();
+    incoming=createYunxuanCourse(finishDrive);
+    startDrive();
+  }
   function startDrive(){
     next('drive');g.release();g.bladeEffects?.clear();
     trial=incoming;incoming=null;
@@ -414,7 +420,7 @@ function createCarPages(g,{change,switchCar,beginFight}){
   const art=makeCarPageArt(g,van,ad,scraps,feed,pen,cursor,()=>result);
   return {get active(){return active()},get driving(){return !!trial},get cut(){return cut},
     get boarded(){return turnIn>0||entry>0&&entry<=launchTime+impactTime*.13},
-    get reviewText(){return reviewText()},enter,command,build,melee,tick,key,pointer,controls,
+    get reviewText(){return reviewText()},enter,quickDrive,command,build,melee,tick,key,pointer,controls,
     release,leave,checkpoint,restore,help,retry(){trial?.reset()},driveStep(dt){trial.tick(dt)},
     draw(){
       if(trial)trial.draw();

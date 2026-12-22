@@ -62,7 +62,13 @@ function makeRoutePad(root, current, blocked) {
     Object.entries(icons).map(([key,[name,d]])=>`<button type="button" data-move="${key}" aria-label="${name}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join('');
   const stick=root.firstElementChild,knob=stick.firstElementChild;
   const fingers=new Map();
-  let horizontal='',vertical='';
+  let horizontal='',vertical='',pendingWave=null;
+  function startWave(point){
+    if(!pendingWave)return;
+    const {timer,g}=pendingWave;
+    clearTimeout(timer);pendingWave=null;
+    if(current()===g&&!blocked())g.act('wave',true,point);
+  }
   function direction(prev,next){
     if(prev!==next){
       if(prev)current()?.act(prev,false);
@@ -91,12 +97,20 @@ function makeRoutePad(root, current, blocked) {
       horizontal=direction(horizontal,Math.abs(x)*scale<r*.26?'':x<0?'left':'right');
       vertical=direction(vertical,Math.abs(y)*scale<r*.66?'':y<0?'up':'down');
     }else if(target.dataset.move==='wave'&&g.aimWave){
-      g.aimWave(len<10?null:{x:g.p.x+360*x/len,y:g.p.y-30+360*y/len});
+      // Aiming takes screen coordinates. The tower adds its camera offset later.
+      const originY=g.p.y-(g.tower?18:32)-(g.worldH>660?g.camY:0);
+      const aim=len<10?null:{x:g.p.x+360*x/len,y:originY+360*y/len};
+      if(pendingWave){if(aim)startWave(aim)}
+      else g.aimWave(aim);
     }
   }
   function release(e){
     const target=fingers.get(e.pointerId);
     if(!target)return;
+    if(target.dataset.move==='wave'&&pendingWave){
+      if(e.type==='pointerup')startWave();
+      else {clearTimeout(pendingWave.timer);pendingWave=null}
+    }
     fingers.delete(e.pointerId);
     target.classList.remove('held');
     if(target===stick)centre();
@@ -112,7 +126,10 @@ function makeRoutePad(root, current, blocked) {
     fingers.set(e.pointerId,target);target.classList.add('held');
     if(target===stick){move(e);return}
     const key=target.dataset.move;
-    if(g.number===1&&key==='down')g.act('plunge');
+    if(key==='wave'&&g.aimWave){
+      // Tap fires on release, drag aims the first shot, hold repeats.
+      pendingWave={g,timer:setTimeout(()=>startWave(),120)};
+    }else if(g.number===1&&key==='down')g.act('plunge');
     else g.act(key);
   });
   root.addEventListener('pointermove',move);

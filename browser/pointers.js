@@ -1,5 +1,24 @@
 'use strict';
 
+// Embedded players sometimes forward key or keyCode without a physical code.
+// Normalize once, before any scene registers capture listeners.
+(()=>{
+  const aliases={' ':'Space',Spacebar:'Space',Up:'ArrowUp',Down:'ArrowDown',
+    Left:'ArrowLeft',Right:'ArrowRight',Esc:'Escape',Shift:'ShiftLeft','-':'Minus','=':'Equal','+':'Equal'};
+  const legacy={8:'Backspace',9:'Tab',13:'Enter',16:'ShiftLeft',27:'Escape',32:'Space',
+    37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',116:'F5'};
+  function normalize(e){
+    if(e.isComposing||e.keyCode===229||e.code&&e.code!=='Unidentified')return;
+    const key=e.key||'',n=e.keyCode||e.which;
+    let code=Object.prototype.hasOwnProperty.call(aliases,key)?aliases[key]:null;
+    if(!code&&/^[a-z]$/i.test(key))code='Key'+key.toUpperCase();
+    if(!code&&/^(Arrow(Left|Right|Up|Down)|Space|Enter|Escape|Tab|Backspace|F5)$/.test(key))code=key;
+    if(!code&&(!key||key==='Unidentified'))code=legacy[n]||(n>=65&&n<=90?'Key'+String.fromCharCode(n):null);
+    if(code)Object.defineProperty(e,'code',{value:code,configurable:true});
+  }
+  for(const name of ['keydown','keyup'])window.addEventListener(name,normalize,true);
+})();
+
 // Draw cutscene pointers and live mouse cursors from the same two outlines.
 // Coordinates are in a 28px square, including the white edge on dark pages.
 const browserPointer=(()=>{

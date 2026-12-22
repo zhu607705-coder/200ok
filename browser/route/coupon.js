@@ -409,7 +409,10 @@ function createCouponDesk(hud,model,showVideo,interval=83,practice=false,preview
       maze=createScanMaze($('.coupon-field'),maze.status().variant);
       showLogin();
     });
-    showLogin();
+    if(practice==='direct'){
+      login.hidden=true;mazePanel.hidden=false;reveal=1;go('maze');
+      $('.coupon-field').focus({preventScroll:true});
+    }else showLogin();
   }
   return {model,practice,visible(on){port.parentElement.hidden=!on;if(!on&&dialog?.open)closeDeals();player?.audible(on)},layout(top){sheet.style.top=port.style.top=top+'px'},act,tick,render,
     get phase(){return phase},

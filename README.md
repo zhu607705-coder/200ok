@@ -2,6 +2,8 @@
 
 浏览器里的 ASCII 动作冒险。下载后直接打开 `prologue.html`，或在仓库根目录运行 `python3 browser/serve.py`。
 
+在序章桌面顶部点「选关」，点击卡片或按 1–6 直达新闻阶梯、场地试驾、二维码迷宫、落日解谜、短视频塔、恐龙决战。Esc 关闭面板，进入关卡后可以用浏览器后退返回桌面。对应入口依次是 `#level1`、`#drive`、`#qr-maze`、`#sunset`、`#level4`、`#offline-boss`。新闻沿用当前存档。
+
 - [今日头疼 · 主线](http://127.0.0.1:8174/#level1) 从下往上挑战 12 张新闻卡。完成第 4、8、11 条会存档。击碎置顶封印，使用二段跳前往懂车王。旧书签 `#hotrank` 和 `#toutiao` 也会打开这组卡片，另有[原版 18 条计时挑战](http://127.0.0.1:8174/#waterfall)。
 - [懂车王 · 控评护航员](http://127.0.0.1:8174/#level2) 也可打开 `懂车王.html`。试驾云轩，用车压开评论区。击退抢着打五星的鼠标，发表一星差评后迎战控评护航员。
 - [懂车王 · 试车官](http://127.0.0.1:8174/#marshal) 是另一条试驾路线。战胜两阶段试车官后，同样可以选中车型问券。可预览[埃努斯 君冕](http://127.0.0.1:8174/#saloondrive)或[菲斯特 锋澜](http://127.0.0.1:8174/#driveout)的通关动画。
@@ -88,3 +90,9 @@ Google 是起点。今日头疼发布资讯，懂车王展示菲斯特 锋澜、
 - 角色帧来自 `风隙/game/cursor-v13.js`，武器和月牙斩在 `browser/art.js`。各场景通过 `browser/effects-adapter.js` 复用粒子和剑波，各自保留物理、碰撞和场景时钟。
 - `node browser/tests/messenger.cjs` 从告别时的最后一跳检查重连、键盘输入、附件与漫游。
 - `node browser/tests/unified.cjs` 检查整合版和各独立文件的攻击姿势及特效。服务器运行时还可用 `GAME_URL=http://127.0.0.1:8174/ node browser/tests/unified.cjs` 检查开发入口。飞输回归用独立的已解锁测试存档。
+
+## 离线选关版
+
+下载 [beyond_click.zip](dist/beyond_click.zip)，完整解压后打开其中的 `index.html`。保留同级的脚本、样式和素材目录。
+
+在 macOS 上重新打包需要 Node.js、esbuild、ffmpeg、cwebp 和 zip。从仓库根目录运行 `bash browser/release/media.sh`，然后运行 `node browser/release/build.cjs`。产物在 `output/release/beyond_click.zip`，不会覆盖已提交的版本。

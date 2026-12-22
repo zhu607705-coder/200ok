@@ -2,7 +2,7 @@
 const routePlay=(()=>{
   const media=routeMedia();
   const portraits=()=>W<H*.94 && W<840;
-  const isTouch=()=>navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches;
+  const isTouch=()=>navigator.maxTouchPoints>0||matchMedia('(any-pointer: coarse)').matches;
   const names=routeNames;
   const descriptions=[
     '跳上新闻卡片，完成每张卡片里的小事件。',
@@ -573,7 +573,8 @@ const routePlay=(()=>{
     canvas.addEventListener(name,pointer,true);
   const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'down',ArrowDown:'down',KeyJ:'blade',KeyK:'wave',ShiftLeft:'dash',ShiftRight:'dash'};
   function keyboard(ev){
-    if(phoneBrowser.contains(ev.target))return;
+    if(phoneBrowser.contains(ev.target)||ev.isComposing||ev.keyCode===229)return;
+    if(ev.type==='keydown'&&ev.target.closest?.('input:not([type=range]),textarea,select,[contenteditable=true]'))return;
     if(game?.coupon?.dealsOpen){
       if(game.coupon.key(ev)){ev.preventDefault();ev.stopImmediatePropagation()}
       return;
@@ -643,7 +644,7 @@ const routePlay=(()=>{
     }
     // Keep W's jump shortcut in the later stations. Holding it during a
     // cut selects the rising strike. Space is the neutral jump everywhere.
-    if(game.number!==1&&ev.code==='KeyW'&&!ev.repeat&&!paused&&!ended&&
+    if(game.number!==1&&(ev.code==='KeyW'||ev.code==='ArrowUp')&&!ev.repeat&&!paused&&!ended&&
       !ev.altKey&&!ev.ctrlKey&&!ev.metaKey)game.act('up',ev.type==='keydown');
     if(game.number===4&&((ev.code==='KeyV'&&(ev.ctrlKey||ev.metaKey))||ev.code==='F5'||ev.code==='KeyE'||ev.code==='KeyQ')){
       ev.preventDefault();ev.stopImmediatePropagation();
@@ -672,7 +673,7 @@ const routePlay=(()=>{
     const v=screen(),g=game;
     if(g.number<=0)return {mode:'blank',page:'new-tab',tabs:[...open]};
     if(g.coupon)return {mode:'story',station:g.number,page:names[g.number-1],phase:paused?'paused':g.coupon.phase,viewport:v,coupon:g.coupon.status(),outro:g.drive?.status()};
-    const actor=a=>({weapon:a===g.p?iaido.weapon:undefined,iai:a.iai,pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
+    const actor=a=>({weapon:a===g.p?iaido.weapon:undefined,iai:a.iai,waveAngle:a.waveAngle,pose:a.attackPose||null,clip:arenaRig.frame(a),x:a.x,y:a.y,vx:a.vx,vy:a.vy,on:a.on,hp:a.hp,max:a.max,face:a.face,inv:a.inv,lock:a.lock,action:a.action,windup:a.windup,slash:a.slash,evade:a.evade,guard:a.guard,dive:a.dive,buffered:a===g.p&&!!g.buffered,hitstop:g.impactPause||0});
     if(g.number===4)return {crossing:g.crossing?.status(),tower:!!g.tower,mode:'story',effects:g.bladeEffects.state(),station:4,page:'抖音',phase:paused?'paused':g.phase,clock:g.time,video:g.video,theme:g.theme,drawer:g.drawer,cache:g.cache,grace:g.grace,freeze:g.frozen,cool:g.cool,heat:g.heat,next:g.next,checkpoint:g.checkpoint,spark:g.spark,key:g.key,combo:g.combo,ultimate:g.ultimate,transition:g.transition,viewport:v,coords:'1280x660 x right, y down. player at feet',player:actor(g.p),platforms:g.platforms,buttons:g.buttons,scene:g.status()};
     return {mode:'story',effects:g.bladeEffects.state(),station:g.number,page:names[g.number-1],phase:paused?'paused':g.phase,clock:g.t,
       coords:'1280x660. Origin top-left, feet anchors. x right, y down. Scale then translate. If rot, rotate clockwise.',viewport:v,
@@ -683,7 +684,14 @@ const routePlay=(()=>{
     const hash=location.hash.slice(1);
     const key=hash==='s800'?'saloon':hash==='s800drive'?'saloondrive':hash;
     // The lesson host opens all news aliases after releasing the previous lesson.
-    if(key==='answer')start(3,false,false,{coupon:carFleet.sport.model,answer:true});
+    if(key==='drive'){start(2);game.garage.quickDrive();render()}
+    else if(key==='qr-maze')start(3,false,false,{coupon:carFleet.sport.model,practice:'direct'});
+    else if(key==='sunset'){
+      const ticket={model:carFleet.sport.model,paint:0,playback:{position:8,actor:{on:'roof'}},
+        complete(){this.completed=true}};
+      start(4,false,false,{ticket});
+    }
+    else if(key==='answer')start(3,false,false,{coupon:carFleet.sport.model,answer:true});
     else if(key==='coupon')start(2,false,false,'coupon');
     else if(key==='maze'||(!key&&document.body.dataset.story==='maze'))start(3,false,false,{coupon:carFleet.sport.model,practice:true});
     else if(key==='driveout')start(2,false,false,true);
